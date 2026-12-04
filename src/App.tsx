@@ -230,9 +230,13 @@ function Workspace() {
     if (selectedProduct && selectedProduct.quantity < quantity) return fail("There is not enough stock for this sale.");
     if (saleStatus === "credit" && !saleCustomer) return fail("Choose the customer who is receiving this credit sale.");
     const customer = people.find(person => person.id === saleCustomer);
-    await db.transaction("rw", db.entries, db.products, async () => {
-      await db.entries.add({ id: newId(), kind: "sale", description: selectedProduct ? selectedProduct.name + " sale" : "Sale", amountMinor: Math.round(amount * 100), currency: saleCurrency, createdAt: new Date().toISOString(), syncStatus: "local", customerId: customer?.id, productId: selectedProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus });
-      if (selectedProduct) await db.products.update(selectedProduct.id, { quantity: selectedProduct.quantity - quantity, updatedAt: new Date().toISOString(), syncStatus: "local" });
+    await db.transaction("rw", db.entries, db.products, db.inventoryMovements, async () => {
+      const now = new Date().toISOString();
+      await db.entries.add({ id: newId(), kind: "sale", description: selectedProduct ? selectedProduct.name + " sale" : "Sale", amountMinor: Math.round(amount * 100), currency: saleCurrency, createdAt: now, syncStatus: "local", customerId: customer?.id, productId: selectedProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus });
+      if (selectedProduct) {
+        await db.products.update(selectedProduct.id, { quantity: selectedProduct.quantity - quantity, updatedAt: now, syncStatus: "local" });
+        await db.inventoryMovements.add({ id: newId(), productId: selectedProduct.id, productName: selectedProduct.name, type: "sale", quantityDelta: -quantity, note: "Sale recorded", occurredAt: now, createdAt: now, syncStatus: "local" });
+      }
     });
     setSaleAmount(""); setSaleProduct(""); setSaleCustomer(""); setSaleQuantity("1"); setSaleStatus("paid");
     setSection("overview");
