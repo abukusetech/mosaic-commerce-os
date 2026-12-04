@@ -1,11 +1,13 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
-import { Activity, Boxes, CircleHelp, CreditCard, LayoutDashboard, Plus, ShoppingBag, Wallet, ChartLine } from "lucide-react";
+import { Activity, Boxes, CircleHelp, CreditCard, LayoutDashboard, Plus, ShoppingBag, Wallet, ChartLine, Users, ReceiptText, Search, Trash2, Package, X } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, type LocalEntry } from "./lib/db";
+import { db, type LocalEntry, type Product, type Customer } from "./lib/db";
 import { money, dateLabel } from "./lib/format";
 
 const FULL_NAME = "Merchant Operations, Sales, Analytics & Intelligence Core";
+const CURRENCY = "USD";
+const newId = () => crypto.randomUUID();
 
 function Seo({ title, description }: { title: string; description: string }) {
   useEffect(() => {
@@ -47,32 +49,22 @@ function Landing() {
         <div className="hero-art" aria-label="MOSAIC platform overview illustration">
           <div className="hero-art-head"><div><span className="art-overline">THE COMMERCE OPERATING SYSTEM</span><strong>One business. One clear view.</strong></div><span className="art-index">01 / 04</span></div>
           <div className="operation-flow">
-            <div className="operation-step"><span className="step-number">01</span><ShoppingBag/><strong>Sales</strong><small>Every transaction recorded</small></div>
-            <div className="flow-rule"/>
-            <div className="operation-step"><span className="step-number">02</span><Boxes/><strong>Inventory</strong><small>Stock movement accounted for</small></div>
-            <div className="flow-rule"/>
-            <div className="operation-step"><span className="step-number">03</span><Wallet/><strong>Accounts</strong><small>Payments and balances in view</small></div>
-            <div className="flow-rule"/>
+            <div className="operation-step"><span className="step-number">01</span><ShoppingBag/><strong>Sales</strong><small>Every transaction recorded</small></div><div className="flow-rule"/>
+            <div className="operation-step"><span className="step-number">02</span><Boxes/><strong>Inventory</strong><small>Stock movement accounted for</small></div><div className="flow-rule"/>
+            <div className="operation-step"><span className="step-number">03</span><Wallet/><strong>Accounts</strong><small>Payments and balances in view</small></div><div className="flow-rule"/>
             <div className="operation-step"><span className="step-number">04</span><ChartLine/><strong>Intelligence</strong><small>Decisions grounded in records</small></div>
           </div>
           <div className="art-footer"><span>OPERATIONS</span><span>RECORDS</span><span>INSIGHT</span></div>
         </div>
       </section>
-
       <section className="definition-band"><div className="wrap definition-inner"><span className="definition-label">THE NAME, THE PURPOSE</span><p><strong>MOSAIC</strong> stands for <em>Merchant Operations, Sales, Analytics & Intelligence Core.</em> A single platform designed to connect the daily activity of a business with the information needed to run it well.</p></div></section>
-
-      <section className="section wrap" id="platform">
-        <div className="section-intro"><span className="eyebrow">A COMPLETE OPERATING VIEW</span><h2>Built around how<br/>commerce actually works.</h2><p>From the first sale to the end-of-day position, MOSAIC is being developed to keep business activity connected and understandable.</p></div>
-        <div className="capability-list">
-          <article><span className="cap-number">01</span><div><h3>Sales and transactions</h3><p>Capture sales, payment methods, customer details and outstanding amounts in a consistent ledger.</p></div><span className="cap-category">COMMERCE</span></article>
-          <article><span className="cap-number">02</span><div><h3>Inventory and supply</h3><p>Follow stock coming in, moving out and requiring attention, with each movement linked to its source.</p></div><span className="cap-category">OPERATIONS</span></article>
-          <article><span className="cap-number">03</span><div><h3>Customer accounts</h3><p>Understand who owes what, what has been paid and how account activity changes over time.</p></div><span className="cap-category">RELATIONSHIPS</span></article>
-          <article><span className="cap-number">04</span><div><h3>Analytics and intelligence</h3><p>Turn verified business records into useful views of revenue, expenses, cash flow and operating patterns.</p></div><span className="cap-category">INSIGHT</span></article>
-        </div>
-      </section>
-
+      <section className="section wrap" id="platform"><div className="section-intro"><span className="eyebrow">A COMPLETE OPERATING VIEW</span><h2>Built around how<br/>commerce actually works.</h2><p>From the first sale to the end-of-day position, MOSAIC is being developed to keep business activity connected and understandable.</p></div><div className="capability-list">
+        <article><span className="cap-number">01</span><div><h3>Sales and transactions</h3><p>Capture sales, payment methods, customer details and outstanding amounts in a consistent ledger.</p></div><span className="cap-category">COMMERCE</span></article>
+        <article><span className="cap-number">02</span><div><h3>Inventory and supply</h3><p>Follow stock coming in, moving out and requiring attention, with each movement linked to its source.</p></div><span className="cap-category">OPERATIONS</span></article>
+        <article><span className="cap-number">03</span><div><h3>Customer accounts</h3><p>Understand who owes what, what has been paid and how account activity changes over time.</p></div><span className="cap-category">RELATIONSHIPS</span></article>
+        <article><span className="cap-number">04</span><div><h3>Analytics and intelligence</h3><p>Turn verified business records into useful views of revenue, expenses, cash flow and operating patterns.</p></div><span className="cap-category">INSIGHT</span></article>
+      </div></section>
       <section className="principles" id="principles"><div className="wrap principles-inner"><div><span className="eyebrow">DESIGNED FOR REAL-WORLD CONDITIONS</span><h2>Reliable operations.<br/>Wherever business happens.</h2></div><div className="principles-copy"><p>Commerce does not stop when connectivity becomes unreliable. MOSAIC is being engineered with offline-capable recordkeeping and a synchronization model designed to keep business data consistent across devices.</p><p>The goal is straightforward: make professional business tools useful to merchants operating across different markets, devices and levels of connectivity.</p></div></div></section>
-
       <section className="section wrap questions" id="questions"><div className="section-intro"><span className="eyebrow">FREQUENTLY ASKED QUESTIONS</span><h2>Clarity before commitment.</h2></div><div className="faq-list">
         <details><summary>What does MOSAIC stand for?</summary><p>MOSAIC means Merchant Operations, Sales, Analytics & Intelligence Core. It is an operating platform for managing and understanding everyday commerce.</p></details>
         <details><summary>Who is MOSAIC designed for?</summary><p>Independent merchants, growing businesses, distributors and commerce operators who need a clearer way to manage sales, stock, customer accounts and business records.</p></details>
@@ -80,10 +72,8 @@ function Landing() {
         <details><summary>Does MOSAIC automatically read mobile money messages?</summary><p>Not through a standard web browser. Payment integrations and message imports will depend on supported providers, device permissions and explicit user authorization.</p></details>
         <details><summary>Does MOSAIC provide credit or lending decisions?</summary><p>No. The platform is being designed to organize business records and provide transparent operational insights. Any future credit-readiness feature would require consent, explainability and appropriate human oversight.</p></details>
       </div></section>
-
       <section className="closing"><div className="wrap closing-inner"><div><span className="eyebrow">MOSAIC / MERCHANT OPERATIONS, SALES, ANALYTICS & INTELLIGENCE CORE</span><h2>Bring every part<br/>of business into view.</h2></div><Link className="button button-light" to="/app">Enter the platform</Link></div></section>
-    </main>
-    <Footer/>
+    </main><Footer/>
   </>;
 }
 
@@ -96,36 +86,149 @@ function SalesChart({ entries }: { entries: LocalEntry[] }) {
   const data = useMemo(() => {
     const today = new Date();
     const days = Array.from({ length: 7 }, (_, index) => {
-      const date = new Date(today);
-      date.setHours(0, 0, 0, 0);
-      date.setDate(today.getDate() - (6 - index));
+      const date = new Date(today); date.setHours(0, 0, 0, 0); date.setDate(today.getDate() - (6 - index));
       const key = date.toISOString().slice(0, 10);
       const amount = entries.filter(entry => entry.kind === "sale" && entry.createdAt.slice(0, 10) === key).reduce((sum, entry) => sum + entry.amountMinor, 0);
       return { key, label: new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(date), amount };
     });
     const max = Math.max(...days.map(day => day.amount), 0);
-    const points = days.map((day, index) => ({ ...day, x: 36 + index * 112, y: max === 0 ? 118 : 118 - (day.amount / max) * 86 }));
-    return { days: points, hasSales: max > 0, max };
+    return { days: days.map((day, index) => ({ ...day, x: 36 + index * 112, y: max === 0 ? 118 : 118 - (day.amount / max) * 86 })), hasSales: max > 0 };
   }, [entries]);
   const line = data.days.map(point => point.x + "," + point.y).join(" ");
-  const area = "36,128 " + line + " 708,128";
-  return <section className="panel sales-chart-panel"><div className="panel-title"><div><span className="eyebrow">SALES PERFORMANCE</span><h2>Last seven days</h2></div><span className="chart-unit">Recorded sales</span></div>{data.hasSales ? <><svg className="sales-chart" viewBox="0 0 744 158" role="img" aria-label="Sales recorded over the last seven days"><line x1="36" y1="32" x2="708" y2="32"/><line x1="36" y1="75" x2="708" y2="75"/><line x1="36" y1="128" x2="708" y2="128"/><polygon points={area}/><polyline points={line}/></svg><div className="chart-labels">{data.days.map(day => <span key={day.key}>{day.label}</span>)}</div></> : <div className="chart-empty"><ChartLine/><p>Sales activity will appear here after transactions are recorded.</p></div>}</section>;
+  return <section className="panel sales-chart-panel"><div className="panel-title"><div><span className="eyebrow">SALES PERFORMANCE</span><h2>Last seven days</h2></div><span className="chart-unit">Recorded sales</span></div>{data.hasSales ? <><svg className="sales-chart" viewBox="0 0 744 158" role="img" aria-label="Sales recorded over the last seven days"><line x1="36" y1="32" x2="708" y2="32"/><line x1="36" y1="75" x2="708" y2="75"/><line x1="36" y1="128" x2="708" y2="128"/><polygon points={"36,128 " + line + " 708,128"}/><polyline points={line}/></svg><div className="chart-labels">{data.days.map(day => <span key={day.key}>{day.label}</span>)}</div></> : <div className="chart-empty"><ChartLine/><p>Sales activity will appear here after transactions are recorded.</p></div>}</section>;
 }
 
+type Section = "overview" | "sales" | "inventory" | "customers" | "expenses" | "ledger";
+
 function Workspace() {
+  const [section, setSection] = useState<Section>("overview");
+  const [query, setQuery] = useState("");
+  const [saleAmount, setSaleAmount] = useState("");
+  const [saleProduct, setSaleProduct] = useState("");
+  const [saleCustomer, setSaleCustomer] = useState("");
+  const [saleQuantity, setSaleQuantity] = useState("1");
+  const [salePayment, setSalePayment] = useState("Cash");
+  const [saleStatus, setSaleStatus] = useState<"paid" | "credit">("paid");
+  const [expenseName, setExpenseName] = useState("");
+  const [expenseAmount, setExpenseAmount] = useState("");
+  const [expenseMethod, setExpenseMethod] = useState("Cash");
+  const [productName, setProductName] = useState("");
+  const [productSku, setProductSku] = useState("");
+  const [productQty, setProductQty] = useState("0");
+  const [productUnit, setProductUnit] = useState("units");
+  const [productCost, setProductCost] = useState("");
+  const [productPrice, setProductPrice] = useState("");
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [customerNotes, setCustomerNotes] = useState("");
+  const [paymentCustomer, setPaymentCustomer] = useState("");
+  const [paymentAmount, setPaymentAmount] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("Cash");
+  const [error, setError] = useState("");
+
   const entries = useLiveQuery(() => db.entries.orderBy("createdAt").reverse().toArray(), [], []);
+  const products = useLiveQuery(() => db.products.orderBy("name").toArray(), [], []);
+  const customers = useLiveQuery(() => db.customers.orderBy("name").toArray(), [], []);
   const records = entries ?? [];
-  const total = records.filter(entry => entry.kind === "sale").reduce((sum, entry) => sum + entry.amountMinor, 0);
-  const saleCount = records.filter(entry => entry.kind === "sale").length;
-  async function addSale() {
-    const amount = window.prompt("Enter sale amount in USD");
-    if (!amount) return;
-    const value = Number(amount);
-    if (!Number.isFinite(value) || value <= 0) { window.alert("Enter a valid amount greater than zero."); return; }
-    await db.entries.add({ id: crypto.randomUUID(), kind: "sale", description: "Recorded sale", amountMinor: Math.round(value * 100), currency: "USD", createdAt: new Date().toISOString(), syncStatus: "local" });
+  const stock = products ?? [];
+  const people = customers ?? [];
+  const sales = records.filter(entry => entry.kind === "sale");
+  const expenses = records.filter(entry => entry.kind === "expense");
+  const totalSales = sales.reduce((sum, entry) => sum + entry.amountMinor, 0);
+  const totalExpenses = expenses.reduce((sum, entry) => sum + entry.amountMinor, 0);
+  const outstanding = records.filter(entry => entry.kind === "sale" && entry.paymentStatus === "credit").reduce((sum, entry) => sum + entry.amountMinor, 0) - records.filter(entry => entry.kind === "payment").reduce((sum, entry) => sum + entry.amountMinor, 0);
+  const lowStock = stock.filter(product => product.quantity <= 5);
+  const selectedProduct = stock.find(product => product.id === saleProduct);
+
+  useEffect(() => {
+    if (selectedProduct) setSaleAmount((selectedProduct.priceMinor * Math.max(1, Number(saleQuantity) || 1) / 100).toFixed(2));
+  }, [selectedProduct, saleQuantity]);
+
+  function fail(message: string) { setError(message); }
+  async function recordSale(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError("");
+    const amount = Number(saleAmount); const quantity = Number(saleQuantity);
+    if (!Number.isFinite(amount) || amount <= 0 || !Number.isInteger(quantity) || quantity <= 0) return fail("Enter a valid sale amount and quantity.");
+    if (selectedProduct && selectedProduct.quantity < quantity) return fail("There is not enough stock for this sale.");
+    const customer = people.find(person => person.id === saleCustomer);
+    await db.transaction("rw", db.entries, db.products, async () => {
+      await db.entries.add({ id: newId(), kind: "sale", description: selectedProduct ? selectedProduct.name + " sale" : "Sale", amountMinor: Math.round(amount * 100), currency: CURRENCY, createdAt: new Date().toISOString(), syncStatus: "local", customerId: customer?.id, productId: selectedProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus });
+      if (selectedProduct) await db.products.update(selectedProduct.id, { quantity: selectedProduct.quantity - quantity, updatedAt: new Date().toISOString() });
+    });
+    setSaleAmount(""); setSaleProduct(""); setSaleCustomer(""); setSaleQuantity("1"); setSaleStatus("paid");
+    setSection("overview");
   }
-  return <><Seo title="Business overview | MOSAIC" description="MOSAIC merchant operations and sales workspace."/><div className="app-shell"><aside className="sidebar"><Brand/><span className="side-label">MANAGEMENT</span><NavLink to="/app" end><LayoutDashboard/> Overview</NavLink><a href="#activity"><Activity/> Activity</a><a href="#balances"><CreditCard/> Accounts</a><div className="sidebar-bottom"><Link to="/"><CircleHelp/> Platform information</Link><span className="sidebar-caption">MOSAIC / {FULL_NAME}</span></div></aside><main className="workspace"><header className="workspace-header"><div><span className="eyebrow">MERCHANT OPERATIONS</span><h1>Business overview</h1><p>Your sales and business activity at a glance.</p></div><button className="button button-primary" onClick={() => void addSale()}><Plus size={16}/> Record a sale</button></header><div className="metric-grid"><div className="metric"><span>Total recorded sales</span><strong>{money(total)}</strong><small>Across {saleCount} recorded {saleCount === 1 ? "sale" : "sales"}</small></div><div className="metric"><span>Sales transactions</span><strong>{saleCount}</strong><small>Recorded in this workspace</small></div><div className="metric"><span>All ledger entries</span><strong>{records.length}</strong><small>Sales, expenses and notes</small></div></div><SalesChart entries={records}/><section className="panel activity-panel" id="activity"><div className="panel-title"><div><span className="eyebrow">BUSINESS LEDGER</span><h2>Recent activity</h2></div><span className="chart-unit">{records.length} entries</span></div>{!records.length ? <div className="empty-state"><div className="empty-icon"><ShoppingBag/></div><h3>Your business ledger starts here</h3><p>Record your first sale to begin building a clear picture of business activity.</p><button className="button button-primary" onClick={() => void addSale()}><Plus size={16}/> Record a sale</button></div> : <div className="entry-list">{records.map(entry => <div className="entry-row" key={entry.id}><span className="entry-icon">{entry.kind === "sale" ? <ShoppingBag/> : <Wallet/>}</span><div className="entry-main"><strong>{entry.description}</strong><small>{dateLabel(entry.createdAt)}</small></div><strong className="entry-amount">{money(entry.amountMinor, entry.currency)}</strong></div>)}</div>}</section><section className="panel activity-panel" id="balances"><div className="panel-title"><div><span className="eyebrow">ACCOUNTS</span><h2>Customer and supplier accounts</h2></div></div><p className="muted">Account management will connect customer balances, supplier obligations and payment history in a single ledger.</p></section></main></div></>;
+  async function recordExpense(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError(""); const amount = Number(expenseAmount);
+    if (!expenseName.trim() || !Number.isFinite(amount) || amount <= 0) return fail("Enter an expense description and a valid amount.");
+    await db.entries.add({ id: newId(), kind: "expense", description: expenseName.trim(), amountMinor: Math.round(amount * 100), currency: CURRENCY, createdAt: new Date().toISOString(), syncStatus: "local", paymentMethod: expenseMethod });
+    setExpenseName(""); setExpenseAmount(""); setSection("overview");
+  }
+  async function addProduct(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError(""); const qty = Number(productQty); const cost = Number(productCost || 0); const price = Number(productPrice);
+    if (!productName.trim() || !Number.isInteger(qty) || qty < 0 || !Number.isFinite(price) || price < 0 || !Number.isFinite(cost) || cost < 0) return fail("Enter a product name, valid stock quantity, cost and selling price.");
+    await db.products.add({ id: newId(), name: productName.trim(), sku: productSku.trim(), quantity: qty, unit: productUnit.trim() || "units", costMinor: Math.round(cost * 100), priceMinor: Math.round(price * 100), currency: CURRENCY, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+    setProductName(""); setProductSku(""); setProductQty("0"); setProductCost(""); setProductPrice("");
+  }
+  async function addCustomer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError("");
+    if (!customerName.trim()) return fail("Enter the customer's name.");
+    await db.customers.add({ id: newId(), name: customerName.trim(), phone: customerPhone.trim(), notes: customerNotes.trim(), createdAt: new Date().toISOString() });
+    setCustomerName(""); setCustomerPhone(""); setCustomerNotes("");
+  }
+  async function recordPayment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError(""); const amount = Number(paymentAmount);
+    if (!paymentCustomer || !Number.isFinite(amount) || amount <= 0) return fail("Choose a customer and enter a valid payment amount.");
+    const person = people.find(customer => customer.id === paymentCustomer);
+    await db.entries.add({ id: newId(), kind: "payment", description: "Payment from " + (person?.name ?? "customer"), amountMinor: Math.round(amount * 100), currency: CURRENCY, createdAt: new Date().toISOString(), syncStatus: "local", customerId: paymentCustomer, paymentMethod });
+    setPaymentAmount(""); setSection("customers");
+  }
+  async function removeProduct(product: Product) {
+    if (!window.confirm("Delete " + product.name + "? Existing sale records will remain in the ledger.")) return;
+    await db.products.delete(product.id);
+  }
+  async function removeCustomer(customer: Customer) {
+    if (!window.confirm("Delete " + customer.name + "? Existing transactions will remain in the ledger.")) return;
+    await db.customers.delete(customer.id);
+  }
+
+  const filteredEntries = useMemo(() => records.filter(entry => (entry.description + " " + (entry.paymentMethod ?? "")).toLowerCase().includes(query.toLowerCase())), [records, query]);
+  const nav: { id: Section; label: string; icon: typeof LayoutDashboard }[] = [
+    { id: "overview", label: "Overview", icon: LayoutDashboard }, { id: "sales", label: "Sales", icon: ShoppingBag }, { id: "inventory", label: "Inventory", icon: Boxes }, { id: "customers", label: "Customers", icon: Users }, { id: "expenses", label: "Expenses", icon: Wallet }, { id: "ledger", label: "Ledger", icon: ReceiptText }
+  ];
+  const heading: Record<Section, string> = { overview: "Business overview", sales: "Record a sale", inventory: "Inventory", customers: "Customer accounts", expenses: "Record an expense", ledger: "Business ledger" };
+
+  return <><Seo title={heading[section] + " | MOSAIC"} description="MOSAIC merchant operations and sales workspace."/><div className="app-shell">
+    <aside className="sidebar"><Brand/><span className="side-label">MANAGEMENT</span>{nav.map(item => <button type="button" key={item.id} className={section === item.id ? "workspace-nav active" : "workspace-nav"} onClick={() => { setSection(item.id); setError(""); }}><item.icon/> {item.label}</button>)}<div className="sidebar-bottom"><Link to="/"><CircleHelp/> Platform information</Link><span className="sidebar-caption">MOSAIC / {FULL_NAME}</span></div></aside>
+    <main className="workspace">
+      <header className="workspace-header"><div><span className="eyebrow">MERCHANT OPERATIONS</span><h1>{heading[section]}</h1><p>{section === "overview" ? "A live view of the records entered in this business." : "Manage your business records in one place."}</p></div>{section !== "overview" && <button className="button button-outline" onClick={() => setSection("overview")}>Overview</button>}</header>
+      {error && <div className="form-error" role="alert">{error}</div>}
+      {section === "overview" && <>
+        <div className="metric-grid"><div className="metric"><span>Total recorded sales</span><strong>{money(totalSales)}</strong><small>{sales.length} transactions</small></div><div className="metric"><span>Recorded expenses</span><strong>{money(totalExpenses)}</strong><small>{expenses.length} transactions</small></div><div className="metric"><span>Customer balances due</span><strong>{money(Math.max(0, outstanding))}</strong><small>Credit sales less recorded payments</small></div></div>
+        <div className="metric-grid metric-grid-secondary"><div className="metric"><span>Products in catalogue</span><strong>{stock.length}</strong><small>{lowStock.length} items at five units or below</small></div><div className="metric"><span>Customer records</span><strong>{people.length}</strong><small>Saved customer profiles</small></div><div className="metric"><span>Net recorded movement</span><strong>{money(totalSales - totalExpenses)}</strong><small>Sales less expenses, before other adjustments</small></div></div>
+        <SalesChart entries={records}/>
+        <section className="panel activity-panel"><div className="panel-title"><div><span className="eyebrow">BUSINESS LEDGER</span><h2>Recent activity</h2></div><button className="text-action" onClick={() => setSection("ledger")}>View ledger</button></div>{!records.length ? <div className="empty-state"><div className="empty-icon"><ShoppingBag/></div><h3>Your business ledger starts here</h3><p>Record a sale, expense or customer payment to begin building a clear picture of business activity.</p><button className="button button-primary" onClick={() => setSection("sales")}><Plus size={16}/> Record a sale</button></div> : <EntryRows entries={records.slice(0, 6)} customers={people}/>}</section>
+        <section className="panel"><div className="panel-title"><div><span className="eyebrow">STOCK CONTROL</span><h2>Items needing attention</h2></div><button className="text-action" onClick={() => setSection("inventory")}>Manage inventory</button></div>{!lowStock.length ? <p className="muted">No low-stock items. Stock alerts will appear here when an item has five units or fewer.</p> : <div className="data-list">{lowStock.slice(0, 5).map(product => <div className="data-row" key={product.id}><div><strong>{product.name}</strong><small>{product.sku || "No SKU"}</small></div><span className="stock-warning">{product.quantity} {product.unit} left</span></div>)}</div>}</section>
+      </>}
+      {section === "sales" && <section className="panel form-panel"><div className="panel-title"><div><span className="eyebrow">TRANSACTION ENTRY</span><h2>New sale</h2></div><ShoppingBag/></div><form className="record-form" onSubmit={recordSale}>
+        <label>Product<select value={saleProduct} onChange={event => setSaleProduct(event.target.value)}><option value="">Sale without catalogue item</option>{stock.map(product => <option key={product.id} value={product.id}>{product.name} · {product.quantity} {product.unit} available</option>)}</select></label>
+        <div className="form-grid"><label>Quantity<input type="number" min="1" step="1" value={saleQuantity} onChange={event => setSaleQuantity(event.target.value)}/></label><label>Sale amount (USD)<input type="number" min="0.01" step="0.01" required value={saleAmount} onChange={event => setSaleAmount(event.target.value)} placeholder="0.00"/></label></div>
+        <label>Customer<select value={saleCustomer} onChange={event => setSaleCustomer(event.target.value)}><option value="">Walk-in customer</option>{people.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>
+        <div className="form-grid"><label>Payment method<select value={salePayment} onChange={event => setSalePayment(event.target.value)}>{["Cash","Mobile money","Card","Bank transfer","Other"].map(method => <option key={method}>{method}</option>)}</select></label><label>Payment status<select value={saleStatus} onChange={event => setSaleStatus(event.target.value as "paid" | "credit")}><option value="paid">Paid in full</option><option value="credit">On credit / unpaid</option></select></label></div>
+        <p className="form-hint">When a catalogue product is selected, its stock quantity will be reduced after the sale is saved.</p><button className="button button-primary" type="submit"><Plus size={16}/> Save sale</button>
+      </form></section>}
+      {section === "inventory" && <><section className="panel form-panel"><div className="panel-title"><div><span className="eyebrow">PRODUCT CATALOGUE</span><h2>Add an item</h2></div><Package/></div><form className="record-form" onSubmit={addProduct}><label>Product name<input required value={productName} onChange={event => setProductName(event.target.value)} placeholder="e.g. Maize flour, 2 kg"/></label><div className="form-grid"><label>SKU / product code<input value={productSku} onChange={event => setProductSku(event.target.value)} placeholder="Optional"/></label><label>Quantity in stock<input type="number" min="0" step="1" required value={productQty} onChange={event => setProductQty(event.target.value)}/></label></div><div className="form-grid"><label>Unit<input value={productUnit} onChange={event => setProductUnit(event.target.value)} placeholder="units, kg, crates"/></label><label>Unit cost (USD)<input type="number" min="0" step="0.01" value={productCost} onChange={event => setProductCost(event.target.value)} placeholder="0.00"/></label></div><label>Selling price per unit (USD)<input type="number" min="0" step="0.01" required value={productPrice} onChange={event => setProductPrice(event.target.value)} placeholder="0.00"/></label><button className="button button-primary" type="submit"><Plus size={16}/> Add product</button></form></section><section className="panel"><div className="panel-title"><div><span className="eyebrow">CURRENT STOCK</span><h2>Product catalogue</h2></div><span className="chart-unit">{stock.length} products</span></div>{!stock.length ? <Empty text="No products yet. Add your first item above to start tracking stock."/> : <div className="data-list">{stock.map(product => <div className="data-row" key={product.id}><div><strong>{product.name}</strong><small>{product.sku || "No SKU"} · {money(product.priceMinor)} selling price</small></div><div className="data-row-end"><strong className={product.quantity <= 5 ? "stock-warning" : ""}>{product.quantity} {product.unit}</strong><button className="icon-action" aria-label={"Delete " + product.name} onClick={() => void removeProduct(product)}><Trash2 size={15}/></button></div></div>)}</div>}</section></>}
+      {section === "customers" && <><section className="panel form-panel"><div className="panel-title"><div><span className="eyebrow">CUSTOMER DIRECTORY</span><h2>Add a customer</h2></div><Users/></div><form className="record-form" onSubmit={addCustomer}><label>Customer name<input required value={customerName} onChange={event => setCustomerName(event.target.value)} placeholder="Full name or business name"/></label><label>Phone number<input value={customerPhone} onChange={event => setCustomerPhone(event.target.value)} placeholder="Optional contact number"/></label><label>Notes<textarea rows={2} value={customerNotes} onChange={event => setCustomerNotes(event.target.value)} placeholder="Optional account notes"/></label><button className="button button-primary" type="submit"><Plus size={16}/> Save customer</button></form></section><section className="panel"><div className="panel-title"><div><span className="eyebrow">CUSTOMER ACCOUNTS</span><h2>Balances and contacts</h2></div><span className="chart-unit">{people.length} customers</span></div>{!people.length ? <Empty text="Customer profiles and credit balances will appear here."/> : <div className="data-list">{people.map(person => { const owed = records.filter(entry => entry.kind === "sale" && entry.customerId === person.id && entry.paymentStatus === "credit").reduce((sum, entry) => sum + entry.amountMinor, 0) - records.filter(entry => entry.kind === "payment" && entry.customerId === person.id).reduce((sum, entry) => sum + entry.amountMinor, 0); return <div className="data-row" key={person.id}><div><strong>{person.name}</strong><small>{person.phone || "No phone number"}{person.notes ? " · " + person.notes : ""}</small></div><div className="data-row-end"><strong>{money(Math.max(0, owed))} due</strong><button className="icon-action" aria-label={"Delete " + person.name} onClick={() => void removeCustomer(person)}><Trash2 size={15}/></button></div></div>; })}</div>}</section><section className="panel form-panel"><div className="panel-title"><div><span className="eyebrow">ACCOUNT SETTLEMENT</span><h2>Record customer payment</h2></div><CreditCard/></div><form className="record-form" onSubmit={recordPayment}><label>Customer<select required value={paymentCustomer} onChange={event => setPaymentCustomer(event.target.value)}><option value="">Choose a customer</option>{people.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label><div className="form-grid"><label>Amount received (USD)<input required type="number" min="0.01" step="0.01" value={paymentAmount} onChange={event => setPaymentAmount(event.target.value)} placeholder="0.00"/></label><label>Payment method<select value={paymentMethod} onChange={event => setPaymentMethod(event.target.value)}>{["Cash","Mobile money","Card","Bank transfer","Other"].map(method => <option key={method}>{method}</option>)}</select></label></div><button className="button button-primary" type="submit" disabled={!people.length}><Plus size={16}/> Record payment</button></form></section></>}
+      {section === "expenses" && <section className="panel form-panel"><div className="panel-title"><div><span className="eyebrow">BUSINESS COSTS</span><h2>New expense</h2></div><Wallet/></div><form className="record-form" onSubmit={recordExpense}><label>Description<input required value={expenseName} onChange={event => setExpenseName(event.target.value)} placeholder="e.g. Transport, rent, supplies"/></label><div className="form-grid"><label>Amount (USD)<input required type="number" min="0.01" step="0.01" value={expenseAmount} onChange={event => setExpenseAmount(event.target.value)} placeholder="0.00"/></label><label>Payment method<select value={expenseMethod} onChange={event => setExpenseMethod(event.target.value)}>{["Cash","Mobile money","Card","Bank transfer","Other"].map(method => <option key={method}>{method}</option>)}</select></label></div><button className="button button-primary" type="submit"><Plus size={16}/> Save expense</button></form></section>}
+      {section === "ledger" && <section className="panel"><div className="panel-title"><div><span className="eyebrow">ALL TRANSACTIONS</span><h2>Business ledger</h2></div><span className="chart-unit">{records.length} entries</span></div><div className="search-field"><Search size={16}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search descriptions or payment methods"/></div>{!filteredEntries.length ? <Empty text="No matching business records found."/> : <EntryRows entries={filteredEntries} customers={people}/>}</section>}
+    </main>
+  </div></>;
 }
+
+function EntryRows({ entries, customers }: { entries: LocalEntry[]; customers: Customer[] }) {
+  return <div className="entry-list">{entries.map(entry => { const customer = customers.find(person => person.id === entry.customerId); return <div className="entry-row" key={entry.id}><span className="entry-icon">{entry.kind === "sale" ? <ShoppingBag/> : entry.kind === "expense" ? <Wallet/> : entry.kind === "payment" ? <CreditCard/> : <Activity/>}</span><div className="entry-main"><strong>{entry.description}</strong><small>{dateLabel(entry.createdAt)}{customer ? " · " + customer.name : ""}{entry.paymentMethod ? " · " + entry.paymentMethod : ""}{entry.paymentStatus === "credit" ? " · On credit" : ""}</small></div><strong className={entry.kind === "expense" ? "entry-amount expense-amount" : "entry-amount"}>{entry.kind === "expense" ? "−" : entry.kind === "payment" ? "+" : ""}{money(entry.amountMinor, entry.currency)}</strong></div>; })}</div>;
+}
+function Empty({ text }: { text: string }) { return <div className="empty-state compact-empty"><p>{text}</p></div>; }
 
 function NotFound() { return <><Seo title="Page not found | MOSAIC" description="The page you requested could not be found."/><Header/><main className="not-found wrap"><span className="eyebrow">404 / PAGE NOT FOUND</span><h1>This page isn't available.</h1><p>The address may have changed, or the page may not exist.</p><Link className="button button-primary" to="/">Return to MOSAIC</Link></main><Footer/></>; }
 function ThankYou() { return <><Seo title="Thank you | MOSAIC" description="Thank you for contacting MOSAIC."/><Header/><main className="not-found wrap"><span className="eyebrow">MESSAGE RECEIVED</span><h1>Thank you.</h1><p>Your message has been recorded. This page is ready to connect to the support form when that service is enabled.</p><Link className="button button-primary" to="/">Return to MOSAIC</Link></main><Footer/></>; }
