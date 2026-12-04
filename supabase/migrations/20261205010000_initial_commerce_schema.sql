@@ -167,6 +167,22 @@ as $$
   );
 $$;
 
+create or replace function public.is_org_owner(target_org uuid)
+returns boolean
+language sql stable security definer
+set search_path = public
+as $
+  select exists (select 1 from public.memberships where organization_id = target_org and user_id = auth.uid() and role = 'owner');
+$;
+
+create or replace function public.can_manage_org(target_org uuid)
+returns boolean
+language sql stable security definer
+set search_path = public
+as $
+  select exists (select 1 from public.memberships where organization_id = target_org and user_id = auth.uid() and role in ('owner','admin','manager','staff'));
+$;
+
 create or replace function public.create_organization(org_name text, currency_code text default 'USD')
 returns uuid
 language plpgsql security definer
@@ -199,19 +215,40 @@ alter table public.sync_events enable row level security;
 alter table public.audit_logs enable row level security;
 
 create policy "Members can read their organizations" on public.organizations for select using (public.is_org_member(id));
-create policy "Owners and admins can update organizations" on public.organizations for update using (exists (select 1 from public.memberships m where m.organization_id = id and m.user_id = auth.uid() and m.role in ('owner','admin'))) with check (exists (select 1 from public.memberships m where m.organization_id = id and m.user_id = auth.uid() and m.role in ('owner','admin')));
+create policy "Owners and admins can update organizations" on public.organizations for update using (public.is_org_owner(id) or exists (select 1 from public.memberships m where m.organization_id = id and m.user_id = auth.uid() and m.role = 'admin')) with check (public.is_org_owner(id) or exists (select 1 from public.memberships m where m.organization_id = id and m.user_id = auth.uid() and m.role = 'admin'));
 create policy "Users can read their profile" on public.profiles for select using (id = auth.uid());
 create policy "Users can update their profile" on public.profiles for update using (id = auth.uid()) with check (id = auth.uid());
 create policy "Members can read memberships" on public.memberships for select using (public.is_org_member(organization_id));
-create policy "Owners can manage memberships" on public.memberships for all using (exists (select 1 from public.memberships m where m.organization_id = memberships.organization_id and m.user_id = auth.uid() and m.role = 'owner')) with check (exists (select 1 from public.memberships m where m.organization_id = memberships.organization_id and m.user_id = auth.uid() and m.role = 'owner'));
+create policy "Owners can manage memberships" on public.memberships for all using (public.is_org_owner(organization_id)) with check (public.is_org_owner(organization_id));
 
-create policy "Organization members manage products" on public.products for all using (public.is_org_member(organization_id)) with check (public.is_org_member(organization_id));
-create policy "Organization members manage customers" on public.customers for all using (public.is_org_member(organization_id)) with check (public.is_org_member(organization_id));
-create policy "Organization members manage sales" on public.sales for all using (public.is_org_member(organization_id)) with check (public.is_org_member(organization_id));
-create policy "Organization members manage sale items" on public.sale_items for all using (public.is_org_member(organization_id)) with check (public.is_org_member(organization_id));
-create policy "Organization members manage payments" on public.payments for all using (public.is_org_member(organization_id)) with check (public.is_org_member(organization_id));
-create policy "Organization members manage expenses" on public.expenses for all using (public.is_org_member(organization_id)) with check (public.is_org_member(organization_id));
-create policy "Organization members manage inventory movements" on public.inventory_movements for all using (public.is_org_member(organization_id)) with check (public.is_org_member(organization_id));
+create policy "Organization members read products" on public.products for select using (public.is_org_member(organization_id));
+create policy "Authorized members insert products" on public.products for insert with check (public.can_manage_org(organization_id));
+create policy "Authorized members update products" on public.products for update using (public.can_manage_org(organization_id)) with check (public.can_manage_org(organization_id));
+create policy "Authorized members delete products" on public.products for delete using (public.can_manage_org(organization_id));
+create policy "Organization members read customers" on public.customers for select using (public.is_org_member(organization_id));
+create policy "Authorized members insert customers" on public.customers for insert with check (public.can_manage_org(organization_id));
+create policy "Authorized members update customers" on public.customers for update using (public.can_manage_org(organization_id)) with check (public.can_manage_org(organization_id));
+create policy "Authorized members delete customers" on public.customers for delete using (public.can_manage_org(organization_id));
+create policy "Organization members read sales" on public.sales for select using (public.is_org_member(organization_id));
+create policy "Authorized members insert sales" on public.sales for insert with check (public.can_manage_org(organization_id));
+create policy "Authorized members update sales" on public.sales for update using (public.can_manage_org(organization_id)) with check (public.can_manage_org(organization_id));
+create policy "Authorized members delete sales" on public.sales for delete using (public.can_manage_org(organization_id));
+create policy "Organization members read sale items" on public.sale_items for select using (public.is_org_member(organization_id));
+create policy "Authorized members insert sale items" on public.sale_items for insert with check (public.can_manage_org(organization_id));
+create policy "Authorized members update sale items" on public.sale_items for update using (public.can_manage_org(organization_id)) with check (public.can_manage_org(organization_id));
+create policy "Authorized members delete sale items" on public.sale_items for delete using (public.can_manage_org(organization_id));
+create policy "Organization members read payments" on public.payments for select using (public.is_org_member(organization_id));
+create policy "Authorized members insert payments" on public.payments for insert with check (public.can_manage_org(organization_id));
+create policy "Authorized members update payments" on public.payments for update using (public.can_manage_org(organization_id)) with check (public.can_manage_org(organization_id));
+create policy "Authorized members delete payments" on public.payments for delete using (public.can_manage_org(organization_id));
+create policy "Organization members read expenses" on public.expenses for select using (public.is_org_member(organization_id));
+create policy "Authorized members insert expenses" on public.expenses for insert with check (public.can_manage_org(organization_id));
+create policy "Authorized members update expenses" on public.expenses for update using (public.can_manage_org(organization_id)) with check (public.can_manage_org(organization_id));
+create policy "Authorized members delete expenses" on public.expenses for delete using (public.can_manage_org(organization_id));
+create policy "Organization members read inventory movements" on public.inventory_movements for select using (public.is_org_member(organization_id));
+create policy "Authorized members insert inventory movements" on public.inventory_movements for insert with check (public.can_manage_org(organization_id));
+create policy "Authorized members update inventory movements" on public.inventory_movements for update using (public.can_manage_org(organization_id)) with check (public.can_manage_org(organization_id));
+create policy "Authorized members delete inventory movements" on public.inventory_movements for delete using (public.can_manage_org(organization_id));
 create policy "Organization members read sync events" on public.sync_events for select using (public.is_org_member(organization_id));
 create policy "Organization members insert sync events" on public.sync_events for insert with check (public.is_org_member(organization_id));
 create policy "Organization members read audit logs" on public.audit_logs for select using (public.is_org_member(organization_id));
