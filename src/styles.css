@@ -330,3 +330,8 @@ button{font:inherit}
 .auth-message{font-size:11px;line-height:1.6;color:#72383D;background:#F0E5E0;padding:10px 12px;margin:0}
 @media(max-width:820px){.auth-screen{padding:0}.auth-layout{min-height:100vh;grid-template-columns:1fr}.auth-story{padding:25px 28px 22px}.auth-story-copy{padding:45px 0 30px}.auth-feature-list{grid-template-columns:1fr 1fr;gap:17px 12px}.auth-story-foot{margin-top:10px}.auth-panel{padding:45px 28px 55px}.auth-brand span{display:none}}
 @media(max-width:440px){.auth-feature-list{grid-template-columns:1fr}.auth-story-copy h1{font-size:39px}.auth-panel-inner h2{font-size:28px}}
+
+
+.workspace-header-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sync-message{margin:0 0 18px;padding:10px 13px;border:1px solid #D2DCE6;background:#F2F2EB;color:#401B1B;font-size:11px;line-height:1.6}
+.workspace-header-actions .button{display:inline-flex;align-items:center;gap:8px}
