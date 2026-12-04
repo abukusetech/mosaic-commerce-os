@@ -19,6 +19,15 @@ export interface Customer {
   phone: string;
   notes: string;
   createdAt: string;
+  syncStatus?: "local" | "synced";
+}
+
+export interface SyncQueueItem {
+  id: string;
+  table: "products" | "customers" | "commerce_entries";
+  operation: "delete";
+  recordId: string;
+  createdAt: string;
 }
 
 export interface LocalEntry {
@@ -40,6 +49,7 @@ class MosaicDatabase extends Dexie {
   entries!: EntityTable<LocalEntry, "id">;
   products!: EntityTable<Product, "id">;
   customers!: EntityTable<Customer, "id">;
+  syncQueue!: EntityTable<SyncQueueItem, "id">;
   constructor() {
     super("mosaic-local");
     this.version(1).stores({ entries: "id, kind, createdAt, syncStatus" });
@@ -47,6 +57,12 @@ class MosaicDatabase extends Dexie {
       entries: "id, kind, createdAt, syncStatus, customerId, productId",
       products: "id, name, sku, updatedAt",
       customers: "id, name, phone"
+    });
+    this.version(3).stores({
+      entries: "id, kind, createdAt, syncStatus, customerId, productId",
+      products: "id, name, sku, updatedAt, syncStatus",
+      customers: "id, name, phone, syncStatus",
+      syncQueue: "id, table, recordId, createdAt"
     });
   }
 }
