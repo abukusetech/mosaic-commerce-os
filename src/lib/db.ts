@@ -97,6 +97,15 @@ class MosaicDatabase extends Dexie {
       suppliers: "id, name, updatedAt, syncStatus",
       purchaseOrders: "id, reference, supplierId, status, createdAt, updatedAt, syncStatus"
     });
+    this.version(5).stores({
+      entries: "id, kind, createdAt, syncStatus, customerId, productId",
+      products: "id, name, sku, updatedAt, syncStatus",
+      customers: "id, name, phone, syncStatus",
+      syncQueue: "id, table, recordId, createdAt",
+      suppliers: "id, name, updatedAt, syncStatus",
+      purchaseOrders: "id, reference, supplierId, status, createdAt, updatedAt, syncStatus",
+      inventoryMovements: "id, productId, type, occurredAt, syncStatus"
+    });
   }
 }
 export const db = new MosaicDatabase();
