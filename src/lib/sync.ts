@@ -82,8 +82,8 @@ export async function synchronizeBusiness(businessId: string) {
   if (userError) throw userError;
   if (!user) throw new Error("Sign in before synchronizing business records.");
 
-  const [products, customers, entries, suppliers, orders, queue] = await Promise.all([
-    db.products.toArray(), db.customers.toArray(), db.entries.toArray(), db.suppliers.toArray(), db.purchaseOrders.toArray(), db.syncQueue.orderBy("createdAt").toArray(),
+  const [products, customers, entries, suppliers, orders, movements, queue] = await Promise.all([
+    db.products.toArray(), db.customers.toArray(), db.entries.toArray(), db.suppliers.toArray(), db.purchaseOrders.toArray(), db.inventoryMovements.toArray(), db.syncQueue.orderBy("createdAt").toArray(),
   ]);
 
   for (const item of queue) {
@@ -148,6 +148,7 @@ export async function synchronizeBusiness(businessId: string) {
     supabase.from("commerce_entries").select("*").eq("business_id", businessId),
     supabase.from("suppliers").select("*").eq("business_id", businessId),
     supabase.from("purchase_orders").select("*").eq("business_id", businessId),
+    supabase.from("inventory_movements").select("*").eq("business_id", businessId),
   ]);
   if (remoteProducts.error) throw remoteProducts.error;
   if (remoteCustomers.error) throw remoteCustomers.error;
