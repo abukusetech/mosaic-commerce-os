@@ -23,7 +23,22 @@ export interface Customer {
   syncStatus?: "local" | "synced";
 }
 
-export interface Supplier {\n  id: string; name: string; contactName: string; phone: string; email: string; address: string; notes: string;\n  createdAt: string; updatedAt: string; syncStatus?: "local" | "synced";\n}\n\nexport interface PurchaseOrderLine {\n  productId: string; description: string; unit: string; quantity: number; receivedQuantity: number; unitCostMinor: number;\n}\n\nexport interface PurchaseOrder {\n  id: string; reference: string; supplierId: string; status: "draft" | "ordered" | "received" | "cancelled";\n  currency: string; notes: string; lines: PurchaseOrderLine[]; createdAt: string; updatedAt: string;\n  orderedAt?: string; receivedAt?: string; syncStatus?: "local" | "synced";\n}\n\nexport interface SyncQueueItem {
+export interface Supplier {
+  id: string; name: string; contactName: string; phone: string; email: string; address: string; notes: string;
+  createdAt: string; updatedAt: string; syncStatus?: "local" | "synced";
+}
+
+export interface PurchaseOrderLine {
+  productId: string; description: string; unit: string; quantity: number; receivedQuantity: number; unitCostMinor: number;
+}
+
+export interface PurchaseOrder {
+  id: string; reference: string; supplierId: string; status: "draft" | "ordered" | "received" | "cancelled";
+  currency: string; notes: string; lines: PurchaseOrderLine[]; createdAt: string; updatedAt: string;
+  orderedAt?: string; receivedAt?: string; syncStatus?: "local" | "synced";
+}
+
+export interface SyncQueueItem {
   id: string;
   table: "products" | "customers" | "commerce_entries" | "suppliers" | "purchase_orders";
   operation: "delete";
@@ -50,7 +65,9 @@ class MosaicDatabase extends Dexie {
   entries!: EntityTable<LocalEntry, "id">;
   products!: EntityTable<Product, "id">;
   customers!: EntityTable<Customer, "id">;
-  syncQueue!: EntityTable<SyncQueueItem, "id">;\n  suppliers!: EntityTable<Supplier, "id">;\n  purchaseOrders!: EntityTable<PurchaseOrder, "id">;
+  syncQueue!: EntityTable<SyncQueueItem, "id">;
+  suppliers!: EntityTable<Supplier, "id">;
+  purchaseOrders!: EntityTable<PurchaseOrder, "id">;
   constructor() {
     super("mosaic-local");
     this.version(1).stores({ entries: "id, kind, createdAt, syncStatus" });
@@ -64,6 +81,14 @@ class MosaicDatabase extends Dexie {
       products: "id, name, sku, updatedAt, syncStatus",
       customers: "id, name, phone, syncStatus",
       syncQueue: "id, table, recordId, createdAt"
+    });
+    this.version(4).stores({
+      entries: "id, kind, createdAt, syncStatus, customerId, productId",
+      products: "id, name, sku, updatedAt, syncStatus",
+      customers: "id, name, phone, syncStatus",
+      syncQueue: "id, table, recordId, createdAt",
+      suppliers: "id, name, updatedAt, syncStatus",
+      purchaseOrders: "id, reference, supplierId, status, createdAt, updatedAt, syncStatus"
     });
   }
 }
