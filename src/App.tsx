@@ -182,11 +182,11 @@ function Workspace() {
     await db.transaction("rw", db.entries, db.products, async () => {
       if (entry.kind === "sale" && entry.productId && entry.quantity) {
         const product = await db.products.get(entry.productId);
-        if (product) await db.products.update(product.id, { quantity: product.quantity + entry.quantity, updatedAt: new Date().toISOString() });
+        if (product) await db.products.update(product.id, { quantity: product.quantity + entry.quantity, updatedAt: new Date().toISOString(), syncStatus: "local" });
       }
       await db.entries.delete(entry.id);
-      await queueRemoteDelete("commerce_entries", entry.id);
     });
+    await queueRemoteDelete("commerce_entries", entry.id);
   }
   async function saveCurrencyPreferences() {
     if (!currencyDraft.length) return fail("Enable at least one currency.");
