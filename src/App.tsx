@@ -84,19 +84,31 @@ function Legal({ privacy = false }: { privacy?: boolean }) {
 }
 
 function SalesChart({ entries, currency }: { entries: LocalEntry[]; currency: string }) {
-  const data = useMemo(() => {
-    const today = new Date();
-    const days = Array.from({ length: 7 }, (_, index) => {
-      const date = new Date(today); date.setHours(0, 0, 0, 0); date.setDate(today.getDate() - (6 - index));
-      const key = date.toISOString().slice(0, 10);
-      const amount = entries.filter(entry => entry.kind === "sale" && entry.createdAt.slice(0, 10) === key).reduce((sum, entry) => sum + entry.amountMinor, 0);
-      return { key, label: new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(date), amount };
-    });
-    const max = Math.max(...days.map(day => day.amount), 0);
-    return { days: days.map((day, index) => ({ ...day, x: 36 + index * 112, y: max === 0 ? 118 : 118 - (day.amount / max) * 86 })), hasSales: max > 0 };
-  }, [entries]);
-  const line = data.days.map(point => point.x + "," + point.y).join(" ");
-  return <section className="panel sales-chart-panel"><div className="panel-title"><div><span className="eyebrow">SALES PERFORMANCE</span><h2>Last seven days</h2></div><span className="chart-unit">Recorded sales · {currency}</span></div>{data.hasSales ? <><svg className="sales-chart" viewBox="0 0 744 158" role="img" aria-label="Sales recorded over the last seven days"><line x1="36" y1="32" x2="708" y2="32"/><line x1="36" y1="75" x2="708" y2="75"/><line x1="36" y1="128" x2="708" y2="128"/><polygon points={"36,128 " + line + " 708,128"}/><polyline points={line}/></svg><div className="chart-labels">{data.days.map(day => <span key={day.key}>{day.label}</span>)}</div></> : <div className="chart-empty"><ChartLine/><p>Sales activity will appear here after transactions are recorded.</p></div>}</section>;
+  const [period,setPeriod] = useState<"today"|"yesterday"|"this-week"|"last-week">("this-week");
+  const dates = useMemo(() => {
+    const now=new Date(); const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+    const monday=(d:Date)=>{const x=new Date(d);x.setDate(x.getDate()-((x.getDay()+6)%7));return x;};
+    let from=new Date(today),to=new Date(today);
+    if(period==="yesterday"){from.setDate(from.getDate()-1);to=new Date(from);}
+    if(period==="this-week"){from=monday(today);}
+    if(period==="last-week"){to=monday(today);to.setDate(to.getDate()-1);from=monday(to);}
+    const days:Date[]=[];for(let d=new Date(from);d<=to;d.setDate(d.getDate()+1))days.push(new Date(d));
+    return days;
+  },[period]);
+  const points=useMemo(()=>dates.map(date=>{
+    const key=[date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
+    const amount=entries.filter(e=>e.kind==="sale"&&e.currency===currency&&new Date(e.createdAt).toDateString()===date.toDateString()).reduce((s,e)=>s+e.amountMinor,0);
+    return {key,label:new Intl.DateTimeFormat(undefined,{weekday:"short",day:"numeric"}).format(date),amount};
+  }),[dates,entries,currency]);
+  const max=Math.max(1,...points.map(p=>p.amount));
+  const total=points.reduce((s,p)=>s+p.amount,0);
+  const average=points.length?Math.round(total/points.length):0;
+  const names={today:"Today",yesterday:"Yesterday","this-week":"This week","last-week":"Last week"};
+  return <section className="panel sales-chart-panel"><div className="panel-title"><div><span className="eyebrow">SALES PERFORMANCE</span><h2>{names[period]}</h2></div><span className="chart-unit">Recorded sales · {currency}</span></div>
+    <div className="analytics-controls">{(["today","yesterday","this-week","last-week"] as const).map(key=><button type="button" key={key} className={period===key?"period-button active":"period-button"} onClick={()=>setPeriod(key)}>{names[key]}</button>)}</div>
+    <div className="analytics-summary"><div><small>Period sales</small><strong>{money(total,currency)}</strong></div><div><small>Daily average</small><strong>{money(average,currency)}</strong></div><div><small>Transactions</small><strong>{entries.filter(e=>e.kind==="sale"&&e.currency===currency&&dates.some(d=>new Date(e.createdAt).toDateString()===d.toDateString())).length}</strong></div></div>
+    {total>0?<div className="bar-chart" role="img" aria-label={names[period]+" sales bar chart"}>{points.map(p=><div className="bar-column" key={p.key}><span className="bar-value">{p.amount?money(p.amount,currency):"—"}</span><div className="bar-track"><div className="bar-fill" style={{height:Math.max(p.amount?3:0,p.amount/max*100)+"%"}}/></div><small>{p.label}</small></div>)}</div>:<div className="chart-empty"><ChartLine/><p>No sales recorded for {names[period].toLowerCase()}.</p></div>}
+  </section>;
 }
 
 type Section = "overview" | "sales" | "inventory" | "customers" | "expenses" | "ledger" | "data" | "settings";
