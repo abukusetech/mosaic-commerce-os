@@ -165,7 +165,7 @@ export async function synchronizeBusiness(businessId: string) {
   const pendingMovementIds = new Set((await db.inventoryMovements.toArray()).filter(row => row.syncStatus !== "synced").map(row => row.id));
 
 
-  await db.transaction("rw", db.products, db.customers, db.entries, db.suppliers, db.purchaseOrders, db.inventoryMovements, async () => {
+  await db.transaction("rw", [db.products, db.customers, db.entries, db.suppliers, db.purchaseOrders, db.inventoryMovements], async () => {
     const remoteProductIds = new Set((remoteProducts.data ?? []).map(row => String(row.id)));
     const remoteCustomerIds = new Set((remoteCustomers.data ?? []).map(row => String(row.id)));
     const remoteEntryIds = new Set((remoteEntries.data ?? []).map(row => String(row.id)));
