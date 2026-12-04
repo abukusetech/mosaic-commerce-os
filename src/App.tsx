@@ -223,6 +223,7 @@ function Workspace() {
     const amount = Number(saleAmount); const quantity = Number(saleQuantity);
     if (!Number.isFinite(amount) || amount <= 0 || !Number.isInteger(quantity) || quantity <= 0) return fail("Enter a valid sale amount and quantity.");
     if (selectedProduct && selectedProduct.quantity < quantity) return fail("There is not enough stock for this sale.");
+    if (saleStatus === "credit" && !saleCustomer) return fail("Choose the customer who is receiving this credit sale.");
     const customer = people.find(person => person.id === saleCustomer);
     await db.transaction("rw", db.entries, db.products, async () => {
       await db.entries.add({ id: newId(), kind: "sale", description: selectedProduct ? selectedProduct.name + " sale" : "Sale", amountMinor: Math.round(amount * 100), currency: saleCurrency, createdAt: new Date().toISOString(), syncStatus: "local", customerId: customer?.id, productId: selectedProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus });
