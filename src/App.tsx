@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useRef, type FormEvent } from "react";
+import { useEffect, useMemo, useState, useRef, type FormEvent, type ChangeEvent } from "react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { Activity, Boxes, CircleHelp, CreditCard, LayoutDashboard, Plus, ShoppingBag, Wallet, ChartLine, Users, ReceiptText, Search, Trash2, Package, Download, Upload, ShieldCheck } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -201,7 +201,7 @@ function Workspace() {
     anchor.href = url; anchor.download = "mosaic-backup-" + new Date().toISOString().slice(0, 10) + ".json";
     anchor.click(); URL.revokeObjectURL(url);
   }
-  async function importBackup(event: React.ChangeEvent<HTMLInputElement>) {
+  async function importBackup(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]; if (!file) return;
     setError("");
     try {
