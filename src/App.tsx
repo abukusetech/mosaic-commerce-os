@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, useRef, type FormEvent, type ChangeEvent 
 import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { Activity, Boxes, CircleHelp, CreditCard, LayoutDashboard, Plus, ShoppingBag, Wallet, ChartLine, Users, ReceiptText, Search, Trash2, Package, Download, Upload, ShieldCheck, Pencil, RefreshCw, Printer, Truck } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, type LocalEntry, type Product, type Customer, type Supplier, type PurchaseOrder } from "./lib/db";
+import { db, type LocalEntry, type Product, type Customer, type Supplier, type PurchaseOrder, type InventoryMovement } from "./lib/db";
 import { money, dateLabel } from "./lib/format";
 import { queueRemoteDelete, synchronizeBusiness } from "./lib/sync";
 import AuthGate, { useBusiness } from "./AuthGate";
@@ -143,6 +143,11 @@ function Workspace() {
   const [productName, setProductName] = useState("");
   const [productSku, setProductSku] = useState("");
   const [productQty, setProductQty] = useState("0");
+  const [productReorderLevel, setProductReorderLevel] = useState("5");
+  const [adjustmentProduct, setAdjustmentProduct] = useState("");
+  const [adjustmentDirection, setAdjustmentDirection] = useState<"add" | "remove">("add");
+  const [adjustmentQuantity, setAdjustmentQuantity] = useState("");
+  const [adjustmentNote, setAdjustmentNote] = useState("");
   const [productUnit, setProductUnit] = useState("units");
   const [productCost, setProductCost] = useState("");
   const [productPrice, setProductPrice] = useState("");
@@ -161,14 +166,16 @@ function Workspace() {
   const customers = useLiveQuery(() => db.customers.orderBy("name").toArray(), [], []);
   const supplierRows = useLiveQuery(() => db.suppliers.orderBy("name").toArray(), [], []);
   const purchaseOrderRows = useLiveQuery(() => db.purchaseOrders.orderBy("createdAt").reverse().toArray(), [], []);
+  const movementRows = useLiveQuery(() => db.inventoryMovements.orderBy("occurredAt").reverse().toArray(), [], []);
   const records = entries ?? [];
   const stock = products ?? [];
   const people = customers ?? [];
   const supplierRecords = supplierRows ?? [];
   const purchaseOrderRecords = purchaseOrderRows ?? [];
+  const movementRecords = movementRows ?? [];
   const sales = records.filter(entry => entry.kind === "sale");
   const expenses = records.filter(entry => entry.kind === "expense");
-  const lowStock = stock.filter(product => product.quantity <= 5);
+  const lowStock = stock.filter(product => product.quantity <= (product.reorderLevel ?? 5));
   const selectedProduct = stock.find(product => product.id === saleProduct);
 
   useEffect(() => {
@@ -205,10 +212,14 @@ function Workspace() {
   }
   async function deleteEntry(entry: LocalEntry) {
     if (!window.confirm("Delete this ledger entry? This action cannot be undone.")) return;
-    await db.transaction("rw", db.entries, db.products, async () => {
+    await db.transaction("rw", db.entries, db.products, db.inventoryMovements, async () => {
       if (entry.kind === "sale" && entry.productId && entry.quantity) {
         const product = await db.products.get(entry.productId);
-        if (product) await db.products.update(product.id, { quantity: product.quantity + entry.quantity, updatedAt: new Date().toISOString(), syncStatus: "local" });
+        if (product) {
+          const now = new Date().toISOString();
+          await db.products.update(product.id, { quantity: product.quantity + entry.quantity, updatedAt: now, syncStatus: "local" });
+          await db.inventoryMovements.add({ id: newId(), productId: product.id, productName: product.name, type: "return", quantityDelta: entry.quantity, note: "Reversal of deleted sale " + entry.id.slice(0, 8), occurredAt: now, createdAt: now, syncStatus: "local" });
+        }
       }
       await db.entries.delete(entry.id);
     });
@@ -248,10 +259,13 @@ function Workspace() {
     setExpenseName(""); setExpenseAmount(""); setSection("overview");
   }
   async function addProduct(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError(""); const qty = Number(productQty); const cost = Number(productCost || 0); const price = Number(productPrice);
-    if (!productName.trim() || !Number.isInteger(qty) || qty < 0 || !Number.isFinite(price) || price < 0 || !Number.isFinite(cost) || cost < 0) return fail("Enter a product name, valid stock quantity, cost and selling price.");
-    await db.products.add({ id: newId(), name: productName.trim(), sku: productSku.trim(), quantity: qty, unit: productUnit.trim() || "units", costMinor: Math.round(cost * 100), priceMinor: Math.round(price * 100), currency: productCurrency, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), syncStatus: "local" });
-    setProductName(""); setProductSku(""); setProductQty("0"); setProductCost(""); setProductPrice("");
+    event.preventDefault(); setError(""); const qty = Number(productQty); const reorder = Number(productReorderLevel); const cost = Number(productCost || 0); const price = Number(productPrice);
+    if (!productName.trim() || !Number.isInteger(qty) || qty < 0 || !Number.isFinite(reorder) || reorder < 0 || !Number.isFinite(price) || price < 0 || !Number.isFinite(cost) || cost < 0) return fail("Enter a product name, valid stock quantity, cost and selling price.");
+    const now = new Date().toISOString();
+    const product: Product = { id: newId(), name: productName.trim(), sku: productSku.trim(), quantity: qty, reorderLevel: reorder, unit: productUnit.trim() || "units", costMinor: Math.round(cost * 100), priceMinor: Math.round(price * 100), currency: productCurrency, createdAt: now, updatedAt: now, syncStatus: "local" };
+    await db.products.add(product);
+    if (qty > 0) await db.inventoryMovements.add({ id: newId(), productId: product.id, productName: product.name, type: "opening", quantityDelta: qty, note: "Opening stock", occurredAt: now, createdAt: now, syncStatus: "local" });
+    setProductName(""); setProductSku(""); setProductQty("0"); setProductReorderLevel("5"); setProductCost(""); setProductPrice("");
   }
   async function addCustomer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
