@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
-import { Activity, Boxes, CircleHelp, CreditCard, LayoutDashboard, Plus, ShieldCheck, ShoppingBag, Wallet, ChartNoAxesCombined } from "lucide-react";
+import { Activity, Boxes, CircleHelp, CreditCard, LayoutDashboard, Plus, ShoppingBag, Wallet, ChartLine } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type LocalEntry } from "./lib/db";
 import { money, dateLabel } from "./lib/format";
@@ -53,7 +53,7 @@ function Landing() {
             <div className="flow-rule"/>
             <div className="operation-step"><span className="step-number">03</span><Wallet/><strong>Accounts</strong><small>Payments and balances in view</small></div>
             <div className="flow-rule"/>
-            <div className="operation-step"><span className="step-number">04</span><ChartNoAxesCombined/><strong>Intelligence</strong><small>Decisions grounded in records</small></div>
+            <div className="operation-step"><span className="step-number">04</span><ChartLine/><strong>Intelligence</strong><small>Decisions grounded in records</small></div>
           </div>
           <div className="art-footer"><span>OPERATIONS</span><span>RECORDS</span><span>INSIGHT</span></div>
         </div>
@@ -109,7 +109,7 @@ function SalesChart({ entries }: { entries: LocalEntry[] }) {
   }, [entries]);
   const line = data.days.map(point => point.x + "," + point.y).join(" ");
   const area = "36,128 " + line + " 708,128";
-  return <section className="panel sales-chart-panel"><div className="panel-title"><div><span className="eyebrow">SALES PERFORMANCE</span><h2>Last seven days</h2></div><span className="chart-unit">Recorded sales</span></div>{data.hasSales ? <><svg className="sales-chart" viewBox="0 0 744 158" role="img" aria-label="Sales recorded over the last seven days"><line x1="36" y1="32" x2="708" y2="32"/><line x1="36" y1="75" x2="708" y2="75"/><line x1="36" y1="128" x2="708" y2="128"/><polygon points={area}/><polyline points={line}/>{data.days.map(point => <circle key={point.key} cx={point.x} cy={point.y} r="3.5"/>)}</svg><div className="chart-labels">{data.days.map(day => <span key={day.key}>{day.label}</span>)}</div></> : <div className="chart-empty"><ChartNoAxesCombined/><p>Sales activity will appear here after transactions are recorded.</p></div>}</section>;
+  return <section className="panel sales-chart-panel"><div className="panel-title"><div><span className="eyebrow">SALES PERFORMANCE</span><h2>Last seven days</h2></div><span className="chart-unit">Recorded sales</span></div>{data.hasSales ? <><svg className="sales-chart" viewBox="0 0 744 158" role="img" aria-label="Sales recorded over the last seven days"><line x1="36" y1="32" x2="708" y2="32"/><line x1="36" y1="75" x2="708" y2="75"/><line x1="36" y1="128" x2="708" y2="128"/><polygon points={area}/><polyline points={line}/>{data.days.map(point => <circle key={point.key} cx={point.x} cy={point.y} r="3.5"/>)}</svg><div className="chart-labels">{data.days.map(day => <span key={day.key}>{day.label}</span>)}</div></> : <div className="chart-empty"><ChartLine/><p>Sales activity will appear here after transactions are recorded.</p></div>}</section>;
 }
 
 function Workspace() {
