@@ -237,7 +237,7 @@ function Workspace() {
   async function recordSale(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
     const amount = Number(saleAmount); const quantity = Number(saleQuantity);
-    if (!Number.isFinite(amount) || amount <= 0 || !Number.isInteger(quantity) || quantity <= 0) return fail("Enter a valid sale amount and quantity.");
+    if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(quantity) || quantity <= 0) return fail("Enter a valid sale amount and quantity.");
     if (selectedProduct && selectedProduct.quantity < quantity) return fail("There is not enough stock for this sale.");
     if (saleStatus === "credit" && !saleCustomer) return fail("Choose the customer who is receiving this credit sale.");
     const customer = people.find(person => person.id === saleCustomer);
@@ -373,7 +373,7 @@ function Workspace() {
       </>}
       {section === "sales" && <section className="panel form-panel"><div className="panel-title"><div><span className="eyebrow">TRANSACTION ENTRY</span><h2>New sale</h2></div><ShoppingBag/></div><form className="record-form" onSubmit={recordSale}>
         <label>Product<select value={saleProduct} onChange={event => setSaleProduct(event.target.value)}><option value="">Sale without catalogue item</option>{stock.map(product => <option key={product.id} value={product.id}>{product.name} · {product.quantity} {product.unit} available</option>)}</select></label>
-        <div className="form-grid"><label>Quantity<input type="number" min="1" step="1" value={saleQuantity} onChange={event => setSaleQuantity(event.target.value)}/></label><label>Sale amount<select value={saleCurrency} onChange={event => setSaleCurrency(event.target.value)}>{enabledCurrencies.map(code => <option key={code}>{code}</option>)}</select><input type="number" min="0.01" step="0.01" required value={saleAmount} onChange={event => setSaleAmount(event.target.value)} placeholder="0.00"/></label></div>
+        <div className="form-grid"><label>Quantity<input type="number" min="0.001" step="0.001" value={saleQuantity} onChange={event => setSaleQuantity(event.target.value)}/></label><label>Sale amount<select value={saleCurrency} onChange={event => setSaleCurrency(event.target.value)}>{enabledCurrencies.map(code => <option key={code}>{code}</option>)}</select><input type="number" min="0.01" step="0.01" required value={saleAmount} onChange={event => setSaleAmount(event.target.value)} placeholder="0.00"/></label></div>
         <label>Customer<select value={saleCustomer} onChange={event => setSaleCustomer(event.target.value)}><option value="">Walk-in customer</option>{people.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>
         <div className="form-grid"><label>Payment method<select value={salePayment} onChange={event => setSalePayment(event.target.value)}>{["Cash","Mobile money","Card","Bank transfer","Other"].map(method => <option key={method}>{method}</option>)}</select></label><label>Payment status<select value={saleStatus} onChange={event => setSaleStatus(event.target.value as "paid" | "credit")}><option value="paid">Paid in full</option><option value="credit">On credit / unpaid</option></select></label></div>
         <p className="form-hint">When a catalogue product is selected, its stock quantity will be reduced after the sale is saved.</p><button className="button button-primary" type="submit"><Plus size={16}/> Save sale</button>
