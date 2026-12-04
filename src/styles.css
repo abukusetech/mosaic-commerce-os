@@ -249,3 +249,18 @@ button{font:inherit}
   .data-row{gap:10px}
   .data-row-end{gap:8px}
 }
+
+
+/* Data portability and backup */
+.backup-panel{max-width:850px}
+.backup-intro{max-width:650px;color:#756B68;font-size:12px;line-height:1.8;margin:18px 0 24px}
+.backup-summary{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #DEDAD2;margin-bottom:24px}
+.backup-summary>div{padding:17px 19px;display:grid;gap:8px;border-right:1px solid #DEDAD2}
+.backup-summary>div:last-child{border:0}
+.backup-summary span{font-size:10px;color:#756B68}
+.backup-summary strong{font:500 24px var(--serif);color:#401B1B}
+.backup-actions{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:24px}
+.backup-notice{padding:15px 17px;border-left:2px solid #AB644B;background:#F2F2EB;margin-top:12px}
+.backup-notice strong{font-size:11px}
+.backup-notice p{font-size:10px;line-height:1.7;color:#756B68;margin:6px 0 0}
+@media(max-width:560px){.backup-summary>div{padding:12px 9px}.backup-summary strong{font-size:20px}.backup-actions{display:grid}.backup-actions .button{width:100%}}
