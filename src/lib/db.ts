@@ -11,6 +11,7 @@ export interface Product {
   currency: string;
   createdAt: string;
   updatedAt: string;
+  syncStatus?: "local" | "synced";
 }
 
 export interface Customer {
