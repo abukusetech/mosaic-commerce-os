@@ -206,3 +206,46 @@ button{font:inherit}
   .panel-title{align-items:flex-start}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+/* Merchant workspace operations */
+.workspace-nav{width:100%;border:0;background:transparent;text-align:left;font:inherit;cursor:pointer;font-size:12px;color:#655956;display:flex;align-items:center;gap:12px;padding:12px 10px;border-radius:2px}
+.workspace-nav:hover{background:#E1DED6;color:var(--wine)}
+.workspace-nav.active{background:var(--blue-grey);color:var(--wine);font-weight:650}
+.workspace-nav svg{width:16px;height:16px;stroke-width:1.6}
+.metric-grid-secondary{margin-top:13px}
+.text-action{border:0;background:none;color:var(--wine-soft);font:600 10px 'IBM Plex Sans',sans-serif;cursor:pointer;padding:8px 0}
+.text-action:hover{text-decoration:underline}
+.form-panel>.panel-title>svg{width:20px;height:20px;color:var(--clay);stroke-width:1.5}
+.record-form{display:grid;gap:16px;max-width:680px;margin-top:24px}
+.record-form label{display:grid;gap:7px;font-size:11px;font-weight:600;color:#655956}
+.record-form input,.record-form select,.record-form textarea,.search-field input{width:100%;min-height:43px;border:1px solid #D7D0C8;background:#fffefa;border-radius:2px;padding:10px 12px;color:var(--wine);font:400 12px 'IBM Plex Sans',sans-serif;outline:none}
+.record-form textarea{resize:vertical;min-height:68px}
+.record-form input:focus,.record-form select:focus,.record-form textarea:focus,.search-field input:focus{border-color:var(--clay);box-shadow:0 0 0 2px #AB644B20}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.form-hint{font-size:10px;line-height:1.7;color:var(--muted);margin:0}
+.form-error{padding:12px 15px;border:1px solid #AB644B;background:#F4E6DF;color:#72383D;font-size:11px;margin-bottom:15px}
+.record-form button:disabled{opacity:.45;cursor:not-allowed}
+.data-list{margin-top:14px}
+.data-row{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:15px 0;border-top:1px solid #EAE6DF}
+.data-row>div:first-child{display:grid;gap:5px;min-width:0}
+.data-row strong{font-size:11px;font-weight:600}
+.data-row small{font-size:9px;color:#92847D;line-height:1.5}
+.data-row-end{display:flex;align-items:center;gap:14px;white-space:nowrap}
+.stock-warning{font-size:10px!important;color:#AB644B!important;font-weight:650}
+.icon-action{width:30px;height:30px;border:1px solid #E1DAD2;background:transparent;color:#887A74;display:grid;place-items:center;cursor:pointer;border-radius:2px}
+.icon-action:hover{background:#F1E4DE;color:var(--wine)}
+.search-field{display:flex;align-items:center;gap:10px;margin-top:20px;padding:0 11px;border:1px solid #D7D0C8;background:#fffefa;color:#887A74}
+.search-field input{border:0;box-shadow:none!important;background:transparent;padding-left:0}
+.compact-empty{min-height:100px}
+.expense-amount{color:#AB644B}
+@media(max-width:720px){
+  .sidebar .workspace-nav{width:auto;white-space:nowrap;padding:9px;font-size:10px;gap:7px}
+  .sidebar .workspace-nav svg{width:14px;height:14px}
+  .sidebar .workspace-nav.active{background:var(--blue-grey)}
+  .metric-grid-secondary{margin-top:10px}
+  .form-grid{grid-template-columns:1fr}
+  .record-form{gap:14px}
+  .data-row{gap:10px}
+  .data-row-end{gap:8px}
+}
