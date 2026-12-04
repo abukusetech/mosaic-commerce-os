@@ -88,7 +88,11 @@ export default function Procurement() {
     await db.transaction("rw", db.products, db.purchaseOrders, db.inventoryMovements, async () => {
       for (const line of order.lines) {
         const product = await db.products.get(line.productId);
-        if (product) {\n          const received = line.quantity - line.receivedQuantity;\n          await db.products.update(product.id, { quantity: product.quantity + received, updatedAt: now, syncStatus: "local" });\n          if (received > 0) await db.inventoryMovements.add({ id: makeId(), productId: product.id, productName: product.name, type: "purchase", quantityDelta: received, note: "Goods received against " + order.reference, occurredAt: now, createdAt: now, syncStatus: "local" });\n        }
+        if (product) {
+          const received = line.quantity - line.receivedQuantity;
+          await db.products.update(product.id, { quantity: product.quantity + received, updatedAt: now, syncStatus: "local" });
+          if (received > 0) await db.inventoryMovements.add({ id: makeId(), productId: product.id, productName: product.name, type: "purchase", quantityDelta: received, note: "Goods received against " + order.reference, occurredAt: now, createdAt: now, syncStatus: "local" });
+        }
       }
       await db.purchaseOrders.put({ ...order, status: "received", lines: order.lines.map(line => ({ ...line, receivedQuantity: line.quantity })), receivedAt: now, updatedAt: now, syncStatus: "local" });
     });
