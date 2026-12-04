@@ -297,8 +297,9 @@ function Workspace() {
   }
   async function removeProduct(product: Product) {
     if (!window.confirm("Delete " + product.name + "? Existing sale records will remain in the ledger.")) return;
-    await db.transaction("rw", db.products, db.entries, async () => {
+    await db.transaction("rw", db.products, db.entries, db.inventoryMovements, async () => {
       await db.entries.where("productId").equals(product.id).modify({ productId: undefined, syncStatus: "local" });
+      await db.inventoryMovements.where("productId").equals(product.id).modify({ productId: undefined, syncStatus: "local" });
       await db.products.delete(product.id);
     });
     await queueRemoteDelete("products", product.id);
@@ -335,7 +336,7 @@ function Workspace() {
       if (!validRows(data.entries, ["id","kind","description","amountMinor","currency","createdAt","syncStatus"]) || !validRows(data.products, ["id","name","quantity","unit","priceMinor"]) || !validRows(data.customers, ["id","name","createdAt"]) || !validRows(supplierData, ["id","name","createdAt"]) || !validRows(orderData, ["id","reference","supplierId","status","currency","lines"]) || !validRows(movementData, ["id","productName","type","quantityDelta","occurredAt"])) throw new Error("The backup contains invalid records.");
       if (!window.confirm("Restore this backup? Current local records will be replaced.")) { event.target.value = ""; return; }
       await db.transaction("rw", db.entries, db.products, db.customers, db.suppliers, db.purchaseOrders, db.inventoryMovements, async () => {
-        await db.entries.clear(); await db.products.clear(); await db.customers.clear(); await db.suppliers.clear(); await db.purchaseOrders.clear(); await db.inventoryMovements.clear();
+        await db.entries.clear(); await db.products.clear(); await db.customers.clear(); await db.suppliers.clear(); await db.purchaseOrders.clear(); await db.inventoryMovements.clear(); await db.inventoryMovements.clear();
         await db.entries.bulkAdd((data.entries as LocalEntry[]).map(row => ({ ...row, syncStatus: "local" as const })));
         await db.products.bulkAdd((data.products as Product[]).map(row => ({ ...row, syncStatus: "local" as const })));
         await db.customers.bulkAdd((data.customers as Customer[]).map(row => ({ ...row, syncStatus: "local" as const })));
