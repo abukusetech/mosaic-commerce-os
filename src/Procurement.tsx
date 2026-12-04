@@ -31,7 +31,7 @@ export default function Procurement() {
   const purchaseOrders = orders ?? [];
   const stock = products ?? [];
   const outstanding = purchaseOrders.filter(order => order.status === "ordered").length;
-  const totalOrdered = useMemo(() => purchaseOrders.reduce((sum, order) => sum + order.lines.reduce((lineSum, line) => lineSum + line.quantity * line.unitCostMinor, 0), 0), [purchaseOrders]);
+  const totalOrdered = useMemo(() => { const totals = new Map<string, number>(); for (const order of purchaseOrders) totals.set(order.currency, (totals.get(order.currency) ?? 0) + order.lines.reduce((sum, line) => sum + Math.round(line.quantity * line.unitCostMinor), 0)); return [...totals].map(([code, amount]) => money(amount, code)).join(" · ") || "—"; }, [purchaseOrders]);
 
   async function addSupplier(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -167,6 +167,6 @@ export default function Procurement() {
         })}</div>}
       </section>
     </>}
-    <section className="panel"><div className="panel-title"><div><span className="eyebrow">PURCHASING VALUE</span><h2>Recorded order value</h2></div></div><p className="muted">{money(totalOrdered, defaultCurrency)} is a simple total and may include orders in multiple currencies. Review individual orders for their original currency values.</p></section>
+    <section className="panel"><div className="panel-title"><div><span className="eyebrow">PURCHASING VALUE</span><h2>Recorded order value</h2></div></div><p className="muted">{totalOrdered} across recorded orders, shown separately by currency.</p></section>
   </div>;
 }
