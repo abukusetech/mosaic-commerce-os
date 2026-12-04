@@ -38,9 +38,9 @@ export interface PurchaseOrder {
   orderedAt?: string; receivedAt?: string; syncStatus?: "local" | "synced";
 }
 
-export interface SyncQueueItem {
+export interface InventoryMovement {\n  id: string; productId?: string; productName: string; type: "opening" | "purchase" | "sale" | "adjustment" | "return" | "waste";\n  quantityDelta: number; note: string; occurredAt: string; createdAt: string; syncStatus?: "local" | "synced";\n}\n\nexport interface SyncQueueItem {
   id: string;
-  table: "products" | "customers" | "commerce_entries" | "suppliers" | "purchase_orders";
+  table: "products" | "customers" | "commerce_entries" | "suppliers" | "purchase_orders" | "inventory_movements";
   operation: "delete";
   recordId: string;
   createdAt: string;
@@ -67,7 +67,7 @@ class MosaicDatabase extends Dexie {
   customers!: EntityTable<Customer, "id">;
   syncQueue!: EntityTable<SyncQueueItem, "id">;
   suppliers!: EntityTable<Supplier, "id">;
-  purchaseOrders!: EntityTable<PurchaseOrder, "id">;
+  purchaseOrders!: EntityTable<PurchaseOrder, "id">;\n  inventoryMovements!: EntityTable<InventoryMovement, "id">;
   constructor() {
     super("mosaic-local");
     this.version(1).stores({ entries: "id, kind, createdAt, syncStatus" });
