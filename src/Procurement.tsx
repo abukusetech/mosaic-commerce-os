@@ -1,0 +1,172 @@
+import { useMemo, useState, type FormEvent } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { Plus, Truck, ClipboardList, PackageCheck, Trash2 } from "lucide-react";
+import { db, type Product, type Supplier, type PurchaseOrder, type PurchaseOrderLine } from "./lib/db";
+import { money, dateLabel } from "./lib/format";
+import { queueRemoteDelete } from "./lib/sync";
+import { useBusiness } from "./AuthGate";
+
+type DraftLine = { productId: string; quantity: string; unitCost: string };
+const blankLine = (): DraftLine => ({ productId: "", quantity: "1", unitCost: "" });
+const makeId = () => crypto.randomUUID();
+
+export default function Procurement() {
+  const { enabledCurrencies, defaultCurrency } = useBusiness();
+  const [tab, setTab] = useState<"orders" | "suppliers">("orders");
+  const [supplierName, setSupplierName] = useState("");
+  const [supplierContact, setSupplierContact] = useState("");
+  const [supplierPhone, setSupplierPhone] = useState("");
+  const [supplierEmail, setSupplierEmail] = useState("");
+  const [supplierAddress, setSupplierAddress] = useState("");
+  const [supplierNotes, setSupplierNotes] = useState("");
+  const [selectedSupplier, setSelectedSupplier] = useState("");
+  const [currency, setCurrency] = useState(defaultCurrency);
+  const [notes, setNotes] = useState("");
+  const [lines, setLines] = useState<DraftLine[]>([blankLine()]);
+  const [error, setError] = useState("");
+  const suppliers = useLiveQuery(() => db.suppliers.orderBy("name").toArray(), [], []);
+  const orders = useLiveQuery(() => db.purchaseOrders.orderBy("createdAt").reverse().toArray(), [], []);
+  const products = useLiveQuery(() => db.products.orderBy("name").toArray(), [], []);
+  const people = suppliers ?? [];
+  const purchaseOrders = orders ?? [];
+  const stock = products ?? [];
+  const outstanding = purchaseOrders.filter(order => order.status === "ordered").length;
+  const totalOrdered = useMemo(() => purchaseOrders.reduce((sum, order) => sum + order.lines.reduce((lineSum, line) => lineSum + line.quantity * line.unitCostMinor, 0), 0), [purchaseOrders]);
+
+  async function addSupplier(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    if (!supplierName.trim()) return setError("Enter the supplier's name.");
+    const now = new Date().toISOString();
+    const supplier: Supplier = {
+      id: makeId(), name: supplierName.trim(), contactName: supplierContact.trim(),
+      phone: supplierPhone.trim(), email: supplierEmail.trim(), address: supplierAddress.trim(),
+      notes: supplierNotes.trim(), createdAt: now, updatedAt: now, syncStatus: "local"
+    };
+    await db.suppliers.add(supplier);
+    setSupplierName(""); setSupplierContact(""); setSupplierPhone(""); setSupplierEmail(""); setSupplierAddress(""); setSupplierNotes("");
+    setSelectedSupplier(supplier.id);
+  }
+
+  async function createOrder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    if (!selectedSupplier) return setError("Choose a supplier before creating a purchase order.");
+    const validLines = lines.map(line => {
+      const product = stock.find(item => item.id === line.productId);
+      const quantity = Number(line.quantity);
+      const cost = Number(line.unitCost);
+      return { product, quantity, cost };
+    });
+    if (!validLines.length || validLines.some(line => !line.product || !Number.isFinite(line.quantity) || line.quantity <= 0 || !Number.isFinite(line.cost) || line.cost < 0)) {
+      return setError("Choose a product and enter a valid quantity and unit cost for every line.");
+    }
+    const now = new Date().toISOString();
+    const orderLines: PurchaseOrderLine[] = validLines.map(({ product, quantity, cost }) => ({
+      productId: product!.id, description: product!.name, unit: product!.unit,
+      quantity, receivedQuantity: 0, unitCostMinor: Math.round(cost * 100)
+    }));
+    const order: PurchaseOrder = {
+      id: makeId(), reference: "PO-" + new Date().toISOString().slice(0, 10).replaceAll("-", "") + "-" + Math.random().toString(36).slice(2, 6).toUpperCase(),
+      supplierId: selectedSupplier, status: "draft", currency, notes: notes.trim(), lines: orderLines,
+      createdAt: now, updatedAt: now, syncStatus: "local"
+    };
+    await db.purchaseOrders.add(order);
+    setNotes(""); setLines([blankLine()]); setTab("orders");
+  }
+
+  async function setOrdered(order: PurchaseOrder) {
+    const updated = { ...order, status: "ordered" as const, orderedAt: new Date().toISOString(), updatedAt: new Date().toISOString(), syncStatus: "local" as const };
+    await db.purchaseOrders.put(updated);
+  }
+
+  async function receiveOrder(order: PurchaseOrder) {
+    if (order.status !== "ordered") return;
+    const supplier = people.find(person => person.id === order.supplierId);
+    if (!window.confirm("Receive all outstanding quantities for " + order.reference + " from " + (supplier?.name ?? "this supplier") + "? Stock levels will increase.")) return;
+    const now = new Date().toISOString();
+    await db.transaction("rw", db.products, db.purchaseOrders, async () => {
+      for (const line of order.lines) {
+        const product = await db.products.get(line.productId);
+        if (product) await db.products.update(product.id, { quantity: product.quantity + (line.quantity - line.receivedQuantity), updatedAt: now, syncStatus: "local" });
+      }
+      await db.purchaseOrders.put({ ...order, status: "received", lines: order.lines.map(line => ({ ...line, receivedQuantity: line.quantity })), receivedAt: now, updatedAt: now, syncStatus: "local" });
+    });
+  }
+
+  async function removeSupplier(supplier: Supplier) {
+    if (purchaseOrders.some(order => order.supplierId === supplier.id)) return setError("This supplier has purchase orders. Keep the supplier record to preserve purchasing history.");
+    if (!window.confirm("Delete supplier " + supplier.name + "?")) return;
+    await db.suppliers.delete(supplier.id);
+    await queueRemoteDelete("suppliers", supplier.id);
+  }
+
+  async function cancelOrder(order: PurchaseOrder) {
+    if (order.status === "received") return setError("Received orders cannot be cancelled because stock has already been updated.");
+    if (!window.confirm("Cancel purchase order " + order.reference + "?")) return;
+    await db.purchaseOrders.put({ ...order, status: "cancelled", updatedAt: new Date().toISOString(), syncStatus: "local" });
+  }
+
+  return <div className="procurement-page">
+    <section className="panel">
+      <div className="panel-title"><div><span className="eyebrow">SUPPLY OPERATIONS</span><h2>Procurement overview</h2></div><Truck/></div>
+      <div className="analytics-summary procurement-summary">
+        <div><small>Suppliers</small><strong>{people.length}</strong></div>
+        <div><small>Purchase orders</small><strong>{purchaseOrders.length}</strong></div>
+        <div><small>Awaiting delivery</small><strong>{outstanding}</strong></div>
+      </div>
+      <p className="muted">Create purchase orders, track supplier commitments and receive goods into inventory. Stock changes only when an order is received.</p>
+    </section>
+    <div className="analytics-controls procurement-tabs">
+      <button type="button" className={tab === "orders" ? "period-button active" : "period-button"} onClick={() => { setTab("orders"); setError(""); }}>Purchase orders</button>
+      <button type="button" className={tab === "suppliers" ? "period-button active" : "period-button"} onClick={() => { setTab("suppliers"); setError(""); }}>Suppliers</button>
+    </div>
+    {error && <div className="form-error" role="alert">{error}</div>}
+    {tab === "suppliers" ? <>
+      <section className="panel form-panel">
+        <div className="panel-title"><div><span className="eyebrow">SUPPLIER DIRECTORY</span><h2>Add a supplier</h2></div><Truck/></div>
+        <form className="record-form" onSubmit={addSupplier}>
+          <label>Supplier / company name<input required maxLength={180} value={supplierName} onChange={event => setSupplierName(event.target.value)} placeholder="Company or individual"/></label>
+          <div className="form-grid"><label>Contact person<input value={supplierContact} onChange={event => setSupplierContact(event.target.value)} placeholder="Contact name"/></label><label>Phone number<input value={supplierPhone} onChange={event => setSupplierPhone(event.target.value)} placeholder="Phone number"/></label></div>
+          <div className="form-grid"><label>Email address<input type="email" value={supplierEmail} onChange={event => setSupplierEmail(event.target.value)} placeholder="supplier@example.com"/></label><label>Location / address<input value={supplierAddress} onChange={event => setSupplierAddress(event.target.value)} placeholder="Town, street or delivery point"/></label></div>
+          <label>Notes<textarea rows={2} value={supplierNotes} onChange={event => setSupplierNotes(event.target.value)} placeholder="Payment terms, delivery notes or other details"/></label>
+          <button className="button button-primary" type="submit"><Plus size={16}/> Save supplier</button>
+        </form>
+      </section>
+      <section className="panel">
+        <div className="panel-title"><div><span className="eyebrow">REGISTERED SUPPLIERS</span><h2>Supplier directory</h2></div><span className="chart-unit">{people.length} suppliers</span></div>
+        {!people.length ? <div className="empty-state compact-empty"><p>No suppliers added yet.</p></div> : <div className="data-list">{people.map(supplier => <div className="data-row" key={supplier.id}><div><strong>{supplier.name}</strong><small>{[supplier.contactName, supplier.phone, supplier.email, supplier.address].filter(Boolean).join(" · ") || "No contact details"}</small></div><div className="data-row-end"><button className="icon-action" type="button" aria-label={"Delete " + supplier.name} onClick={() => void removeSupplier(supplier)}><Trash2 size={15}/></button></div></div>)}</div>}
+      </section>
+    </> : <>
+      <section className="panel form-panel">
+        <div className="panel-title"><div><span className="eyebrow">PURCHASE REQUEST</span><h2>Create purchase order</h2></div><ClipboardList/></div>
+        {!people.length ? <div className="empty-state compact-empty"><p>Add a supplier before creating a purchase order.</p><button className="button button-outline" type="button" onClick={() => setTab("suppliers")}>Add supplier</button></div> : !stock.length ? <div className="empty-state compact-empty"><p>Add products to your catalogue before ordering stock.</p></div> : <form className="record-form" onSubmit={createOrder}>
+          <label>Supplier<select required value={selectedSupplier} onChange={event => setSelectedSupplier(event.target.value)}><option value="">Choose supplier</option>{people.map(supplier => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}</select></label>
+          <label>Order currency<select value={currency} onChange={event => setCurrency(event.target.value)}>{enabledCurrencies.map(code => <option key={code}>{code}</option>)}</select></label>
+          <div className="procurement-lines">{lines.map((line, index) => <div className="procurement-line" key={index}>
+            <label>Product<select required value={line.productId} onChange={event => setLines(current => current.map((item, i) => i === index ? { ...item, productId: event.target.value } : item))}><option value="">Choose product</option>{stock.map(product => <option key={product.id} value={product.id}>{product.name} · {product.quantity} {product.unit} in stock</option>)}</select></label>
+            <div className="form-grid"><label>Quantity<input required type="number" min="0.001" step="0.001" value={line.quantity} onChange={event => setLines(current => current.map((item, i) => i === index ? { ...item, quantity: event.target.value } : item))}/></label><label>Unit cost ({currency})<input required type="number" min="0" step="0.01" value={line.unitCost} onChange={event => setLines(current => current.map((item, i) => i === index ? { ...item, unitCost: event.target.value } : item))}/></label></div>
+            {lines.length > 1 && <button className="text-action" type="button" onClick={() => setLines(current => current.filter((_, i) => i !== index))}>Remove line</button>}
+          </div>)}</div>
+          <button className="button button-outline" type="button" onClick={() => setLines(current => [...current, blankLine()])}>Add another item</button>
+          <label>Order notes<textarea rows={2} value={notes} onChange={event => setNotes(event.target.value)} placeholder="Delivery date, terms or instructions"/></label>
+          <button className="button button-primary" type="submit"><Plus size={16}/> Save purchase order</button>
+        </form>}
+      </section>
+      <section className="panel">
+        <div className="panel-title"><div><span className="eyebrow">PURCHASING REGISTER</span><h2>Purchase orders</h2></div><span className="chart-unit">{purchaseOrders.length} orders</span></div>
+        {!purchaseOrders.length ? <div className="empty-state compact-empty"><p>No purchase orders have been created.</p></div> : <div className="data-list">{purchaseOrders.map(order => {
+          const supplier = people.find(person => person.id === order.supplierId);
+          const total = order.lines.reduce((sum, line) => sum + line.quantity * line.unitCostMinor, 0);
+          return <article className="purchase-order" key={order.id}>
+            <div className="purchase-order-head"><div><strong>{order.reference}</strong><small>{supplier?.name ?? "Supplier record unavailable"} · {dateLabel(order.createdAt)}</small></div><span className={"purchase-status " + order.status}>{order.status}</span></div>
+            <div className="purchase-order-lines">{order.lines.map((line, index) => <div className="purchase-order-line" key={index}><span>{line.description}<small>{line.receivedQuantity} of {line.quantity} {line.unit} received</small></span><strong>{line.quantity} × {money(line.unitCostMinor, order.currency)}</strong></div>)}</div>
+            {order.notes && <p className="form-hint">{order.notes}</p>}
+            <div className="purchase-order-foot"><strong>{money(total, order.currency)}</strong><div>{order.status === "draft" && <button className="button button-outline" type="button" onClick={() => void setOrdered(order)}>Mark ordered</button>}{order.status === "ordered" && <button className="button button-primary" type="button" onClick={() => void receiveOrder(order)}><PackageCheck size={15}/> Receive goods</button>}{(order.status === "draft" || order.status === "ordered") && <button className="text-action" type="button" onClick={() => void cancelOrder(order)}>Cancel order</button>}</div></div>
+          </article>;
+        })}</div>}
+      </section>
+    </>}
+    <section className="panel"><div className="panel-title"><div><span className="eyebrow">PURCHASING VALUE</span><h2>Recorded order value</h2></div></div><p className="muted">{money(totalOrdered, defaultCurrency)} is a simple total and may include orders in multiple currencies. Review individual orders for their original currency values.</p></section>
+  </div>;
+}
