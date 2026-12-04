@@ -5,13 +5,15 @@ alter table public.products
 create table public.inventory_movements (
   id uuid primary key,
   business_id uuid not null references public.businesses(id) on delete cascade,
-  product_id uuid references public.products(id) on delete set null,
+  product_id uuid,
   product_name text not null,
   movement_type text not null check (movement_type in ('opening','purchase','sale','adjustment','return','waste')),
   quantity_delta numeric(14,3) not null check (quantity_delta <> 0),
   note text not null default '',
   occurred_at timestamptz not null default now(),
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  constraint inventory_movements_product_business_fk
+    foreign key (product_id, business_id) references public.products(id, business_id) on delete set null (product_id)
 );
 
 create index inventory_movements_business_time_idx
