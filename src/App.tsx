@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, useRef, type FormEvent, type ChangeEvent 
 import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { Activity, Boxes, CircleHelp, CreditCard, LayoutDashboard, Plus, ShoppingBag, Wallet, ChartLine, Users, ReceiptText, Search, Trash2, Package, Download, Upload, ShieldCheck, Pencil, RefreshCw, Printer, Truck } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, type LocalEntry, type Product, type Customer } from "./lib/db";
+import { db, type LocalEntry, type Product, type Customer, type Supplier, type PurchaseOrder } from "./lib/db";
 import { money, dateLabel } from "./lib/format";
 import { queueRemoteDelete, synchronizeBusiness } from "./lib/sync";
 import AuthGate, { useBusiness } from "./AuthGate";
@@ -158,10 +158,10 @@ function Workspace() {
 
   const entries = useLiveQuery(() => db.entries.orderBy("createdAt").reverse().toArray(), [], []);
   const products = useLiveQuery(() => db.products.orderBy("name").toArray(), [], []);
-  const customers = useLiveQuery(() => db.customers.orderBy("name").toArray(), [], []);
+  const customers = useLiveQuery(() => db.customers.orderBy("name").toArray(), [], []);\n  const supplierRows = useLiveQuery(() => db.suppliers.orderBy("name").toArray(), [], []);\n  const purchaseOrderRows = useLiveQuery(() => db.purchaseOrders.orderBy("createdAt").reverse().toArray(), [], []);
   const records = entries ?? [];
   const stock = products ?? [];
-  const people = customers ?? [];
+  const people = customers ?? [];\n  const supplierRecords = supplierRows ?? [];\n  const purchaseOrderRecords = purchaseOrderRows ?? [];
   const sales = records.filter(entry => entry.kind === "sale");
   const expenses = records.filter(entry => entry.kind === "expense");
   const lowStock = stock.filter(product => product.quantity <= 5);
@@ -276,7 +276,7 @@ function Workspace() {
   }
 
   async function exportBackup() {
-    const payload = { format: "mosaic-backup", version: 1, exportedAt: new Date().toISOString(), data: { entries: records, products: stock, customers: people } };
+    const payload = { format: "mosaic-backup", version: 1, exportedAt: new Date().toISOString(), data: { entries: records, products: stock, customers: people, suppliers: supplierRecords, purchaseOrders: purchaseOrderRecords } };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
@@ -289,16 +289,16 @@ function Workspace() {
     try {
       const parsed: unknown = JSON.parse(await file.text());
       if (!parsed || typeof parsed !== "object" || !("format" in parsed) || parsed.format !== "mosaic-backup" || !("version" in parsed) || parsed.version !== 1 || !("data" in parsed)) throw new Error("This is not a supported MOSAIC backup.");
-      const data = parsed.data as { entries?: unknown; products?: unknown; customers?: unknown };
-      if (!Array.isArray(data.entries) || !Array.isArray(data.products) || !Array.isArray(data.customers)) throw new Error("The backup is missing one or more data collections.");
+      const data = parsed.data as { entries?: unknown; products?: unknown; customers?: unknown; suppliers?: unknown; purchaseOrders?: unknown };
+      if (!Array.isArray(data.entries) || !Array.isArray(data.products) || !Array.isArray(data.customers) || (data.suppliers !== undefined && !Array.isArray(data.suppliers)) || (data.purchaseOrders !== undefined && !Array.isArray(data.purchaseOrders))) throw new Error("The backup is missing one or more data collections.");
       const validRows = (rows: unknown[], required: string[]) => rows.every(row => !!row && typeof row === "object" && required.every(key => key in row));
-      if (!validRows(data.entries, ["id","kind","description","amountMinor","currency","createdAt","syncStatus"]) || !validRows(data.products, ["id","name","quantity","unit","priceMinor"]) || !validRows(data.customers, ["id","name","createdAt"])) throw new Error("The backup contains invalid records.");
+      const supplierData = (data.suppliers ?? []) as unknown[];\n      const orderData = (data.purchaseOrders ?? []) as unknown[];\n      if (!validRows(data.entries, ["id","kind","description","amountMinor","currency","createdAt","syncStatus"]) || !validRows(data.products, ["id","name","quantity","unit","priceMinor"]) || !validRows(data.customers, ["id","name","createdAt"]) || !validRows(supplierData, ["id","name","createdAt"]) || !validRows(orderData, ["id","reference","supplierId","status","currency","lines"])) throw new Error("The backup contains invalid records.");
       if (!window.confirm("Restore this backup? Current local records will be replaced.")) { event.target.value = ""; return; }
       await db.transaction("rw", db.entries, db.products, db.customers, async () => {
         await db.entries.clear(); await db.products.clear(); await db.customers.clear();
         await db.entries.bulkAdd((data.entries as LocalEntry[]).map(row => ({ ...row, syncStatus: "local" as const })));
         await db.products.bulkAdd((data.products as Product[]).map(row => ({ ...row, syncStatus: "local" as const })));
-        await db.customers.bulkAdd((data.customers as Customer[]).map(row => ({ ...row, syncStatus: "local" as const })));
+        await db.customers.bulkAdd((data.customers as Customer[]).map(row => ({ ...row, syncStatus: "local" as const })));\n        await db.suppliers.bulkAdd((supplierData as Supplier[]).map(row => ({ ...row, syncStatus: "local" as const })));\n        await db.purchaseOrders.bulkAdd((orderData as PurchaseOrder[]).map(row => ({ ...row, syncStatus: "local" as const })));
       });
       window.alert("Backup restored successfully.");
     } catch (reason) {
