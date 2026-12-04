@@ -335,3 +335,30 @@ button{font:inherit}
 .workspace-header-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .sync-message{margin:0 0 18px;padding:10px 13px;border:1px solid #D2DCE6;background:#F2F2EB;color:#401B1B;font-size:11px;line-height:1.6}
 .workspace-header-actions .button{display:inline-flex;align-items:center;gap:8px}
+
+
+/* Period-based institutional sales analytics */
+.analytics-controls{display:flex;gap:7px;flex-wrap:wrap;margin:4px 0 20px}
+.period-button{border:1px solid #D2DCE6;background:transparent;color:#5c4a47;padding:8px 13px;font:600 11px inherit;cursor:pointer}
+.period-button.active{background:#401B1B;border-color:#401B1B;color:#F2F2EB}
+.analytics-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;border-top:1px solid #e8e1dc;border-bottom:1px solid #e8e1dc;padding:14px 0;margin-bottom:18px}
+.analytics-summary div{display:grid;gap:5px}.analytics-summary small{font-size:10px;color:#81736f}.analytics-summary strong{font-size:16px;color:#401B1B;font-weight:700}
+.bar-chart{display:flex;align-items:stretch;gap:clamp(5px,1.5vw,15px);height:220px;padding:10px 0 0;overflow-x:auto}
+.bar-column{min-width:0;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:8px}
+.bar-value{font-size:9px;color:#756865;white-space:nowrap;min-height:14px}
+.bar-track{height:155px;width:min(100%,42px);display:flex;align-items:flex-end;background:#f2eeeb;position:relative}
+.bar-fill{width:100%;min-height:0;background:linear-gradient(180deg,#AB644B 0%,#72383D 100%);transition:height .25s ease}
+.bar-column small{font-size:10px;color:#756865;white-space:nowrap}
+.credit-customer{padding:17px 0;border-bottom:1px solid #e8e1dc}
+.credit-customer-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+.credit-customer-head>div:first-child{display:grid;gap:5px}.credit-customer-head small,.credit-purchase small{display:block;color:#81736f;font-size:10px;margin-top:4px}
+.credit-due{display:grid;text-align:right;gap:4px;color:#72383D;font-size:13px}
+.credit-purchases{margin:12px 0 0 12px;padding-left:13px;border-left:2px solid #D2DCE6}
+.credit-purchase{display:flex;justify-content:space-between;gap:14px;padding:7px 0;font-size:11px}
+.credit-customer-actions{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-top:10px}
+.credit-customer-actions .button{min-height:34px;padding:0 12px;font-size:10px}
+.account-strip{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:11px clamp(18px,4vw,56px);background:#401B1B;color:#F2F2EB}
+.account-business-name{font-size:11px;font-weight:650;letter-spacing:.04em}
+.signout-button{border:1px solid rgba(242,242,235,.45);background:transparent;color:#F2F2EB;padding:8px 15px;min-height:34px;font-size:10px;font-weight:700;letter-spacing:.04em;cursor:pointer;transition:background .2s ease,color .2s ease}
+.signout-button:hover{background:#F2F2EB;color:#401B1B}
+@media(max-width:600px){.analytics-summary{gap:8px}.analytics-summary strong{font-size:13px}.bar-chart{height:195px}.bar-track{height:135px}.credit-customer-head{flex-direction:column}.credit-due{text-align:left}.credit-purchase{font-size:10px}}
