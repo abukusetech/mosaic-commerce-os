@@ -115,9 +115,15 @@ export async function synchronizeBusiness(businessId: string) {
   const pendingEntryIds = new Set((await db.entries.toArray()).filter(row => row.syncStatus !== "synced").map(row => row.id));
 
   await db.transaction("rw", db.products, db.customers, db.entries, async () => {
+    const remoteProductIds = new Set((remoteProducts.data ?? []).map(row => String(row.id)));
+    const remoteCustomerIds = new Set((remoteCustomers.data ?? []).map(row => String(row.id)));
+    const remoteEntryIds = new Set((remoteEntries.data ?? []).map(row => String(row.id)));
     for (const row of remoteProducts.data ?? []) if (!pendingProductIds.has(String(row.id))) await db.products.put(productFromRemote(row as RemoteRow));
     for (const row of remoteCustomers.data ?? []) if (!pendingCustomerIds.has(String(row.id))) await db.customers.put(customerFromRemote(row as RemoteRow));
     for (const row of remoteEntries.data ?? []) if (!pendingEntryIds.has(String(row.id))) await db.entries.put(entryFromRemote(row as RemoteRow));
+    await db.products.filter(row => row.syncStatus === "synced" && !remoteProductIds.has(row.id)).delete();
+    await db.customers.filter(row => row.syncStatus === "synced" && !remoteCustomerIds.has(row.id)).delete();
+    await db.entries.filter(row => row.syncStatus === "synced" && !remoteEntryIds.has(row.id)).delete();
   });
 
   return {
