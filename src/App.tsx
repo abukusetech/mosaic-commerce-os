@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
-import { Activity, ArrowUpRight, Boxes, CircleHelp, CreditCard, LayoutDashboard, Menu, Plus, ShieldCheck, ShoppingBag, Wallet } from "lucide-react";
+import { Activity, ArrowUpRight, Boxes, CircleHelp, CreditCard, LayoutDashboard, Plus, ShieldCheck, ShoppingBag, Wallet } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "./lib/db";
 import { money, dateLabel } from "./lib/format";
