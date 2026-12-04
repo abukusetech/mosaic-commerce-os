@@ -300,8 +300,8 @@ function Workspace() {
       const orderData = (data.purchaseOrders ?? []) as unknown[];
       if (!validRows(data.entries, ["id","kind","description","amountMinor","currency","createdAt","syncStatus"]) || !validRows(data.products, ["id","name","quantity","unit","priceMinor"]) || !validRows(data.customers, ["id","name","createdAt"]) || !validRows(supplierData, ["id","name","createdAt"]) || !validRows(orderData, ["id","reference","supplierId","status","currency","lines"])) throw new Error("The backup contains invalid records.");
       if (!window.confirm("Restore this backup? Current local records will be replaced.")) { event.target.value = ""; return; }
-      await db.transaction("rw", db.entries, db.products, db.customers, async () => {
-        await db.entries.clear(); await db.products.clear(); await db.customers.clear();
+      await db.transaction("rw", db.entries, db.products, db.customers, db.suppliers, db.purchaseOrders, async () => {
+        await db.entries.clear(); await db.products.clear(); await db.customers.clear(); await db.suppliers.clear(); await db.purchaseOrders.clear();
         await db.entries.bulkAdd((data.entries as LocalEntry[]).map(row => ({ ...row, syncStatus: "local" as const })));
         await db.products.bulkAdd((data.products as Product[]).map(row => ({ ...row, syncStatus: "local" as const })));
         await db.customers.bulkAdd((data.customers as Customer[]).map(row => ({ ...row, syncStatus: "local" as const })));
