@@ -278,3 +278,12 @@ button{font:inherit}
 .account-strip{height:38px;background:#401B1B;color:#F2F2EB;display:flex;align-items:center;justify-content:flex-end;gap:18px;padding:0 24px;font-size:10px}
 .account-strip button{border:0;background:transparent;color:#F2F2EB;font:inherit;text-decoration:underline;cursor:pointer}
 @media(max-width:560px){.account-strip{padding:0 14px}.auth-card{padding:26px 21px}}
+
+.entry-row{gap:12px}
+.entry-actions{display:flex;align-items:center;gap:6px;margin-left:8px}
+.entry-edit-backdrop{position:fixed;inset:0;z-index:1000;background:rgba(28,18,17,.48);display:grid;place-items:center;padding:20px}
+.entry-edit-panel{width:min(100%,560px);max-height:90vh;overflow:auto;padding:26px;background:#fffefa;box-shadow:0 20px 70px rgba(25,15,14,.2)}
+.entry-edit-panel .record-form{margin-top:18px}
+.entry-edit-panel .panel-title{margin-bottom:18px}
+.entry-edit-panel .backup-actions{margin:8px 0 0}
+@media(max-width:620px){.entry-row{flex-wrap:wrap}.entry-actions{margin-left:auto}.entry-edit-panel{padding:20px}}
