@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState, useRef, type FormEvent, type ChangeEvent } from "react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
-import { Activity, Boxes, CircleHelp, CreditCard, LayoutDashboard, Plus, ShoppingBag, Wallet, ChartLine, Users, ReceiptText, Search, Trash2, Package, Download, Upload, ShieldCheck, Pencil } from "lucide-react";
+import { Activity, Boxes, CircleHelp, CreditCard, LayoutDashboard, Plus, ShoppingBag, Wallet, ChartLine, Users, ReceiptText, Search, Trash2, Package, Download, Upload, ShieldCheck, Pencil, RefreshCw } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type LocalEntry, type Product, type Customer } from "./lib/db";
 import { money, dateLabel } from "./lib/format";
+import { queueRemoteDelete, synchronizeBusiness } from "./lib/sync";
 import AuthGate, { useBusiness } from "./AuthGate";
 
 const FULL_NAME = "Merchant Operations, Sales, Analytics & Intelligence Core";
@@ -101,7 +102,9 @@ function SalesChart({ entries, currency }: { entries: LocalEntry[]; currency: st
 type Section = "overview" | "sales" | "inventory" | "customers" | "expenses" | "ledger" | "data" | "settings";
 
 function Workspace() {
-  const { businessName, defaultCurrency, enabledCurrencies, saveCurrencySettings } = useBusiness();
+  const { businessId, businessName, defaultCurrency, enabledCurrencies, saveCurrencySettings } = useBusiness();
+  const [syncing, setSyncing] = useState(false);
+  const [syncMessage, setSyncMessage] = useState("");
   const [saleCurrency, setSaleCurrency] = useState(defaultCurrency);
   const [expenseCurrency, setExpenseCurrency] = useState(defaultCurrency);
   const [productCurrency, setProductCurrency] = useState(defaultCurrency);
@@ -155,13 +158,23 @@ function Workspace() {
     if (selectedProduct) { setSaleAmount((selectedProduct.priceMinor * Math.max(1, Number(saleQuantity) || 1) / 100).toFixed(2)); if (enabledCurrencies.includes(selectedProduct.currency)) setSaleCurrency(selectedProduct.currency); }
   }, [selectedProduct, saleQuantity, enabledCurrencies]);
 
+  async function runSync() {
+    setSyncing(true); setSyncMessage(""); setError("");
+    try {
+      const result = await synchronizeBusiness(businessId);
+      setSyncMessage(`Sync complete. ${result.uploaded} uploaded, ${result.downloaded} available in cloud.`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Synchronization failed.");
+    } finally { setSyncing(false); }
+  }
+
   function fail(message: string) { setError(message); }
   function beginEditEntry(entry: LocalEntry) { setEditingEntry(entry); setEditDescription(entry.description); setEditAmount((entry.amountMinor / 100).toFixed(2)); setEditCurrency(entry.currency); }
   async function saveEntryEdit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!editingEntry) return;
     const amount = Number(editAmount);
     if (!editDescription.trim() || !Number.isFinite(amount) || amount < 0) return fail("Enter a description and a valid amount.");
-    await db.entries.update(editingEntry.id, { description: editDescription.trim(), amountMinor: Math.round(amount * 100), currency: editCurrency });
+    await db.entries.update(editingEntry.id, { description: editDescription.trim(), amountMinor: Math.round(amount * 100), currency: editCurrency, syncStatus: "local" });
     setEditingEntry(null); setError("");
   }
   async function deleteEntry(entry: LocalEntry) {
@@ -172,6 +185,7 @@ function Workspace() {
         if (product) await db.products.update(product.id, { quantity: product.quantity + entry.quantity, updatedAt: new Date().toISOString() });
       }
       await db.entries.delete(entry.id);
+      await queueRemoteDelete("commerce_entries", entry.id);
     });
   }
   async function saveCurrencyPreferences() {
@@ -191,7 +205,7 @@ function Workspace() {
     const customer = people.find(person => person.id === saleCustomer);
     await db.transaction("rw", db.entries, db.products, async () => {
       await db.entries.add({ id: newId(), kind: "sale", description: selectedProduct ? selectedProduct.name + " sale" : "Sale", amountMinor: Math.round(amount * 100), currency: saleCurrency, createdAt: new Date().toISOString(), syncStatus: "local", customerId: customer?.id, productId: selectedProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus });
-      if (selectedProduct) await db.products.update(selectedProduct.id, { quantity: selectedProduct.quantity - quantity, updatedAt: new Date().toISOString() });
+      if (selectedProduct) await db.products.update(selectedProduct.id, { quantity: selectedProduct.quantity - quantity, updatedAt: new Date().toISOString(), syncStatus: "local" });
     });
     setSaleAmount(""); setSaleProduct(""); setSaleCustomer(""); setSaleQuantity("1"); setSaleStatus("paid");
     setSection("overview");
@@ -205,13 +219,13 @@ function Workspace() {
   async function addProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); const qty = Number(productQty); const cost = Number(productCost || 0); const price = Number(productPrice);
     if (!productName.trim() || !Number.isInteger(qty) || qty < 0 || !Number.isFinite(price) || price < 0 || !Number.isFinite(cost) || cost < 0) return fail("Enter a product name, valid stock quantity, cost and selling price.");
-    await db.products.add({ id: newId(), name: productName.trim(), sku: productSku.trim(), quantity: qty, unit: productUnit.trim() || "units", costMinor: Math.round(cost * 100), priceMinor: Math.round(price * 100), currency: productCurrency, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+    await db.products.add({ id: newId(), name: productName.trim(), sku: productSku.trim(), quantity: qty, unit: productUnit.trim() || "units", costMinor: Math.round(cost * 100), priceMinor: Math.round(price * 100), currency: productCurrency, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), syncStatus: "local" });
     setProductName(""); setProductSku(""); setProductQty("0"); setProductCost(""); setProductPrice("");
   }
   async function addCustomer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
     if (!customerName.trim()) return fail("Enter the customer's name.");
-    await db.customers.add({ id: newId(), name: customerName.trim(), phone: customerPhone.trim(), notes: customerNotes.trim(), createdAt: new Date().toISOString() });
+    await db.customers.add({ id: newId(), name: customerName.trim(), phone: customerPhone.trim(), notes: customerNotes.trim(), createdAt: new Date().toISOString(), syncStatus: "local" });
     setCustomerName(""); setCustomerPhone(""); setCustomerNotes("");
   }
   async function recordPayment(event: FormEvent<HTMLFormElement>) {
@@ -224,10 +238,12 @@ function Workspace() {
   async function removeProduct(product: Product) {
     if (!window.confirm("Delete " + product.name + "? Existing sale records will remain in the ledger.")) return;
     await db.products.delete(product.id);
+    await queueRemoteDelete("products", product.id);
   }
   async function removeCustomer(customer: Customer) {
     if (!window.confirm("Delete " + customer.name + "? Existing transactions will remain in the ledger.")) return;
     await db.customers.delete(customer.id);
+    await queueRemoteDelete("customers", customer.id);
   }
 
   async function exportBackup() {
@@ -251,9 +267,9 @@ function Workspace() {
       if (!window.confirm("Restore this backup? Current local records will be replaced.")) { event.target.value = ""; return; }
       await db.transaction("rw", db.entries, db.products, db.customers, async () => {
         await db.entries.clear(); await db.products.clear(); await db.customers.clear();
-        await db.entries.bulkAdd(data.entries as LocalEntry[]);
-        await db.products.bulkAdd(data.products as Product[]);
-        await db.customers.bulkAdd(data.customers as Customer[]);
+        await db.entries.bulkAdd((data.entries as LocalEntry[]).map(row => ({ ...row, syncStatus: "local" as const })));
+        await db.products.bulkAdd((data.products as Product[]).map(row => ({ ...row, syncStatus: "local" as const })));
+        await db.customers.bulkAdd((data.customers as Customer[]).map(row => ({ ...row, syncStatus: "local" as const })));
       });
       window.alert("Backup restored successfully.");
     } catch (reason) {
@@ -270,7 +286,7 @@ function Workspace() {
   return <><Seo title={heading[section] + " | MOSAIC"} description="MOSAIC merchant operations and sales workspace."/><div className="app-shell">
     <aside className="sidebar"><Brand/><span className="side-label">MANAGEMENT</span>{nav.map(item => <button type="button" key={item.id} className={section === item.id ? "workspace-nav active" : "workspace-nav"} onClick={() => { setSection(item.id); setError(""); }}><item.icon/> {item.label}</button>)}<div className="sidebar-bottom"><Link to="/"><CircleHelp/> Platform information</Link><span className="sidebar-caption">MOSAIC / {FULL_NAME}</span></div></aside>
     <main className="workspace">
-      <header className="workspace-header"><div><span className="eyebrow">{businessName.toUpperCase()} / MERCHANT OPERATIONS</span><h1>{heading[section]}</h1><p>{section === "overview" ? "A live view of the records entered in this business." : "Manage your business records in one place."}</p></div>{section !== "overview" && <button className="button button-outline" onClick={() => setSection("overview")}>Overview</button>}</header>
+      <header className="workspace-header"><div><span className="eyebrow">{businessName.toUpperCase()} / MERCHANT OPERATIONS</span><h1>{heading[section]}</h1><p>{section === "overview" ? "A live view of the records entered in this business." : "Manage your business records in one place."}</p></div><div className="workspace-header-actions"><button className="button button-outline" type="button" onClick={() => void runSync()} disabled={syncing}><RefreshCw size={15}/>{syncing ? "Syncing…" : "Sync records"}</button>{section !== "overview" && <button className="button button-outline" onClick={() => setSection("overview")}>Overview</button>}</div></header>{syncMessage && <p className="sync-message" role="status">{syncMessage}</p>}
       {error && <div className="form-error" role="alert">{error}</div>}
       {editingEntry && <div className="entry-edit-backdrop"><section className="panel entry-edit-panel" role="dialog" aria-modal="true" aria-labelledby="edit-entry-title"><div className="panel-title"><div><span className="eyebrow">LEDGER CORRECTION</span><h2 id="edit-entry-title">Edit activity</h2></div><button className="icon-action" type="button" aria-label="Close editor" onClick={() => setEditingEntry(null)}>×</button></div><form className="record-form" onSubmit={saveEntryEdit}><label>Description<input required value={editDescription} onChange={event => setEditDescription(event.target.value)}/></label><div className="form-grid"><label>Amount<input required type="number" min="0" step="0.01" value={editAmount} onChange={event => setEditAmount(event.target.value)}/></label><label>Currency<select value={editCurrency} onChange={event => setEditCurrency(event.target.value)}>{[...new Set([...enabledCurrencies, editingEntry.currency])].map(code => <option key={code}>{code}</option>)}</select></label></div><div className="backup-actions"><button className="button button-primary" type="submit">Save changes</button><button className="button button-outline" type="button" onClick={() => setEditingEntry(null)}>Cancel</button></div></form></section></div>}
       {section === "overview" && <>
