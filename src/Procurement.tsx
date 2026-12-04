@@ -85,10 +85,10 @@ export default function Procurement() {
     const supplier = people.find(person => person.id === order.supplierId);
     if (!window.confirm("Receive all outstanding quantities for " + order.reference + " from " + (supplier?.name ?? "this supplier") + "? Stock levels will increase.")) return;
     const now = new Date().toISOString();
-    await db.transaction("rw", db.products, db.purchaseOrders, async () => {
+    await db.transaction("rw", db.products, db.purchaseOrders, db.inventoryMovements, async () => {
       for (const line of order.lines) {
         const product = await db.products.get(line.productId);
-        if (product) await db.products.update(product.id, { quantity: product.quantity + (line.quantity - line.receivedQuantity), updatedAt: now, syncStatus: "local" });
+        if (product) {\n          const received = line.quantity - line.receivedQuantity;\n          await db.products.update(product.id, { quantity: product.quantity + received, updatedAt: now, syncStatus: "local" });\n          if (received > 0) await db.inventoryMovements.add({ id: makeId(), productId: product.id, productName: product.name, type: "purchase", quantityDelta: received, note: "Goods received against " + order.reference, occurredAt: now, createdAt: now, syncStatus: "local" });\n        }
       }
       await db.purchaseOrders.put({ ...order, status: "received", lines: order.lines.map(line => ({ ...line, receivedQuantity: line.quantity })), receivedAt: now, updatedAt: now, syncStatus: "local" });
     });
