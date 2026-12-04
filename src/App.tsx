@@ -237,12 +237,18 @@ function Workspace() {
   }
   async function removeProduct(product: Product) {
     if (!window.confirm("Delete " + product.name + "? Existing sale records will remain in the ledger.")) return;
-    await db.products.delete(product.id);
+    await db.transaction("rw", db.products, db.entries, async () => {
+      await db.entries.where("productId").equals(product.id).modify({ productId: undefined, syncStatus: "local" });
+      await db.products.delete(product.id);
+    });
     await queueRemoteDelete("products", product.id);
   }
   async function removeCustomer(customer: Customer) {
     if (!window.confirm("Delete " + customer.name + "? Existing transactions will remain in the ledger.")) return;
-    await db.customers.delete(customer.id);
+    await db.transaction("rw", db.customers, db.entries, async () => {
+      await db.entries.where("customerId").equals(customer.id).modify({ customerId: undefined, syncStatus: "local" });
+      await db.customers.delete(customer.id);
+    });
     await queueRemoteDelete("customers", customer.id);
   }
 
