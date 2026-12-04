@@ -68,6 +68,14 @@ export async function synchronizeBusiness(businessId: string) {
   ]);
 
   for (const item of queue) {
+    if (item.table === "customers") {
+      const { error: detachError } = await supabase.from("commerce_entries").update({ customer_id: null }).eq("business_id", businessId).eq("customer_id", item.recordId);
+      if (detachError) throw detachError;
+    }
+    if (item.table === "products") {
+      const { error: detachError } = await supabase.from("commerce_entries").update({ product_id: null }).eq("business_id", businessId).eq("product_id", item.recordId);
+      if (detachError) throw detachError;
+    }
     const { error } = await supabase.from(item.table).delete().eq("id", item.recordId).eq("business_id", businessId);
     if (error) throw error;
     await db.syncQueue.delete(item.id);
