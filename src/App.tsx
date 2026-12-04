@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, useRef, type FormEvent } from "react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
-import { Activity, Boxes, CircleHelp, CreditCard, LayoutDashboard, Plus, ShoppingBag, Wallet, ChartLine, Users, ReceiptText, Search, Trash2, Package } from "lucide-react";
+import { Activity, Boxes, CircleHelp, CreditCard, LayoutDashboard, Plus, ShoppingBag, Wallet, ChartLine, Users, ReceiptText, Search, Trash2, Package, Download, Upload, ShieldCheck } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type LocalEntry, type Product, type Customer } from "./lib/db";
 import { money, dateLabel } from "./lib/format";
@@ -98,7 +98,7 @@ function SalesChart({ entries }: { entries: LocalEntry[] }) {
   return <section className="panel sales-chart-panel"><div className="panel-title"><div><span className="eyebrow">SALES PERFORMANCE</span><h2>Last seven days</h2></div><span className="chart-unit">Recorded sales</span></div>{data.hasSales ? <><svg className="sales-chart" viewBox="0 0 744 158" role="img" aria-label="Sales recorded over the last seven days"><line x1="36" y1="32" x2="708" y2="32"/><line x1="36" y1="75" x2="708" y2="75"/><line x1="36" y1="128" x2="708" y2="128"/><polygon points={"36,128 " + line + " 708,128"}/><polyline points={line}/></svg><div className="chart-labels">{data.days.map(day => <span key={day.key}>{day.label}</span>)}</div></> : <div className="chart-empty"><ChartLine/><p>Sales activity will appear here after transactions are recorded.</p></div>}</section>;
 }
 
-type Section = "overview" | "sales" | "inventory" | "customers" | "expenses" | "ledger";
+type Section = "overview" | "sales" | "inventory" | "customers" | "expenses" | "ledger" | "data";
 
 function Workspace() {
   const [section, setSection] = useState<Section>("overview");
@@ -125,6 +125,7 @@ function Workspace() {
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [error, setError] = useState("");
+  const importRef = useRef<HTMLInputElement>(null);
 
   const entries = useLiveQuery(() => db.entries.orderBy("createdAt").reverse().toArray(), [], []);
   const products = useLiveQuery(() => db.products.orderBy("name").toArray(), [], []);
@@ -192,11 +193,42 @@ function Workspace() {
     await db.customers.delete(customer.id);
   }
 
+  async function exportBackup() {
+    const payload = { format: "mosaic-backup", version: 1, exportedAt: new Date().toISOString(), data: { entries: records, products: stock, customers: people } };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url; anchor.download = "mosaic-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+    anchor.click(); URL.revokeObjectURL(url);
+  }
+  async function importBackup(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]; if (!file) return;
+    setError("");
+    try {
+      const parsed: unknown = JSON.parse(await file.text());
+      if (!parsed || typeof parsed !== "object" || !("format" in parsed) || parsed.format !== "mosaic-backup" || !("version" in parsed) || parsed.version !== 1 || !("data" in parsed)) throw new Error("This is not a supported MOSAIC backup.");
+      const data = parsed.data as { entries?: unknown; products?: unknown; customers?: unknown };
+      if (!Array.isArray(data.entries) || !Array.isArray(data.products) || !Array.isArray(data.customers)) throw new Error("The backup is missing one or more data collections.");
+      const validRows = (rows: unknown[], required: string[]) => rows.every(row => !!row && typeof row === "object" && required.every(key => key in row));
+      if (!validRows(data.entries, ["id","kind","description","amountMinor","currency","createdAt","syncStatus"]) || !validRows(data.products, ["id","name","quantity","unit","priceMinor"]) || !validRows(data.customers, ["id","name","createdAt"])) throw new Error("The backup contains invalid records.");
+      if (!window.confirm("Restore this backup? Current local records will be replaced.")) { event.target.value = ""; return; }
+      await db.transaction("rw", db.entries, db.products, db.customers, async () => {
+        await db.entries.clear(); await db.products.clear(); await db.customers.clear();
+        await db.entries.bulkAdd(data.entries as LocalEntry[]);
+        await db.products.bulkAdd(data.products as Product[]);
+        await db.customers.bulkAdd(data.customers as Customer[]);
+      });
+      window.alert("Backup restored successfully.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not restore this backup.");
+    } finally { event.target.value = ""; }
+  }
+
   const filteredEntries = useMemo(() => records.filter(entry => (entry.description + " " + (entry.paymentMethod ?? "")).toLowerCase().includes(query.toLowerCase())), [records, query]);
   const nav: { id: Section; label: string; icon: typeof LayoutDashboard }[] = [
-    { id: "overview", label: "Overview", icon: LayoutDashboard }, { id: "sales", label: "Sales", icon: ShoppingBag }, { id: "inventory", label: "Inventory", icon: Boxes }, { id: "customers", label: "Customers", icon: Users }, { id: "expenses", label: "Expenses", icon: Wallet }, { id: "ledger", label: "Ledger", icon: ReceiptText }
+    { id: "overview", label: "Overview", icon: LayoutDashboard }, { id: "sales", label: "Sales", icon: ShoppingBag }, { id: "inventory", label: "Inventory", icon: Boxes }, { id: "customers", label: "Customers", icon: Users }, { id: "expenses", label: "Expenses", icon: Wallet }, { id: "ledger", label: "Ledger", icon: ReceiptText }, { id: "data", label: "Data & backup", icon: ShieldCheck }
   ];
-  const heading: Record<Section, string> = { overview: "Business overview", sales: "Record a sale", inventory: "Inventory", customers: "Customer accounts", expenses: "Record an expense", ledger: "Business ledger" };
+  const heading: Record<Section, string> = { overview: "Business overview", sales: "Record a sale", inventory: "Inventory", customers: "Customer accounts", expenses: "Record an expense", ledger: "Business ledger", data: "Data & backup" };
 
   return <><Seo title={heading[section] + " | MOSAIC"} description="MOSAIC merchant operations and sales workspace."/><div className="app-shell">
     <aside className="sidebar"><Brand/><span className="side-label">MANAGEMENT</span>{nav.map(item => <button type="button" key={item.id} className={section === item.id ? "workspace-nav active" : "workspace-nav"} onClick={() => { setSection(item.id); setError(""); }}><item.icon/> {item.label}</button>)}<div className="sidebar-bottom"><Link to="/"><CircleHelp/> Platform information</Link><span className="sidebar-caption">MOSAIC / {FULL_NAME}</span></div></aside>
@@ -220,6 +252,7 @@ function Workspace() {
       {section === "inventory" && <><section className="panel form-panel"><div className="panel-title"><div><span className="eyebrow">PRODUCT CATALOGUE</span><h2>Add an item</h2></div><Package/></div><form className="record-form" onSubmit={addProduct}><label>Product name<input required value={productName} onChange={event => setProductName(event.target.value)} placeholder="e.g. Maize flour, 2 kg"/></label><div className="form-grid"><label>SKU / product code<input value={productSku} onChange={event => setProductSku(event.target.value)} placeholder="Optional"/></label><label>Quantity in stock<input type="number" min="0" step="1" required value={productQty} onChange={event => setProductQty(event.target.value)}/></label></div><div className="form-grid"><label>Unit<input value={productUnit} onChange={event => setProductUnit(event.target.value)} placeholder="units, kg, crates"/></label><label>Unit cost (USD)<input type="number" min="0" step="0.01" value={productCost} onChange={event => setProductCost(event.target.value)} placeholder="0.00"/></label></div><label>Selling price per unit (USD)<input type="number" min="0" step="0.01" required value={productPrice} onChange={event => setProductPrice(event.target.value)} placeholder="0.00"/></label><button className="button button-primary" type="submit"><Plus size={16}/> Add product</button></form></section><section className="panel"><div className="panel-title"><div><span className="eyebrow">CURRENT STOCK</span><h2>Product catalogue</h2></div><span className="chart-unit">{stock.length} products</span></div>{!stock.length ? <Empty text="No products yet. Add your first item above to start tracking stock."/> : <div className="data-list">{stock.map(product => <div className="data-row" key={product.id}><div><strong>{product.name}</strong><small>{product.sku || "No SKU"} · {money(product.priceMinor)} selling price</small></div><div className="data-row-end"><strong className={product.quantity <= 5 ? "stock-warning" : ""}>{product.quantity} {product.unit}</strong><button className="icon-action" aria-label={"Delete " + product.name} onClick={() => void removeProduct(product)}><Trash2 size={15}/></button></div></div>)}</div>}</section></>}
       {section === "customers" && <><section className="panel form-panel"><div className="panel-title"><div><span className="eyebrow">CUSTOMER DIRECTORY</span><h2>Add a customer</h2></div><Users/></div><form className="record-form" onSubmit={addCustomer}><label>Customer name<input required value={customerName} onChange={event => setCustomerName(event.target.value)} placeholder="Full name or business name"/></label><label>Phone number<input value={customerPhone} onChange={event => setCustomerPhone(event.target.value)} placeholder="Optional contact number"/></label><label>Notes<textarea rows={2} value={customerNotes} onChange={event => setCustomerNotes(event.target.value)} placeholder="Optional account notes"/></label><button className="button button-primary" type="submit"><Plus size={16}/> Save customer</button></form></section><section className="panel"><div className="panel-title"><div><span className="eyebrow">CUSTOMER ACCOUNTS</span><h2>Balances and contacts</h2></div><span className="chart-unit">{people.length} customers</span></div>{!people.length ? <Empty text="Customer profiles and credit balances will appear here."/> : <div className="data-list">{people.map(person => { const owed = records.filter(entry => entry.kind === "sale" && entry.customerId === person.id && entry.paymentStatus === "credit").reduce((sum, entry) => sum + entry.amountMinor, 0) - records.filter(entry => entry.kind === "payment" && entry.customerId === person.id).reduce((sum, entry) => sum + entry.amountMinor, 0); return <div className="data-row" key={person.id}><div><strong>{person.name}</strong><small>{person.phone || "No phone number"}{person.notes ? " · " + person.notes : ""}</small></div><div className="data-row-end"><strong>{money(Math.max(0, owed))} due</strong><button className="icon-action" aria-label={"Delete " + person.name} onClick={() => void removeCustomer(person)}><Trash2 size={15}/></button></div></div>; })}</div>}</section><section className="panel form-panel"><div className="panel-title"><div><span className="eyebrow">ACCOUNT SETTLEMENT</span><h2>Record customer payment</h2></div><CreditCard/></div><form className="record-form" onSubmit={recordPayment}><label>Customer<select required value={paymentCustomer} onChange={event => setPaymentCustomer(event.target.value)}><option value="">Choose a customer</option>{people.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label><div className="form-grid"><label>Amount received (USD)<input required type="number" min="0.01" step="0.01" value={paymentAmount} onChange={event => setPaymentAmount(event.target.value)} placeholder="0.00"/></label><label>Payment method<select value={paymentMethod} onChange={event => setPaymentMethod(event.target.value)}>{["Cash","Mobile money","Card","Bank transfer","Other"].map(method => <option key={method}>{method}</option>)}</select></label></div><button className="button button-primary" type="submit" disabled={!people.length}><Plus size={16}/> Record payment</button></form></section></>}
       {section === "expenses" && <section className="panel form-panel"><div className="panel-title"><div><span className="eyebrow">BUSINESS COSTS</span><h2>New expense</h2></div><Wallet/></div><form className="record-form" onSubmit={recordExpense}><label>Description<input required value={expenseName} onChange={event => setExpenseName(event.target.value)} placeholder="e.g. Transport, rent, supplies"/></label><div className="form-grid"><label>Amount (USD)<input required type="number" min="0.01" step="0.01" value={expenseAmount} onChange={event => setExpenseAmount(event.target.value)} placeholder="0.00"/></label><label>Payment method<select value={expenseMethod} onChange={event => setExpenseMethod(event.target.value)}>{["Cash","Mobile money","Card","Bank transfer","Other"].map(method => <option key={method}>{method}</option>)}</select></label></div><button className="button button-primary" type="submit"><Plus size={16}/> Save expense</button></form></section>}
+      {section === "data" && <section className="panel backup-panel"><div className="panel-title"><div><span className="eyebrow">YOUR BUSINESS RECORDS</span><h2>Data protection</h2></div><ShieldCheck/></div><p className="backup-intro">Your current business records are stored in this browser on this device. Create a backup regularly so you can keep a separate copy of your records.</p><div className="backup-summary"><div><span>Transactions</span><strong>{records.length}</strong></div><div><span>Products</span><strong>{stock.length}</strong></div><div><span>Customers</span><strong>{people.length}</strong></div></div><div className="backup-actions"><button className="button button-primary" onClick={() => void exportBackup()}><Download size={16}/> Export business backup</button><button className="button button-outline" onClick={() => importRef.current?.click()}><Upload size={16}/> Restore from backup</button><input ref={importRef} type="file" accept="application/json,.json" hidden onChange={event => void importBackup(event)}/></div><div className="backup-notice"><strong>Important</strong><p>Restoring replaces the records currently stored in this browser. Export a fresh backup first. Backup files contain business and customer information, so keep them somewhere private and secure.</p></div><div className="backup-notice"><strong>Offline availability</strong><p>The app shell can load after it has been opened online once. Business records remain in this browser's local database. This does not yet synchronize data between devices.</p></div></section>}
       {section === "ledger" && <section className="panel"><div className="panel-title"><div><span className="eyebrow">ALL TRANSACTIONS</span><h2>Business ledger</h2></div><span className="chart-unit">{records.length} entries</span></div><div className="search-field"><Search size={16}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search descriptions or payment methods"/></div>{!filteredEntries.length ? <Empty text="No matching business records found."/> : <EntryRows entries={filteredEntries} customers={people}/>}</section>}
     </main>
   </div></>;
