@@ -175,6 +175,14 @@ as $
   select exists (select 1 from public.memberships where organization_id = target_org and user_id = auth.uid() and role = 'owner');
 $;
 
+create or replace function public.can_admin_org(target_org uuid)
+returns boolean
+language sql stable security definer
+set search_path = public
+as $
+  select exists (select 1 from public.memberships where organization_id = target_org and user_id = auth.uid() and role in ('owner','admin'));
+$;
+
 create or replace function public.can_manage_org(target_org uuid)
 returns boolean
 language sql stable security definer
@@ -215,7 +223,7 @@ alter table public.sync_events enable row level security;
 alter table public.audit_logs enable row level security;
 
 create policy "Members can read their organizations" on public.organizations for select using (public.is_org_member(id));
-create policy "Owners and admins can update organizations" on public.organizations for update using (public.is_org_owner(id) or exists (select 1 from public.memberships m where m.organization_id = id and m.user_id = auth.uid() and m.role = 'admin')) with check (public.is_org_owner(id) or exists (select 1 from public.memberships m where m.organization_id = id and m.user_id = auth.uid() and m.role = 'admin'));
+create policy "Owners and admins can update organizations" on public.organizations for update using (public.can_admin_org(id)) with check (public.can_admin_org(id));
 create policy "Users can read their profile" on public.profiles for select using (id = auth.uid());
 create policy "Users can update their profile" on public.profiles for update using (id = auth.uid()) with check (id = auth.uid());
 create policy "Members can read memberships" on public.memberships for select using (public.is_org_member(organization_id));
