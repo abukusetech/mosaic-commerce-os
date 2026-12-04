@@ -4,6 +4,7 @@ import { Activity, Boxes, CircleHelp, CreditCard, LayoutDashboard, Plus, Shoppin
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type LocalEntry, type Product, type Customer } from "./lib/db";
 import { money, dateLabel } from "./lib/format";
+import AuthGate from "./AuthGate";
 
 const FULL_NAME = "Merchant Operations, Sales, Analytics & Intelligence Core";
 const CURRENCY = "USD";
@@ -269,5 +270,5 @@ function ThankYou() { return <><Seo title="Thank you | MOSAIC" description="Than
 export default function App() {
   const location = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [location.pathname]);
-  return <Routes><Route path="/" element={<Landing/>}/><Route path="/app/*" element={<Workspace/>}/><Route path="/terms" element={<Legal/>}/><Route path="/privacy" element={<Legal privacy/>}/><Route path="/thank-you" element={<ThankYou/>}/><Route path="*" element={<NotFound/>}/></Routes>;
+  return <Routes><Route path="/" element={<Landing/>}/><Route path="/app/*" element={<AuthGate><Workspace/></AuthGate>}/><Route path="/terms" element={<Legal/>}/><Route path="/privacy" element={<Legal privacy/>}/><Route path="/thank-you" element={<ThankYou/>}/><Route path="*" element={<NotFound/>}/></Routes>;
 }
