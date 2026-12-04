@@ -26,5 +26,5 @@ export default function AuthGate({children}:{children:ReactNode}){
   if(error)throw error;
   setBusiness(data as Business);
  }
- return <BusinessContext.Provider value={{businessId:business.id,businessName:business.name,defaultCurrency:business.default_currency||"USD",enabledCurrencies:business.enabled_currencies?.length?business.enabled_currencies:[business.default_currency||"USD"],saveCurrencySettings}}><div className="account-strip"><span>{business.name} · {business.default_currency}</span><button onClick={()=>void signOut()}>Sign out</button></div>{children}</BusinessContext.Provider>;
+ return <BusinessContext.Provider value={{businessId:business.id,businessName:business.name,defaultCurrency:business.default_currency||"USD",enabledCurrencies:business.enabled_currencies?.length?business.enabled_currencies:[business.default_currency||"USD"],saveCurrencySettings}}><div className="account-strip"><span className="account-business-name">{business.name}</span><button className="signout-button" type="button" onClick={()=>void signOut()}>Sign out</button></div>{children}</BusinessContext.Provider>;
 }
