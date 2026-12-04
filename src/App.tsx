@@ -267,6 +267,21 @@ function Workspace() {
     if (qty > 0) await db.inventoryMovements.add({ id: newId(), productId: product.id, productName: product.name, type: "opening", quantityDelta: qty, note: "Opening stock", occurredAt: now, createdAt: now, syncStatus: "local" });
     setProductName(""); setProductSku(""); setProductQty("0"); setProductReorderLevel("5"); setProductCost(""); setProductPrice("");
   }
+  async function recordStockAdjustment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError("");
+    const product = stock.find(item => item.id === adjustmentProduct);
+    const quantity = Number(adjustmentQuantity);
+    if (!product || !Number.isFinite(quantity) || quantity <= 0 || !adjustmentNote.trim()) return fail("Choose a product, enter a quantity and explain the adjustment.");
+    const delta = adjustmentDirection === "add" ? quantity : -quantity;
+    if (product.quantity + delta < 0) return fail("This adjustment would make stock negative.");
+    const now = new Date().toISOString();
+    await db.transaction("rw", db.products, db.inventoryMovements, async () => {
+      await db.products.update(product.id, { quantity: product.quantity + delta, updatedAt: now, syncStatus: "local" });
+      await db.inventoryMovements.add({ id: newId(), productId: product.id, productName: product.name, type: "adjustment", quantityDelta: delta, note: adjustmentNote.trim(), occurredAt: now, createdAt: now, syncStatus: "local" });
+    });
+    setAdjustmentQuantity(""); setAdjustmentNote(""); setError("");
+  }
+
   async function addCustomer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
     if (!customerName.trim()) return fail("Enter the customer's name.");
