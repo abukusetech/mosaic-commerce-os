@@ -362,3 +362,28 @@ button{font:inherit}
 .signout-button{border:1px solid rgba(242,242,235,.45);background:transparent;color:#F2F2EB;padding:8px 15px;min-height:34px;font-size:10px;font-weight:700;letter-spacing:.04em;cursor:pointer;transition:background .2s ease,color .2s ease}
 .signout-button:hover{background:#F2F2EB;color:#401B1B}
 @media(max-width:600px){.analytics-summary{gap:8px}.analytics-summary strong{font-size:13px}.bar-chart{height:195px}.bar-track{height:135px}.credit-customer-head{flex-direction:column}.credit-due{text-align:left}.credit-purchase{font-size:10px}}
+
+
+/* Procurement and supplier management */
+.procurement-page{display:grid;gap:17px}
+.procurement-page>.panel{margin-top:0}
+.procurement-summary{margin:20px 0 10px}
+.procurement-tabs{margin:0}
+.procurement-lines{display:grid;gap:13px}
+.procurement-line{display:grid;gap:12px;padding:16px;border:1px solid #E5DFD8;background:#FBFAF6}
+.procurement-line .form-grid{margin-top:0}
+.purchase-order{padding:18px 0;border-top:1px solid #EAE6DF}
+.purchase-order-head,.purchase-order-foot{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.purchase-order-head>div{display:grid;gap:5px}
+.purchase-order-head small,.purchase-order-line small{display:block;margin-top:4px;color:#92847D;font-size:9px}
+.purchase-status{padding:6px 9px;border:1px solid #D2DCE6;color:#5C4A47;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+.purchase-status.ordered{background:#F0E5E0;border-color:#AB644B;color:#72383D}
+.purchase-status.received{background:#D2DCE6;border-color:#AEBBC8;color:#401B1B}
+.purchase-status.cancelled{background:#ECE9E4;border-color:#D7D0C8;color:#81736F}
+.purchase-order-lines{margin:14px 0}
+.purchase-order-line{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid #F0ECE6;font-size:11px}
+.purchase-order-foot{padding-top:12px;border-top:1px solid #EAE6DF}
+.purchase-order-foot>strong{font:500 18px var(--serif);color:#401B1B}
+.purchase-order-foot>div{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.purchase-order-foot .button{min-height:35px;padding:0 12px;font-size:10px}
+@media(max-width:600px){.purchase-order-head,.purchase-order-foot{align-items:flex-start;flex-direction:column}.purchase-order-foot>div{width:100%}.purchase-order-foot .button{flex:1}.purchase-order-line{font-size:10px}}
