@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
-import { Activity, Boxes, CircleHelp, CreditCard, LayoutDashboard, Plus, ShoppingBag, Wallet, ChartLine, Users, ReceiptText, Search, Trash2, Package, X } from "lucide-react";
+import { Link, Route, Routes, useLocation } from "react-router-dom";
+import { Activity, Boxes, CircleHelp, CreditCard, LayoutDashboard, Plus, ShoppingBag, Wallet, ChartLine, Users, ReceiptText, Search, Trash2, Package } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type LocalEntry, type Product, type Customer } from "./lib/db";
 import { money, dateLabel } from "./lib/format";
