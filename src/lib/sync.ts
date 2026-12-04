@@ -162,7 +162,7 @@ export async function synchronizeBusiness(businessId: string) {
   const pendingSupplierIds = new Set((await db.suppliers.toArray()).filter(row => row.syncStatus !== "synced").map(row => row.id));
   const pendingOrderIds = new Set((await db.purchaseOrders.toArray()).filter(row => row.syncStatus !== "synced").map(row => row.id));
   const pendingMovementIds = new Set((await db.inventoryMovements.toArray()).filter(row => row.syncStatus !== "synced").map(row => row.id));
-  const pendingMovementIds = new Set((await db.inventoryMovements.toArray()).filter(row => row.syncStatus !== "synced").map(row => row.id));
+
 
   await db.transaction("rw", db.products, db.customers, db.entries, db.suppliers, db.purchaseOrders, db.inventoryMovements, async () => {
     const remoteProductIds = new Set((remoteProducts.data ?? []).map(row => String(row.id)));
