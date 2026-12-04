@@ -330,7 +330,8 @@ function Workspace() {
       if (!Array.isArray(data.entries) || !Array.isArray(data.products) || !Array.isArray(data.customers) || (data.suppliers !== undefined && !Array.isArray(data.suppliers)) || (data.purchaseOrders !== undefined && !Array.isArray(data.purchaseOrders)) || (data.inventoryMovements !== undefined && !Array.isArray(data.inventoryMovements))) throw new Error("The backup is missing one or more data collections.");
       const validRows = (rows: unknown[], required: string[]) => rows.every(row => !!row && typeof row === "object" && required.every(key => key in row));
       const supplierData = (data.suppliers ?? []) as unknown[];
-      const orderData = (data.purchaseOrders ?? []) as unknown[];\n      const movementData = (data.inventoryMovements ?? []) as unknown[];
+      const orderData = (data.purchaseOrders ?? []) as unknown[];
+      const movementData = (data.inventoryMovements ?? []) as unknown[];
       if (!validRows(data.entries, ["id","kind","description","amountMinor","currency","createdAt","syncStatus"]) || !validRows(data.products, ["id","name","quantity","unit","priceMinor"]) || !validRows(data.customers, ["id","name","createdAt"]) || !validRows(supplierData, ["id","name","createdAt"]) || !validRows(orderData, ["id","reference","supplierId","status","currency","lines"]) || !validRows(movementData, ["id","productName","type","quantityDelta","occurredAt"])) throw new Error("The backup contains invalid records.");
       if (!window.confirm("Restore this backup? Current local records will be replaced.")) { event.target.value = ""; return; }
       await db.transaction("rw", db.entries, db.products, db.customers, db.suppliers, db.purchaseOrders, db.inventoryMovements, async () => {
@@ -339,7 +340,8 @@ function Workspace() {
         await db.products.bulkAdd((data.products as Product[]).map(row => ({ ...row, syncStatus: "local" as const })));
         await db.customers.bulkAdd((data.customers as Customer[]).map(row => ({ ...row, syncStatus: "local" as const })));
         await db.suppliers.bulkAdd((supplierData as Supplier[]).map(row => ({ ...row, syncStatus: "local" as const })));
-        await db.purchaseOrders.bulkAdd((orderData as PurchaseOrder[]).map(row => ({ ...row, syncStatus: "local" as const })));\n        await db.inventoryMovements.bulkAdd((movementData as InventoryMovement[]).map(row => ({ ...row, syncStatus: "local" as const })));
+        await db.purchaseOrders.bulkAdd((orderData as PurchaseOrder[]).map(row => ({ ...row, syncStatus: "local" as const })));
+        await db.inventoryMovements.bulkAdd((movementData as InventoryMovement[]).map(row => ({ ...row, syncStatus: "local" as const })));
       });
       window.alert("Backup restored successfully.");
     } catch (reason) {
