@@ -85,10 +85,6 @@ export async function synchronizeBusiness(businessId: string) {
       const { error: detachError } = await supabase.from("purchase_orders").update({ supplier_id: null }).eq("business_id", businessId).eq("supplier_id", item.recordId);
       if (detachError) throw detachError;
     }
-    if (item.table === "suppliers") {
-      const { error: detachError } = await supabase.from("purchase_orders").update({ supplier_id: null }).eq("business_id", businessId).eq("supplier_id", item.recordId);
-      if (detachError) throw detachError;
-    }
     if (item.table === "customers") {
       const { error: detachError } = await supabase.from("commerce_entries").update({ customer_id: null }).eq("business_id", businessId).eq("customer_id", item.recordId);
       if (detachError) throw detachError;
@@ -107,8 +103,6 @@ export async function synchronizeBusiness(businessId: string) {
   const localEntries = entries.filter(row => row.syncStatus !== "synced");
   const localSuppliers = suppliers.filter(row => row.syncStatus !== "synced");
   const localOrders = orders.filter(row => row.syncStatus !== "synced");
-  const localSuppliers = suppliers.filter(row => row.syncStatus !== "synced");
-  const localOrders = orders.filter(row => row.syncStatus !== "synced");
 
   if (localProducts.length) {
     const { error } = await supabase.from("products").upsert(localProducts.map(row => productToRemote(row, businessId)));
@@ -119,16 +113,6 @@ export async function synchronizeBusiness(businessId: string) {
     const { error } = await supabase.from("customers").upsert(localCustomers.map(row => customerToRemote(row, businessId)));
     if (error) throw error;
     await db.customers.bulkPut(localCustomers.map(row => ({ ...row, syncStatus: "synced" as const })));
-  }
-  if (localSuppliers.length) {
-    const { error } = await supabase.from("suppliers").upsert(localSuppliers.map(row => supplierToRemote(row, businessId)));
-    if (error) throw error;
-    await db.suppliers.bulkPut(localSuppliers.map(row => ({ ...row, syncStatus: "synced" as const })));
-  }
-  if (localOrders.length) {
-    const { error } = await supabase.from("purchase_orders").upsert(localOrders.map(row => orderToRemote(row, businessId)));
-    if (error) throw error;
-    await db.purchaseOrders.bulkPut(localOrders.map(row => ({ ...row, syncStatus: "synced" as const })));
   }
   if (localSuppliers.length) {
     const { error } = await supabase.from("suppliers").upsert(localSuppliers.map(row => supplierToRemote(row, businessId)));
@@ -158,14 +142,10 @@ export async function synchronizeBusiness(businessId: string) {
   if (remoteEntries.error) throw remoteEntries.error;
   if (remoteSuppliers.error) throw remoteSuppliers.error;
   if (remoteOrders.error) throw remoteOrders.error;
-  if (remoteSuppliers.error) throw remoteSuppliers.error;
-  if (remoteOrders.error) throw remoteOrders.error;
 
   const pendingProductIds = new Set((await db.products.toArray()).filter(row => row.syncStatus !== "synced").map(row => row.id));
   const pendingCustomerIds = new Set((await db.customers.toArray()).filter(row => row.syncStatus !== "synced").map(row => row.id));
   const pendingEntryIds = new Set((await db.entries.toArray()).filter(row => row.syncStatus !== "synced").map(row => row.id));
-  const pendingSupplierIds = new Set((await db.suppliers.toArray()).filter(row => row.syncStatus !== "synced").map(row => row.id));
-  const pendingOrderIds = new Set((await db.purchaseOrders.toArray()).filter(row => row.syncStatus !== "synced").map(row => row.id));
   const pendingSupplierIds = new Set((await db.suppliers.toArray()).filter(row => row.syncStatus !== "synced").map(row => row.id));
   const pendingOrderIds = new Set((await db.purchaseOrders.toArray()).filter(row => row.syncStatus !== "synced").map(row => row.id));
 
@@ -175,20 +155,14 @@ export async function synchronizeBusiness(businessId: string) {
     const remoteEntryIds = new Set((remoteEntries.data ?? []).map(row => String(row.id)));
     const remoteSupplierIds = new Set((remoteSuppliers.data ?? []).map(row => String(row.id)));
     const remoteOrderIds = new Set((remoteOrders.data ?? []).map(row => String(row.id)));
-    const remoteSupplierIds = new Set((remoteSuppliers.data ?? []).map(row => String(row.id)));
-    const remoteOrderIds = new Set((remoteOrders.data ?? []).map(row => String(row.id)));
     for (const row of remoteProducts.data ?? []) if (!pendingProductIds.has(String(row.id))) await db.products.put(productFromRemote(row as RemoteRow));
     for (const row of remoteCustomers.data ?? []) if (!pendingCustomerIds.has(String(row.id))) await db.customers.put(customerFromRemote(row as RemoteRow));
     for (const row of remoteEntries.data ?? []) if (!pendingEntryIds.has(String(row.id))) await db.entries.put(entryFromRemote(row as RemoteRow));
     for (const row of remoteSuppliers.data ?? []) if (!pendingSupplierIds.has(String(row.id))) await db.suppliers.put(supplierFromRemote(row as RemoteRow));
     for (const row of remoteOrders.data ?? []) if (!pendingOrderIds.has(String(row.id))) await db.purchaseOrders.put(orderFromRemote(row as RemoteRow));
-    for (const row of remoteSuppliers.data ?? []) if (!pendingSupplierIds.has(String(row.id))) await db.suppliers.put(supplierFromRemote(row as RemoteRow));
-    for (const row of remoteOrders.data ?? []) if (!pendingOrderIds.has(String(row.id))) await db.purchaseOrders.put(orderFromRemote(row as RemoteRow));
     await db.products.filter(row => row.syncStatus === "synced" && !remoteProductIds.has(row.id)).delete();
     await db.customers.filter(row => row.syncStatus === "synced" && !remoteCustomerIds.has(row.id)).delete();
     await db.entries.filter(row => row.syncStatus === "synced" && !remoteEntryIds.has(row.id)).delete();
-    await db.suppliers.filter(row => row.syncStatus === "synced" && !remoteSupplierIds.has(row.id)).delete();
-    await db.purchaseOrders.filter(row => row.syncStatus === "synced" && !remoteOrderIds.has(row.id)).delete();
     await db.suppliers.filter(row => row.syncStatus === "synced" && !remoteSupplierIds.has(row.id)).delete();
     await db.purchaseOrders.filter(row => row.syncStatus === "synced" && !remoteOrderIds.has(row.id)).delete();
   });
