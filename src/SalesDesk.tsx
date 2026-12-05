@@ -10,7 +10,7 @@ const id = () => crypto.randomUUID();
 const ref = (prefix: string) => prefix + "-" + new Date().toISOString().slice(0,10).replace(/-/g,"") + "-" + id().slice(0,6).toUpperCase();
 
 export default function SalesDesk() {
-  const { businessId, defaultCurrency, branches, activeBranchId } = useBusiness();
+  const { businessId, businessName, defaultCurrency, branches, activeBranchId } = useBusiness();
   const branchId = activeBranchId === "all" ? branches.find(b=>b.is_primary)?.id : activeBranchId;
   const products = useLiveQuery(()=>db.products.where("businessId").equals(businessId).toArray(),[businessId],[]) ?? [];
   const customers = useLiveQuery(()=>db.customers.where("businessId").equals(businessId).toArray(),[businessId],[]) ?? [];
