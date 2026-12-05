@@ -20,6 +20,7 @@ import BusinessAdministration from "./BusinessAdministration";
 import RecordManager from "./RecordManager";
 import SecuritySettings from "./SecuritySettings";
 import Notifications from "./Notifications";
+import DiagnosticsPanel from "./DiagnosticsPanel";
 
 const FULL_NAME = "Merchant Operations, Sales, Analytics & Intelligence Core";
 const newId = () => crypto.randomUUID();
@@ -725,15 +726,16 @@ function Workspace() {
             <div><h3>Payment provider integrations</h3><p>Direct payment collection and provider connections are not yet available.</p></div>
             <div><h3>Background synchronization and conflict resolution</h3><p>Manual synchronization, sync history, retry controls and protection against overwriting newer cloud versions are available. Automatic background sync, a guided conflict-resolution workspace and multi-device concurrency testing remain under development.</p></div>
             <div><h3>External service integrations</h3><p>Automatic email delivery, payment-provider connections and subscription billing require external provider configuration and are not active.</p></div>
-            <div><h3>Scheduled reporting and cloud backups</h3><p>Reports can be exported or printed on demand. Scheduled delivery and automatic cloud backup retention require a server-side scheduler and storage policy, which are not configured yet.</p></div><div><h3>Security configuration</h3><p>Leaked-password protection, email confirmation policy, database-level MFA enforcement, device inventory and retention rules require additional Supabase project configuration and security review.</p></div>
+            <div><h3>Scheduled reporting and cloud backups</h3><p>Reports can be exported or printed on demand. Scheduled delivery and automatic cloud backup retention require a server-side scheduler and storage policy, which are not configured yet.</p></div><div><h3>Notifications and automation</h3><p>The workspace now derives local alerts for low stock, customer balances, supplier invoice due dates, purchase orders, expiry dates, recent sales and unusual transaction review. Daily and weekly summaries and per-category preferences are available on this device. Server-scheduled email delivery, approval routing and background push notifications still require a protected server-side service and provider configuration.</p></div><div><h3>Security configuration</h3><p>Leaked-password protection, email confirmation policy, database-level MFA enforcement, device inventory and retention rules require additional Supabase project configuration and security review.</p></div>
           </div>
         </section>
         <section className="panel platform-status-notice">
           <span className="eyebrow">DATABASE STATUS</span>
           <h2>Production schema updated</h2>
-          <p>All 17 pending migrations have been applied to the connected MOSAIC Supabase production project and verified in migration history. The required inventory, procurement, finance, team, administration, multi-currency and audit-log tables are present. This Stage 11–13 release adds only a local IndexedDB v13 store; it does not require another Supabase schema migration.</p>
-          <p>Separate-account permission tests, invitation acceptance, MFA recovery, and end-to-end multi-device synchronization still require functional verification. The Supabase Security Advisor also reports leaked-password protection disabled and an intentionally privileged invitation-acceptance function that requires continued review.</p>
+          <p>All 17 pending migrations have been applied to the connected MOSAIC Supabase production project and verified in migration history. The required inventory, procurement, finance, team, administration, multi-currency and audit-log tables are present. Stage 11–16 application changes add local report, notification and diagnostic capabilities; no new Supabase schema migration has been applied. The local database currently uses IndexedDB schema v13.</p>
+          <p>Separate-account permission tests, invitation acceptance, MFA recovery, and end-to-end multi-device synchronization still require functional verification. The Supabase Security Advisor reports leaked-password protection disabled and a privileged invitation-acceptance function that needs continued review. Local browser diagnostics do not replace central error monitoring or APM. Supabase backup retention, restore testing, API rate-limit configuration and provider security settings must be verified in the project dashboard before production launch.</p>
         </section>
+        <DiagnosticsPanel/>
       </div>}
       {section === "overview" && <div className={"dashboard-grid " + (dashboardColumns === "wide" ? "dashboard-grid-wide" : "")}>
         <div className="dashboard-toolbar panel">
