@@ -253,14 +253,14 @@ export async function synchronizeBusiness(businessId: string) {
   });
 
   if(inventoryExtrasReady){
-    const groups=[
+    const groups: {table:string;rows:{id:string;businessId:string;branchId?:string;createdAt?:string;syncStatus?:"local"|"synced"}[];dbTable:any}[]=[
       {table:"inventory_warehouses",rows:warehouses,dbTable:db.inventoryWarehouses},
       {table:"inventory_balances",rows:balances,dbTable:db.inventoryBalances},
       {table:"inventory_batches",rows:batches,dbTable:db.inventoryBatches},
       {table:"inventory_serials",rows:serials,dbTable:db.inventorySerials},
       {table:"inventory_transfers",rows:transfers,dbTable:db.inventoryTransfers},
       {table:"stock_counts",rows:counts,dbTable:db.stockCounts},
-    ] as const;
+    ];
     for(const group of groups){
       const pending=group.rows.filter(row=>row.syncStatus!=="synced");
       if(pending.length){
