@@ -14,6 +14,7 @@ export default function SalesDesk() {
   const products = useLiveQuery(()=>db.products.where("businessId").equals(businessId).toArray(),[businessId],[]) ?? [];
   const customers = useLiveQuery(()=>db.customers.where("businessId").equals(businessId).toArray(),[businessId],[]) ?? [];
   const entries = useLiveQuery(()=>db.entries.where("businessId").equals(businessId).toArray(),[businessId],[]) ?? [];
+  const customerPrices = useLiveQuery(()=>db.customerPrices.where("businessId").equals(businessId).toArray(),[businessId],[]) ?? [];
   const docs = useLiveQuery(()=>db.salesDocuments.where("businessId").equals(businessId).reverse().sortBy("createdAt"),[businessId],[]) ?? [];
   const shifts = useLiveQuery(()=>db.cashShifts.where("businessId").equals(businessId).reverse().sortBy("openedAt"),[businessId],[]) ?? [];
   const openShift = shifts.find(s=>s.status==="open" && (s.branchId ?? "")===(branchId ?? ""));
@@ -28,6 +29,7 @@ export default function SalesDesk() {
   const [posTax,setPosTax]=useState("0");
   const [posPromotion,setPosPromotion]=useState("");
   const posCurrency=posCart[0]?.currency ?? defaultCurrency;
+  const effectiveCustomerPrice=(product:{id:string;priceMinor:number})=>customerPrices.find(row=>row.customerId===posCustomer&&row.productId===product.id)?.unitPriceMinor??product.priceMinor;
   const posSubtotal=posCart.reduce((n,l)=>n+Math.round(l.quantity*l.unitPriceMinor),0);
   const posDiscountMinor=Math.round(Math.max(0,Number(posDiscount)||0)*100);
   const posTaxBasis=Math.round(Math.max(0,Number(posTax)||0)*100);
@@ -62,14 +64,14 @@ export default function SalesDesk() {
     const product=products.find(p=>p.sku.trim().toLowerCase()===code||(p.barcode??"").trim().toLowerCase()===code);
     if(!product){setError("No product matches barcode or SKU "+value.trim()+".");return;}
     if(posCart.length&&posCart[0].currency!==product.currency){setError("This product uses a different currency from the current POS cart.");return;}
-    setPosCart(current=>{const existing=current.find(line=>line.productId===product.id);return existing?current.map(line=>line.productId===product.id?{...line,quantity:line.quantity+Math.max(1,Number(posQuantity)||1)}:line):[...current,{productId:product.id,productName:product.name,quantity:Math.max(1,Number(posQuantity)||1),unitPriceMinor:product.priceMinor,currency:product.currency}];});
+    setPosCart(current=>{const existing=current.find(line=>line.productId===product.id);return existing?current.map(line=>line.productId===product.id?{...line,quantity:line.quantity+Math.max(1,Number(posQuantity)||1)}:line):[...current,{productId:product.id,productName:product.name,quantity:Math.max(1,Number(posQuantity)||1),unitPriceMinor:effectiveCustomerPrice(product),currency:product.currency}];});
     setPosBarcode("");setPosQuantity("1");setError("");
   }
   function addPosItem(){
     const product=products.find(p=>p.id===posProduct);const quantity=Number(posQuantity);
     if(!product||!Number.isFinite(quantity)||quantity<=0){setError("Choose a product and enter a valid quantity.");return;}
     if(posCart.length&&posCart[0].currency!==product.currency){setError("A POS sale must use one currency. Remove the other items or choose matching currency products.");return;}
-    setPosCart(current=>{const existing=current.find(l=>l.productId===product.id);return existing?current.map(l=>l.productId===product.id?{...l,quantity:l.quantity+quantity}:l):[...current,{productId:product.id,productName:product.name,quantity,unitPriceMinor:product.priceMinor,currency:product.currency}];});
+    setPosCart(current=>{const existing=current.find(l=>l.productId===product.id);return existing?current.map(l=>l.productId===product.id?{...l,quantity:l.quantity+quantity}:l):[...current,{productId:product.id,productName:product.name,quantity,unitPriceMinor:effectiveCustomerPrice(product),currency:product.currency}];});
     setPosProduct("");setPosQuantity("1");setError("");
   }
   async function completePosSale(event:FormEvent){
@@ -164,7 +166,7 @@ export default function SalesDesk() {
       <form className="record-form" onSubmit={saveDocument}>
         <div className="form-grid"><label>Document type<select value={docType} onChange={e=>setDocType(e.target.value as SalesDocument["type"])}><option value="quotation">Quotation</option><option value="proforma">Pro forma invoice</option><option value="order">Sales order</option></select></label><label>Customer<select value={docCustomer} onChange={e=>setDocCustomer(e.target.value)}><option value="">Walk-in / not assigned</option>{customers.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label></div>
         <div className="form-grid"><label>Currency<select value={docCurrency} onChange={e=>setDocCurrency(e.target.value)}>{[...new Set([defaultCurrency,...products.map(p=>p.currency)])].map(c=><option key={c}>{c}</option>)}</select></label><label>Valid until<input type="date" value={validUntil} onChange={e=>setValidUntil(e.target.value)}/></label></div>
-        <div className="form-grid"><label>Product<select value={docProduct} onChange={e=>{setDocProduct(e.target.value);const p=products.find(x=>x.id===e.target.value);if(p)setDocPrice((p.priceMinor/100).toFixed(2));}}><option value="">Choose item</option>{products.map(p=><option key={p.id} value={p.id}>{p.name} · {p.quantity} available</option>)}</select></label><label>Quantity<input type="number" min="0.001" step="0.001" value={docQty} onChange={e=>setDocQty(e.target.value)}/></label></div>
+        <div className="form-grid"><label>Product<select value={docProduct} onChange={e=>{setDocProduct(e.target.value);const p=products.find(x=>x.id===e.target.value);if(p){const special=customerPrices.find(row=>row.customerId===docCustomer&&row.productId===p.id);setDocPrice(((special?.unitPriceMinor??p.priceMinor)/100).toFixed(2));}}}><option value="">Choose item</option>{products.map(p=><option key={p.id} value={p.id}>{p.name} · {p.quantity} available</option>)}</select></label><label>Quantity<input type="number" min="0.001" step="0.001" value={docQty} onChange={e=>setDocQty(e.target.value)}/></label></div>
         <div className="form-grid"><label>Unit price<input type="number" min="0" step="0.01" value={docPrice} onChange={e=>setDocPrice(e.target.value)}/></label><button className="button button-outline" type="button" onClick={addLine}><Plus size={15}/> Add line</button></div>
         {lines.map((l,i)=><div className="entry-row" key={i}><div className="entry-main"><strong>{l.description}</strong><small>{l.quantity} × {money(l.unitPriceMinor,docCurrency)}</small></div><strong>{money(l.lineTotalMinor,docCurrency)}</strong><button type="button" className="icon-action" onClick={()=>setLines(current=>current.filter((_,n)=>n!==i))}>×</button></div>)}
         <div className="form-grid"><label>Discount amount<input type="number" min="0" step="0.01" value={docDiscount} onChange={e=>setDocDiscount(e.target.value)}/></label><label>Tax rate (%)<input type="number" min="0" max="100" step="0.01" value={docTax} onChange={e=>setDocTax(e.target.value)}/></label></div>
