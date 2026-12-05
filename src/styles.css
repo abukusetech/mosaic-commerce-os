@@ -1138,3 +1138,123 @@ button{font:inherit}
   .finance-section-filter select,.inventory-section-filter select{width:100%;max-width:none}
 }
 
+
+/* MOSAIC application-wide layout system: compact controls and purposeful cards */
+.crm-directory-grid{
+  display:grid;
+  grid-template-columns:minmax(0,1.15fr) minmax(280px,.85fr);
+  align-items:start;
+  gap:16px;
+}
+.crm-directory-grid>.panel{min-width:0;margin-top:0}
+.crm-directory-grid>.form-panel{grid-row:span 2}
+.crm-directory-grid>.panel .panel-title{margin-bottom:12px}
+.analytics-summary{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:10px;
+  margin:16px 0;
+}
+.analytics-summary>div{
+  display:grid;
+  align-content:center;
+  gap:7px;
+  min-width:0;
+  min-height:76px;
+  padding:13px 14px;
+  border:1px solid #e8e0d8;
+  border-radius:5px;
+  background:#faf8f4;
+}
+.analytics-summary small{
+  color:#796b65;
+  font-size:10px;
+  line-height:1.35;
+}
+.analytics-summary strong{
+  color:#401b1b;
+  font-size:19px;
+  line-height:1.2;
+  font-variant-numeric:tabular-nums;
+}
+.crm-page>.panel:first-child{max-width:1180px}
+.crm-page>.panel:first-child>.muted{margin:12px 0 0}
+.crm-page .procurement-tabs{
+  display:flex;
+  flex-wrap:wrap;
+  gap:7px;
+  margin:14px 0 16px;
+}
+.crm-page .period-button{
+  min-height:36px;
+  padding:8px 13px;
+  border:1px solid #ded5cd;
+  border-radius:4px;
+  background:#fffdfa;
+  color:#665650;
+  font-size:11px;
+}
+.crm-page .period-button.active{
+  border-color:#401b1b;
+  background:#401b1b;
+  color:#f2f2eb;
+}
+.crm-page .form-panel .record-form{max-width:100%;gap:14px}
+.crm-page .record-form>label{max-width:100%}
+.crm-page .record-form .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.crm-page .record-form input,.crm-page .record-form select{max-width:100%}
+
+/* Shared select sizing: filters stay compact; form controls fill only their column */
+select:not(.record-form select):not(.auth-form select){
+  max-width:100%;
+}
+.performance-filter select,
+.report-controls select,
+.dashboard-layout-choice select,
+.dashboard-custom-dates input,
+.team-member-actions select{
+  width:auto;
+  max-width:320px;
+}
+.finance-section-filter select,
+.inventory-section-filter select,
+.analytics-filter select,
+.reports-period-filter select{
+  width:auto;
+  max-width:320px;
+}
+.panel,.form-panel,.dashboard-widget,.platform-capability{
+  min-width:0;
+}
+.panel{
+  border-radius:6px;
+  box-shadow:0 3px 12px rgba(64,27,27,.035);
+}
+.panel+.panel{margin-top:14px}
+.form-panel{
+  width:100%;
+  max-width:980px;
+}
+.record-form{
+  max-width:760px;
+}
+.record-form .form-grid{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+}
+.record-form select{
+  max-width:100%;
+}
+@media(max-width:900px){
+  .crm-directory-grid{grid-template-columns:1fr}
+  .crm-directory-grid>.form-panel{grid-row:auto}
+  .analytics-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:560px){
+  .crm-page .record-form .form-grid,
+  .record-form .form-grid{grid-template-columns:1fr}
+  .crm-page .procurement-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .crm-page .period-button{width:100%;text-align:center}
+  .analytics-summary{gap:8px}
+  .analytics-summary>div{min-height:68px;padding:10px}
+}
+
