@@ -282,7 +282,7 @@ export async function synchronizeBusiness(businessId: string) {
           await group.dbTable.put(mapped);
           inventoryExtrasDownloaded++;
         }
-        await group.dbTable.where("businessId").equals(businessId).filter(row=>row.syncStatus==="synced"&&!remoteIds.has(row.id)).delete();
+        await group.dbTable.where("businessId").equals(businessId).filter((row:{syncStatus?:string;id:string})=>row.syncStatus==="synced"&&!remoteIds.has(row.id)).delete();
       }
     });
   }
