@@ -60,6 +60,30 @@ export interface SyncQueueItem {
   createdAt: string;
 }
 
+export interface SalesDocumentLine {
+  productId?: string;
+  description: string;
+  quantity: number;
+  unitPriceMinor: number;
+  lineTotalMinor: number;
+}
+export interface SalesDocument {
+  id: string; businessId: string; branchId?: string;
+  type: "quotation" | "proforma" | "order";
+  reference: string; status: "draft" | "issued" | "accepted" | "converted" | "cancelled";
+  customerId?: string; currency: string; lines: SalesDocumentLine[];
+  subtotalMinor: number; discountMinor: number; taxRateBasisPoints: number; taxMinor: number; totalMinor: number;
+  notes: string; validUntil?: string; createdAt: string; updatedAt: string;
+  syncStatus?: "local" | "synced";
+}
+export interface CashRegisterShift {
+  id: string; businessId: string; branchId?: string;
+  reference: string; openedAt: string; closedAt?: string;
+  openingFloatMinor: number; expectedCashMinor?: number; countedCashMinor?: number;
+  differenceMinor?: number; openingNote: string; closingNote?: string;
+  status: "open" | "closed"; syncStatus?: "local" | "synced";
+}
+
 export interface LocalEntry {
   businessId: string;
   id: string;
@@ -84,6 +108,7 @@ export interface LocalEntry {
   taxRateBasisPoints?: number;
   taxMinor?: number;
   promotionLabel?: string;
+  shiftId?: string;
 }
 
 class MosaicDatabase extends Dexie {
@@ -94,6 +119,8 @@ class MosaicDatabase extends Dexie {
   suppliers!: EntityTable<Supplier, "id">;
   purchaseOrders!: EntityTable<PurchaseOrder, "id">;
   inventoryMovements!: EntityTable<InventoryMovement, "id">;
+  salesDocuments!: EntityTable<SalesDocument, "id">;
+  cashShifts!: EntityTable<CashRegisterShift, "id">;
   constructor() {
     super("mosaic-local");
     this.version(1).stores({ entries: "id, kind, createdAt, syncStatus" });
@@ -142,6 +169,17 @@ class MosaicDatabase extends Dexie {
       suppliers: "id, businessId, name, updatedAt, syncStatus, branchId",
       purchaseOrders: "id, businessId, reference, supplierId, status, createdAt, updatedAt, syncStatus, branchId",
       inventoryMovements: "id, businessId, productId, type, occurredAt, syncStatus, branchId"
+    });
+    this.version(8).stores({
+      entries: "id, businessId, kind, createdAt, syncStatus, customerId, productId, branchId, shiftId, receiptReference",
+      products: "id, businessId, name, sku, updatedAt, syncStatus, branchId",
+      customers: "id, businessId, name, phone, syncStatus, branchId",
+      syncQueue: "id, businessId, table, recordId, createdAt",
+      suppliers: "id, businessId, name, updatedAt, syncStatus, branchId",
+      purchaseOrders: "id, businessId, reference, supplierId, status, createdAt, updatedAt, syncStatus, branchId",
+      inventoryMovements: "id, businessId, productId, type, occurredAt, syncStatus, branchId",
+      salesDocuments: "id, businessId, type, reference, status, customerId, createdAt, updatedAt, branchId",
+      cashShifts: "id, businessId, reference, status, openedAt, closedAt, branchId"
     });
   }
 }
