@@ -105,9 +105,9 @@ export async function synchronizeBusiness(businessId: string) {
   if (userError) throw userError;
   if (!user) throw new Error("Sign in before synchronizing business records.");
 
-  const [products, customers, entries, suppliers, orders, movements, documents, shifts, warehouses, batches, serials, transfers, counts, queue] = await Promise.all([
+  const [products, customers, entries, suppliers, orders, movements, documents, shifts, warehouses, balances, batches, serials, transfers, counts, queue] = await Promise.all([
     db.products.where("businessId").equals(businessId).toArray(), db.customers.where("businessId").equals(businessId).toArray(), db.entries.where("businessId").equals(businessId).toArray(), db.suppliers.where("businessId").equals(businessId).toArray(), db.purchaseOrders.where("businessId").equals(businessId).toArray(), db.inventoryMovements.where("businessId").equals(businessId).toArray(), db.salesDocuments.where("businessId").equals(businessId).toArray(), db.cashShifts.where("businessId").equals(businessId).toArray(),
-    db.inventoryWarehouses.where("businessId").equals(businessId).toArray(), db.inventoryBatches.where("businessId").equals(businessId).toArray(), db.inventorySerials.where("businessId").equals(businessId).toArray(), db.inventoryTransfers.where("businessId").equals(businessId).toArray(), db.stockCounts.where("businessId").equals(businessId).toArray(), db.syncQueue.where("businessId").equals(businessId).toArray(),
+    db.inventoryWarehouses.where("businessId").equals(businessId).toArray(), db.inventoryBalances.where("businessId").equals(businessId).toArray(), db.inventoryBatches.where("businessId").equals(businessId).toArray(), db.inventorySerials.where("businessId").equals(businessId).toArray(), db.inventoryTransfers.where("businessId").equals(businessId).toArray(), db.stockCounts.where("businessId").equals(businessId).toArray(), db.syncQueue.where("businessId").equals(businessId).toArray(),
   ]);
 
   for (const item of queue) {
@@ -144,7 +144,7 @@ export async function synchronizeBusiness(businessId: string) {
   }
   let inventoryExtrasUploaded=0;
   let inventoryExtrasDownloaded=0;
-  const hasPendingInventoryExtras=[...warehouses,...batches,...serials,...transfers,...counts].some(row=>row.syncStatus!=="synced");
+  const hasPendingInventoryExtras=[...warehouses,...balances,...batches,...serials,...transfers,...counts].some(row=>row.syncStatus!=="synced");
   const inventorySchemaProbe=await supabase.from("inventory_warehouses").select("id").limit(1);
   const inventoryExtrasReady=!inventorySchemaProbe.error;
   if(!inventoryExtrasReady&&hasPendingInventoryExtras) throw new Error("Apply the Stage 3 inventory migration before synchronizing warehouses, batches, serial numbers, transfers or stock counts. Your local inventory records are safe.");
