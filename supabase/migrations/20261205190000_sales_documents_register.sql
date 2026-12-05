@@ -22,7 +22,7 @@ create table if not exists public.sales_documents (
   valid_until date,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint sales_documents_business_reference_unique unique (business_id, reference),
+  constraint sales_documents_business_reference_unique unique (business_id, reference)
 );
 
 create table if not exists public.cash_register_shifts (
