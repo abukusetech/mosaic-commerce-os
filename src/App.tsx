@@ -354,17 +354,25 @@ function Workspace() {
     event.preventDefault(); setError("");
     const amount = Number(saleAmount); const quantity = Number(saleQuantity);
     if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(quantity) || quantity <= 0) return fail("Enter a valid sale amount and quantity.");
-    if (selectedProduct && selectedProduct.quantity < quantity) return fail("There is not enough stock for this sale.");
     if (saleStatus === "credit" && !saleCustomer) return fail("Choose the customer who is receiving this credit sale.");
     const customer = people.find(person => person.id === saleCustomer);
-    await db.transaction("rw", db.entries, db.products, db.inventoryMovements, async () => {
-      const now = new Date().toISOString();
-      await db.entries.add({ id: newId(), businessId, branchId: (selectedBranchId === "all" ? (selectedProduct?.branchId ?? customer?.branchId ?? primaryBranchId) : selectedBranchId) || undefined, kind: "sale", description: selectedProduct ? selectedProduct.name + " sale" : "Sale", amountMinor: Math.round(amount * 100), currency: saleCurrency, createdAt: now, syncStatus: "local", customerId: customer?.id, productId: selectedProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus });
-      if (selectedProduct) {
-        await db.products.update(selectedProduct.id, { quantity: selectedProduct.quantity - quantity, updatedAt: now, syncStatus: "local" });
-        await db.inventoryMovements.add({ id: newId(), businessId, branchId: (selectedProduct.branchId ?? primaryBranchId) || undefined, productId: selectedProduct.id, productName: selectedProduct.name, type: "sale", quantityDelta: -quantity, note: "Sale recorded", occurredAt: now, createdAt: now, syncStatus: "local" });
-      }
-    });
+    try {
+      await db.transaction("rw", db.entries, db.products, db.inventoryMovements, async () => {
+        const now = new Date().toISOString();
+        const currentProduct = selectedProduct ? await db.products.get(selectedProduct.id) : undefined;
+        if (selectedProduct && (!currentProduct || currentProduct.businessId !== businessId)) throw new Error("The selected product is no longer available in this business.");
+        if (currentProduct && currentProduct.quantity < quantity) throw new Error("There is not enough stock for this sale. Available: " + currentProduct.quantity + " " + currentProduct.unit + ".");
+        if (currentProduct && selectedBranchId !== "all" && (currentProduct.branchId ?? primaryBranchId) !== selectedBranchId) throw new Error("The selected product belongs to another branch. Change the branch or select a product from this branch.");
+        const saleBranchId = currentProduct?.branchId ?? (selectedBranchId === "all" ? customer?.branchId ?? primaryBranchId : selectedBranchId);
+        await db.entries.add({ id: newId(), businessId, branchId: saleBranchId || undefined, kind: "sale", description: currentProduct ? currentProduct.name + " sale" : "Sale", amountMinor: Math.round(amount * 100), currency: saleCurrency, createdAt: now, syncStatus: "local", customerId: customer?.id, productId: currentProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus });
+        if (currentProduct) {
+          await db.products.update(currentProduct.id, { quantity: currentProduct.quantity - quantity, updatedAt: now, syncStatus: "local" });
+          await db.inventoryMovements.add({ id: newId(), businessId, branchId: currentProduct.branchId ?? primaryBranchId, productId: currentProduct.id, productName: currentProduct.name, type: "sale", quantityDelta: -quantity, note: "Sale recorded", occurredAt: now, createdAt: now, syncStatus: "local" });
+        }
+      });
+    } catch (reason) {
+      return fail(reason instanceof Error ? reason.message : "The sale could not be recorded.");
+    }
     setSaleAmount(""); setSaleProduct(""); setSaleCustomer(""); setSaleQuantity("1"); setSaleStatus("paid");
     setSection("overview");
   }
