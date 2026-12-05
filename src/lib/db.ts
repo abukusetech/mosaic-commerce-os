@@ -63,7 +63,7 @@ export interface SyncQueueItem {
 export interface LocalEntry {
   businessId: string;
   id: string;
-  kind: "sale" | "expense" | "payment" | "note" | "refund";
+  kind: "sale" | "expense" | "payment" | "note" | "refund" | "supplier_payment";
   description: string;
   amountMinor: number;
   currency: string;
@@ -72,6 +72,8 @@ export interface LocalEntry {
   customerId?: string;
   productId?: string;
   relatedEntryId?: string;
+  supplierId?: string;
+  purchaseOrderId?: string;
   quantity?: number;
   paymentMethod?: string;
   paymentStatus?: "paid" | "credit";
