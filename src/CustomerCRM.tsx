@@ -28,7 +28,7 @@ export default function CustomerCRM({ businessId, branchId, primaryBranchId, cur
   const scopedGroups=inScope(groups??[]);
   const scopedInteractions=inScope(interactions??[]);
   const scopedLoyalty=inScope(loyalty??[]);
-  const scopedPrices=inScope(prices??[]);
+  const scopedPrices=inScope(prices??[]).filter(row=>!row.archived);
   const active=people.find(person=>person.id===selectedCustomer);
   const pointsBalance=(customerId:string)=>scopedLoyalty.filter(row=>row.customerId===customerId).reduce((sum,row)=>sum+(row.type==="redeemed"?-row.points:row.points),0);
   const spend=(customerId:string)=> (entries??[]).filter(row=>row.customerId===customerId&&row.kind==="sale").reduce((sum,row)=>sum+row.amountMinor,0);
@@ -74,7 +74,7 @@ export default function CustomerCRM({ businessId, branchId, primaryBranchId, cur
     const row:CustomerPrice={id:existing?.id??makeId(),businessId,branchId:branchId==="all"?(primaryBranchId||undefined):(branchId||undefined),customerId:priceCustomer,productId:priceProduct,currency:priceCurrency,unitPriceMinor:Math.round(value*100),createdAt:existing?.createdAt??new Date().toISOString(),updatedAt:new Date().toISOString(),syncStatus:"local"};
     await db.customerPrices.put(row);setPriceAmount("");setMessage("Customer-specific price saved.");
   }
-  async function removePrice(row:CustomerPrice){if(!window.confirm("Remove this customer-specific price?"))return;await db.customerPrices.delete(row.id);}
+  async function removePrice(row:CustomerPrice){if(!window.confirm("Remove this customer-specific price?"))return;await db.customerPrices.put({...row,archived:true,updatedAt:new Date().toISOString(),syncStatus:"local"});}
   const selectedPoints=active?pointsBalance(active.id):0;
   const selectedSpend=active?spend(active.id):0;
   const selectedInteractions=active?interactionsFor(active.id):[];
