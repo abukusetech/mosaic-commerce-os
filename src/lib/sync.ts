@@ -254,7 +254,8 @@ export async function synchronizeBusiness(businessId: string) {
 
   if(inventoryExtrasReady){
     const groups=[
-      {table:"inventory_warehouses",rows:warehouses,dbTable:db.inventoryWarehouses},\n      {table:"inventory_balances",rows:balances,dbTable:db.inventoryBalances},
+      {table:"inventory_warehouses",rows:warehouses,dbTable:db.inventoryWarehouses},
+      {table:"inventory_balances",rows:balances,dbTable:db.inventoryBalances},
       {table:"inventory_batches",rows:batches,dbTable:db.inventoryBatches},
       {table:"inventory_serials",rows:serials,dbTable:db.inventorySerials},
       {table:"inventory_transfers",rows:transfers,dbTable:db.inventoryTransfers},
