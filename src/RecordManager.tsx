@@ -62,7 +62,7 @@ export default function RecordManager(){
   if(parsed.id!==selectedId)return setError("The record ID cannot be changed.");
   if(parsed.businessId!==businessId)return setError("The business ID cannot be changed.");
   if(!selected)return setError("Select a record before saving.");
-  const next={...parsed,id:selected.id,businessId,syncStatus:"local" as const};
+  const next:ManagedRecord={...parsed,id:selected.id,businessId,syncStatus:"local"};
   if("updatedAt" in next)next.updatedAt=new Date().toISOString();
   setBusy(true);
   try{
