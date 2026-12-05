@@ -78,6 +78,12 @@ export interface LocalEntry {
   paymentMethod?: string;
   paymentStatus?: "paid" | "credit";
   branchId?: string;
+  receiptReference?: string;
+  subtotalMinor?: number;
+  discountMinor?: number;
+  taxRateBasisPoints?: number;
+  taxMinor?: number;
+  promotionLabel?: string;
 }
 
 class MosaicDatabase extends Dexie {
