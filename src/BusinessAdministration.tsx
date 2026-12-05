@@ -8,6 +8,7 @@ type BusinessProfile = {
   logo_url:string; receipt_footer:string; receipt_prefix:string; invoice_prefix:string;
   locale:string; timezone:string; date_format:string; number_format:string; default_tax_rate_basis_points:number;
 };
+type OnboardingProfile={version:number;industry:string;subcategory:string;business_size:string;employee_count:number;branch_count:number;shop_count:number;warehouse_count:number;operating_model:string;country:string;region:string;city:string;address:string;departments:string[];configured_at:string};
 type ExchangeRate = {id:string;base_currency:string;quote_currency:string;rate:number;effective_at:string;source:string;note:string};
 type FxConversion={id:string;from_currency:string;to_currency:string;source_amount_minor:number;target_amount_minor:number;fee_minor:number;reference_rate:number;applied_rate:number;realized_gain_loss_minor:number;occurred_at:string;note:string};
 const currencyChoices=["KES","USD","EUR","GBP","NGN","GHS","UGX","TZS","ZAR","RWF","ETB","INR","AED","CAD","AUD","JPY","CNY","CHF"];
@@ -17,6 +18,7 @@ const inputDate=()=>new Date().toISOString().slice(0,16);
 export default function BusinessAdministration(){
  const {businessId,businessName,defaultCurrency,enabledCurrencies,saveCurrencySettings,branches,createBranch,updateBranch,removeBranchFromContext,role,updateBusinessName}=useBusiness();
  const [profile,setProfile]=useState<BusinessProfile>({...emptyProfile,name:businessName});
+ const [onboardingProfile,setOnboardingProfile]=useState<OnboardingProfile>({version:1,industry:"Retail",subcategory:"",business_size:"Small",employee_count:1,branch_count:1,shop_count:1,warehouse_count:0,operating_model:"Retail",country:"Kenya",region:"",city:"",address:"",departments:[],configured_at:""});
  const [currencyDraft,setCurrencyDraft]=useState(enabledCurrencies);
  const [defaultDraft,setDefaultDraft]=useState(defaultCurrency);
  const [addCurrency,setAddCurrency]=useState("KES");
@@ -51,7 +53,7 @@ export default function BusinessAdministration(){
   if(!supabase)return;
   setError("");
   const [{data:business,error:businessError},{data:rateRows,error:rateError},{data:conversionRows,error:conversionError}]=await Promise.all([
-   supabase.from("businesses").select("name,address,contact_email,contact_phone,tax_identifier,logo_url,receipt_footer,receipt_prefix,invoice_prefix,locale,timezone,date_format,number_format,default_tax_rate_basis_points").eq("id",businessId).single(),
+   supabase.from("businesses").select("name,address,contact_email,contact_phone,tax_identifier,logo_url,receipt_footer,receipt_prefix,invoice_prefix,locale,timezone,date_format,number_format,default_tax_rate_basis_points,business_profile").eq("id",businessId).single(),
    supabase.from("business_exchange_rates").select("id,base_currency,quote_currency,rate,effective_at,source,note").eq("business_id",businessId).order("effective_at",{ascending:false}).limit(100),
    supabase.from("business_fx_conversions").select("id,from_currency,to_currency,source_amount_minor,target_amount_minor,fee_minor,reference_rate,applied_rate,realized_gain_loss_minor,occurred_at,note").eq("business_id",businessId).order("occurred_at",{ascending:false}).limit(100)
   ]);
@@ -59,6 +61,7 @@ export default function BusinessAdministration(){
   if(rateError)throw rateError;
   if(conversionError)throw conversionError;
   setProfile({...emptyProfile,...business,default_tax_rate_basis_points:Number(business.default_tax_rate_basis_points??0)});
+  setOnboardingProfile({...onboardingProfile,...((business.business_profile??{}) as Partial<OnboardingProfile>)});
   setRates((rateRows??[]) as ExchangeRate[]);
   setConversions((conversionRows??[]) as FxConversion[]);
  }
@@ -80,6 +83,7 @@ export default function BusinessAdministration(){
   if(saveError)setError(saveError.message);else{updateBusinessName(profile.name.trim());setMessage("Business profile and document settings saved.");}
   setBusy(false);
  }
+ async function saveOnboardingProfile(event:FormEvent){event.preventDefault();if(!supabase||!canManage)return;const counts=[onboardingProfile.employee_count,onboardingProfile.branch_count,onboardingProfile.shop_count,onboardingProfile.warehouse_count];if(counts.some(value=>!Number.isInteger(Number(value))||Number(value)<0)||onboardingProfile.employee_count<1||onboardingProfile.branch_count<1)return setError("Enter valid business structure counts.");setBusy(true);setError("");setMessage("");const next={...onboardingProfile,version:1,configured_at:new Date().toISOString()};const {error:saveError}=await supabase.from("businesses").update({business_profile:next}).eq("id",businessId);if(saveError)setError(saveError.message);else{setOnboardingProfile(next);setMessage("Business configuration updated.");}setBusy(false);}
  async function saveCurrencies(){
   setBusy(true);setError("");setMessage("");
   try{await saveCurrencySettings(defaultDraft,currencyDraft);setMessage("Currency preferences saved.");}
@@ -154,6 +158,17 @@ export default function BusinessAdministration(){
  }
 
  return <div className="administration-page">
+  <section className="panel">
+   <div className="panel-title"><div><span className="eyebrow">BUSINESS PROFILE / STAGE 17</span><h2>Operating profile and structure</h2></div><Building2/></div>
+   <p className="muted">Maintain the business information collected during onboarding. Employee headcount is informational; invite individual team members separately.</p>
+   <form className="record-form" onSubmit={saveOnboardingProfile}>
+    <div className="form-grid"><label>Industry<select value={onboardingProfile.industry} onChange={e=>setOnboardingProfile(v=>({...v,industry:e.target.value}))}>{["Retail","Supermarket and grocery","Automotive and spare parts","Clothing and fashion","Computers and electronics","Wholesale and distribution","Food and hospitality","Manufacturing","Construction and hardware","Pharmacy and healthcare","Agriculture and farming","Beauty and personal care","Home and furniture","Logistics and transport","Professional services","Education and training","Other"].map(v=><option key={v}>{v}</option>)}</select></label><label>Subcategory<input value={onboardingProfile.subcategory} onChange={e=>setOnboardingProfile(v=>({...v,subcategory:e.target.value}))}/></label></div>
+    <div className="form-grid"><label>Business size<select value={onboardingProfile.business_size} onChange={e=>setOnboardingProfile(v=>({...v,business_size:e.target.value}))}>{["Micro","Small","Medium","Large","Enterprise"].map(v=><option key={v}>{v}</option>)}</select></label><label>Operating model<select value={onboardingProfile.operating_model} onChange={e=>setOnboardingProfile(v=>({...v,operating_model:e.target.value}))}>{["Retail","Wholesale","Manufacturing","Services","Distribution","Mixed operations"].map(v=><option key={v}>{v}</option>)}</select></label></div>
+    <div className="form-grid"><label>Employees<input type="number" min="1" max="1000000" value={onboardingProfile.employee_count} onChange={e=>setOnboardingProfile(v=>({...v,employee_count:Number(e.target.value)}))}/></label><label>Branches<input type="number" min="1" max="500" value={onboardingProfile.branch_count} onChange={e=>setOnboardingProfile(v=>({...v,branch_count:Number(e.target.value)}))}/></label><label>Shops / outlets<input type="number" min="0" max="5000" value={onboardingProfile.shop_count} onChange={e=>setOnboardingProfile(v=>({...v,shop_count:Number(e.target.value)}))}/></label><label>Warehouses<input type="number" min="0" max="500" value={onboardingProfile.warehouse_count} onChange={e=>setOnboardingProfile(v=>({...v,warehouse_count:Number(e.target.value)}))}/></label></div>
+    <div className="form-grid"><label>Country<input maxLength={80} value={onboardingProfile.country} onChange={e=>setOnboardingProfile(v=>({...v,country:e.target.value}))}/></label><label>Region / county<input maxLength={100} value={onboardingProfile.region} onChange={e=>setOnboardingProfile(v=>({...v,region:e.target.value}))}/></label><label>Town / city<input maxLength={100} value={onboardingProfile.city} onChange={e=>setOnboardingProfile(v=>({...v,city:e.target.value}))}/></label><label>Street address<input maxLength={240} value={onboardingProfile.address} onChange={e=>setOnboardingProfile(v=>({...v,address:e.target.value}))}/></label></div>
+    <button className="button button-primary" disabled={busy||!canManage}><Save size={15}/> Save business configuration</button>
+   </form>
+  </section>
   <section className="panel">
    <div className="panel-title"><div><span className="eyebrow">BUSINESS IDENTITY</span><h2>Business profile</h2></div><Building2/></div>
    <form className="record-form" onSubmit={saveProfile}>
