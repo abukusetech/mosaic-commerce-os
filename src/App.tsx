@@ -241,6 +241,7 @@ function Workspace() {
       const parsedEnd = new Date(customEnd + "T00:00:00");
       if (Number.isFinite(parsedStart.getTime())) start = parsedStart;
       if (Number.isFinite(parsedEnd.getTime())) end = new Date(parsedEnd.getTime()+86400000);
+      if (end.getTime() <= start.getTime()) end = new Date(start.getTime()+86400000);
     }
     return { start, end };
   }, [dashboardRange,customStart,customEnd]);
@@ -259,7 +260,7 @@ function Workspace() {
     const currentTotal=sum(current), previousTotal=sum(previous);
     if(previousTotal===0) return currentTotal===0 ? "No change vs previous period" : "New activity vs previous period";
     const change=((currentTotal-previousTotal)/previousTotal)*100;
-    return (change>0?"+":"")+change.toFixed(1)+"% vs previous period";
+    return (change>0?"+":"")+change.toFixed(1)+"% vs previous period ("+defaultCurrency+")";
   };
   const dashboardPeriodLabel = ({today:"Today",yesterday:"Yesterday","7d":"Last 7 days","30d":"Last 30 days",month:"This month",quarter:"This quarter",year:"This year",custom:"Custom range"} as const)[dashboardRange];
 
