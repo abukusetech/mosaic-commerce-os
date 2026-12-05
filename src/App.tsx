@@ -7,6 +7,7 @@ import { money, dateLabel } from "./lib/format";
 import { queueRemoteDelete, synchronizeBusiness } from "./lib/sync";
 import AuthGate, { useBusiness } from "./AuthGate";
 import Procurement from "./Procurement";
+import ProcurementPlus from "./ProcurementPlus";
 import Reports from "./Reports";
 import TeamManagement from "./TeamManagement";
 import SalesDesk from "./SalesDesk";
@@ -785,7 +786,7 @@ function Workspace() {
           <button className="button button-primary" type="submit" disabled={!selectedReturnSale || remainingReturnAmount <= 0}>Record return</button>
         </form>}
       </section>}
-      {section === "procurement" && <Procurement/>}
+      {section === "procurement" && <><Procurement/><ProcurementPlus businessId={businessId} branchId={selectedBranchId} primaryBranchId={primaryBranchId} role={role} currencies={enabledCurrencies}/></>}
       {section === "reports" && <Reports/>}
       {section === "team" && <TeamManagement/>}
       {section === "inventory" && <Inventory businessId={businessId} branchId={selectedBranchId} primaryBranchId={primaryBranchId} defaultCurrency={defaultCurrency} role={role}/>}{section === "customers" && <><CustomerCRM businessId={businessId} branchId={selectedBranchId} primaryBranchId={primaryBranchId} currencies={enabledCurrencies}/><section className="panel form-panel"><div className="panel-title"><div><span className="eyebrow">CUSTOMER DIRECTORY</span><h2>Add a customer</h2></div><Users/></div><form className="record-form" onSubmit={addCustomer}><label>Customer name<input required value={customerName} onChange={event => setCustomerName(event.target.value)} placeholder="Full name or business name"/></label><label>Phone number<input value={customerPhone} onChange={event => setCustomerPhone(event.target.value)} placeholder="Optional contact number"/></label><label>Notes<textarea rows={2} value={customerNotes} onChange={event => setCustomerNotes(event.target.value)} placeholder="Optional account notes"/></label><button className="button button-primary" type="submit"><Plus size={16}/> Save customer</button></form></section>
