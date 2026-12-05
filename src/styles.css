@@ -1258,3 +1258,228 @@ select:not(.record-form select):not(.auth-form select){
   .analytics-summary>div{min-height:68px;padding:10px}
 }
 
+
+
+/* MOSAIC workspace redesign: balanced page grids, compact controls and purposeful cards */
+.workspace{
+  width:100%;
+  max-width:none;
+  padding:32px clamp(22px,3vw,44px) 64px;
+}
+.workspace-header,
+.inventory-module,
+.finance-page,
+.intelligence-page,
+.procurement-page,
+.reports-page,
+.team-page,
+.crm-page,
+.platform-status-page{
+  width:100%;
+  max-width:none;
+  min-width:0;
+}
+.workspace-header{margin-bottom:22px}
+.workspace-header h1{font-size:clamp(26px,2.2vw,32px)}
+.panel{
+  min-width:0;
+  padding:clamp(17px,1.6vw,23px);
+  margin-top:0;
+  border:1px solid #e3dbd3;
+  border-radius:7px;
+  background:#fffefa;
+  box-shadow:0 2px 9px rgba(64,27,27,.035);
+}
+.panel-title{
+  min-width:0;
+  padding-bottom:13px;
+  margin-bottom:13px;
+  border-bottom:1px solid #eee8e1;
+}
+.panel-title h2{font-size:18px;line-height:1.3}
+.form-panel{
+  width:100%;
+  max-width:none;
+  min-width:0;
+}
+.record-form{
+  width:100%;
+  max-width:none;
+  gap:13px;
+  margin-top:15px;
+}
+.record-form .form-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));
+  gap:12px 14px;
+}
+.record-form label{min-width:0;gap:6px;font-size:10px}
+.record-form input,
+.record-form select,
+.record-form textarea{
+  width:100%;
+  min-width:0;
+  min-height:40px;
+  border-radius:4px;
+  padding:9px 11px;
+  font-size:11px;
+}
+.record-form textarea{min-height:68px}
+.record-form button{
+  width:auto;
+  min-width:150px;
+  min-height:39px;
+  justify-self:start;
+  padding-inline:18px;
+}
+.record-form>button{justify-self:start}
+.record-form select{max-width:100%;text-overflow:ellipsis}
+.panel .muted{
+  font-size:11px;
+  line-height:1.65;
+}
+.data-row{padding:12px 9px}
+.data-row:hover{background:#f8f5f0}
+.metric-grid{gap:11px}
+.metric{
+  min-height:102px;
+  padding:15px 17px;
+  border-radius:7px;
+  box-shadow:0 2px 8px rgba(64,27,27,.025);
+}
+.metric strong{font-size:clamp(21px,1.8vw,26px)}
+/* Inventory is intentionally composed as a two-column working canvas. */
+.inventory-module{
+  display:grid;
+  grid-template-columns:minmax(0,1.25fr) minmax(300px,.85fr);
+  align-items:start;
+  gap:15px;
+}
+.inventory-module>.inventory-summary-grid,
+.inventory-module>.inventory-navigation,
+.inventory-module>.inventory-message,
+.inventory-module>.inventory-register-grid{
+  grid-column:1/-1;
+}
+.inventory-module>.form-panel{
+  width:100%;
+  max-width:none;
+  height:100%;
+  padding:19px;
+}
+.inventory-module>.form-panel .record-form .form-grid{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+}
+.inventory-module>.form-panel:first-of-type .record-form .form-grid{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+}
+.inventory-summary-grid{gap:11px}
+.inventory-stat{
+  min-height:96px;
+  padding:14px 16px;
+  border-radius:7px;
+  background:#fffefa;
+}
+.inventory-stat span{font-size:9px;letter-spacing:.055em}
+.inventory-stat strong{font-size:23px}
+.inventory-stat small{font-size:9px}
+.inventory-navigation{
+  padding:0 0 11px;
+  border-bottom:1px solid #e5ded6;
+}
+.inventory-navigation button{
+  min-height:34px;
+  padding:7px 12px;
+  border-radius:4px;
+  font-size:10px;
+}
+.inventory-register-grid{
+  grid-column:1/-1;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:14px;
+}
+.inventory-register-grid>.panel{
+  min-height:0;
+  padding:18px;
+  border-radius:7px;
+}
+.inventory-register-grid>.panel>.muted{
+  min-height:62px;
+  padding:12px 14px;
+  border-radius:4px;
+  background:#f8f6f1;
+  border-style:solid;
+  border-color:#eee6dd;
+}
+/* Other operational sections keep forms and selectors inside their own cards. */
+.finance-page,
+.intelligence-page,
+.procurement-page,
+.reports-page,
+.team-page,
+.crm-page{gap:14px}
+.finance-page>.panel,
+.intelligence-page>.panel,
+.procurement-page>.panel,
+.reports-page>.panel,
+.team-page>.panel,
+.crm-page>.panel{min-width:0}
+.finance-section-filter,
+.inventory-section-filter,
+.analytics-filter,
+.reports-period-filter,
+.report-controls{
+  min-width:0;
+  flex-wrap:wrap;
+}
+.finance-section-filter select,
+.inventory-section-filter select,
+.analytics-filter select,
+.reports-period-filter select,
+.report-controls select,
+.performance-filter select{
+  width:auto;
+  min-width:155px;
+  max-width:min(280px,100%);
+  min-height:37px;
+  border-radius:4px;
+  font-size:11px;
+}
+.crm-directory-grid{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:14px;
+}
+.crm-directory-grid>.form-panel{grid-row:span 2}
+.analytics-summary{gap:9px}
+.analytics-summary>div{min-height:70px;padding:11px 13px;border-radius:6px}
+@media(max-width:1050px){
+  .inventory-module{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .inventory-module>.form-panel .record-form .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+  .workspace{padding:24px 16px 52px}
+  .inventory-module{grid-template-columns:minmax(0,1fr)}
+  .inventory-module>.inventory-summary-grid,
+  .inventory-module>.inventory-navigation,
+  .inventory-module>.inventory-message,
+  .inventory-module>.inventory-register-grid{grid-column:1}
+  .inventory-module>.form-panel{grid-column:1}
+  .inventory-register-grid{grid-template-columns:minmax(0,1fr)}
+  .crm-directory-grid{grid-template-columns:minmax(0,1fr)}
+  .crm-directory-grid>.form-panel{grid-row:auto}
+  .record-form .form-grid,
+  .inventory-module>.form-panel .record-form .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:520px){
+  .record-form .form-grid,
+  .inventory-module>.form-panel .record-form .form-grid{grid-template-columns:minmax(0,1fr)}
+  .inventory-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .inventory-stat{padding:12px}
+  .inventory-stat strong{font-size:19px}
+  .analytics-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .finance-section-filter select,
+  .inventory-section-filter select,
+  .analytics-filter select,
+  .reports-period-filter select,
+  .report-controls select{width:100%;max-width:none}
+}
