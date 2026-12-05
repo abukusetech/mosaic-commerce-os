@@ -2226,3 +2226,41 @@ select:not(.record-form select):not(.auth-form select){
 @media(max-width:390px){
  .dashboard-primary>.metric-grid{grid-template-columns:1fr!important}
 }
+
+
+/* Dashboard alignment correction: force the insight band to use the full content width */
+.dashboard-grid,
+.dashboard-grid.dashboard-grid-wide{
+ display:grid!important;
+ grid-template-columns:minmax(0,1fr)!important;
+ width:100%!important;
+}
+.dashboard-grid>.dashboard-primary,
+.dashboard-grid>.dashboard-rail{
+ grid-column:1/-1!important;
+ width:100%!important;
+ min-width:0!important;
+ justify-self:stretch!important;
+}
+.dashboard-grid>.dashboard-rail{
+ display:grid!important;
+ grid-template-columns:repeat(3,minmax(0,1fr))!important;
+ justify-content:stretch!important;
+ justify-items:stretch!important;
+ align-content:stretch!important;
+}
+.dashboard-grid>.dashboard-rail>.dashboard-widget{
+ grid-column:auto!important;
+ justify-self:stretch!important;
+ width:100%!important;
+ max-width:none!important;
+}
+.dashboard-grid>.dashboard-rail>.branch-performance-widget{
+ grid-column:1/-1!important;
+}
+@media(max-width:1000px){
+ .dashboard-grid>.dashboard-rail{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:680px){
+ .dashboard-grid>.dashboard-rail{grid-template-columns:minmax(0,1fr)!important}
+}
