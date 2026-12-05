@@ -577,3 +577,11 @@ button{font:inherit}
 .dashboard-migration-note{font-size:10px;color:var(--clay);max-width:190px;line-height:1.4}
 
 .dashboard-branch-form{grid-column:1/-1;margin:0 0 16px!important}.dashboard-branch-form .record-form{max-width:720px}.dashboard-branch-form .backup-actions{margin-top:4px}
+
+
+/* Sales pricing summary */
+.sale-calculation{display:grid;gap:10px;padding:16px 17px;background:#F2F2EB;border:1px solid #DEDAD2}
+.sale-calculation>div{display:flex;align-items:center;justify-content:space-between;gap:16px;font-size:11px;color:#756B68}
+.sale-calculation strong{font-size:11px;color:#401B1B;font-weight:650}
+.sale-calculation .sale-calculation-total{border-top:1px solid #D7D0C8;padding-top:12px;margin-top:2px;color:#401B1B;font-weight:700}
+.sale-calculation .sale-calculation-total strong{font-size:18px}
