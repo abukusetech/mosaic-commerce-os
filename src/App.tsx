@@ -689,9 +689,9 @@ function Workspace() {
   const nav = navAll.filter(item => {
     if (role === "owner" || role === "admin") return true;
     if (role === "manager") return !["records","data","settings"].includes(item.id);
-    if (role === "cashier") return ["overview","status","sales","salesdesk","returns","customers"].includes(item.id);
-    if (role === "stock_controller") return ["overview","status","inventory","procurement"].includes(item.id);
-    return ["overview","status","sales","inventory","customers"].includes(item.id);
+    if (role === "cashier") return ["overview","status","sales","salesdesk","returns","customers","security"].includes(item.id);
+    if (role === "stock_controller") return ["overview","status","inventory","procurement","security"].includes(item.id);
+    return ["overview","status","sales","inventory","customers","security"].includes(item.id);
   });
   const heading: Record<Section, string> = { overview: "Business overview", status: "Platform status", sales: "Record a sale", salesdesk: "Sales desk & register", returns: "Sales returns", inventory: "Inventory", procurement: "Procurement & suppliers", reports: "Financial reports", intelligence: "Business intelligence", finance: "Financial management", team: "Team access & permissions", customers: "Customer accounts", records: "Business record management", expenses: "Record an expense", ledger: "Business ledger", data: "Data & backup", settings: "Business settings", security: "Account security" };
 
