@@ -11,7 +11,7 @@ const blankLine = (): DraftLine => ({ productId: "", quantity: "1", unitCost: ""
 const makeId = () => crypto.randomUUID();
 
 export default function Procurement() {
-  const { enabledCurrencies, defaultCurrency, role, branches, activeBranchId } = useBusiness();
+  const { businessId, enabledCurrencies, defaultCurrency, role, branches, activeBranchId } = useBusiness();
   const [tab, setTab] = useState<"orders" | "suppliers">("orders");
   const [supplierName, setSupplierName] = useState("");
   const [supplierContact, setSupplierContact] = useState("");
@@ -24,9 +24,9 @@ export default function Procurement() {
   const [notes, setNotes] = useState("");
   const [lines, setLines] = useState<DraftLine[]>([blankLine()]);
   const [error, setError] = useState("");
-  const suppliers = useLiveQuery(() => db.suppliers.orderBy("name").toArray(), [], []);
-  const orders = useLiveQuery(() => db.purchaseOrders.orderBy("createdAt").reverse().toArray(), [], []);
-  const products = useLiveQuery(() => db.products.orderBy("name").toArray(), [], []);
+  const suppliers = useLiveQuery(() => db.suppliers.where("businessId").equals(businessId).sortBy("name"), [businessId], []);
+  const orders = useLiveQuery(() => db.purchaseOrders.where("businessId").equals(businessId).reverse().sortBy("createdAt"), [businessId], []);
+  const products = useLiveQuery(() => db.products.where("businessId").equals(businessId).sortBy("name"), [businessId], []);
   const primaryBranchId = branches.find(branch=>branch.is_primary)?.id ?? branches[0]?.id ?? "";
   const branchId = (activeBranchId === "all" ? primaryBranchId : activeBranchId) || undefined;
   const inBranch = <T extends {branchId?:string}>(rows:T[]) => activeBranchId === "all" ? rows : rows.filter(row=>(row.branchId ?? primaryBranchId)===activeBranchId);
@@ -42,7 +42,7 @@ export default function Procurement() {
     if (!supplierName.trim()) return setError("Enter the supplier's name.");
     const now = new Date().toISOString();
     const supplier: Supplier = {
-      id: makeId(), branchId, name: supplierName.trim(), contactName: supplierContact.trim(),
+      id: makeId(), businessId, branchId, name: supplierName.trim(), contactName: supplierContact.trim(),
       phone: supplierPhone.trim(), email: supplierEmail.trim(), address: supplierAddress.trim(),
       notes: supplierNotes.trim(), createdAt: now, updatedAt: now, syncStatus: "local"
     };
@@ -71,7 +71,7 @@ export default function Procurement() {
       quantity, receivedQuantity: 0, unitCostMinor: Math.round(cost * 100)
     }));
     const order: PurchaseOrder = {
-      id: makeId(), branchId, reference: "PO-" + new Date().toISOString().slice(0, 10).replaceAll("-", "") + "-" + Math.random().toString(36).slice(2, 6).toUpperCase(),
+      id: makeId(), businessId, branchId, reference: "PO-" + new Date().toISOString().slice(0, 10).replaceAll("-", "") + "-" + Math.random().toString(36).slice(2, 6).toUpperCase(),
       supplierId: selectedSupplier, status: "draft", currency, notes: notes.trim(), lines: orderLines,
       createdAt: now, updatedAt: now, syncStatus: "local"
     };
@@ -95,7 +95,7 @@ export default function Procurement() {
         if (product) {
           const received = line.quantity - line.receivedQuantity;
           await db.products.update(product.id, { quantity: product.quantity + received, updatedAt: now, syncStatus: "local" });
-          if (received > 0) await db.inventoryMovements.add({ id: makeId(), branchId: order.branchId ?? branchId, productId: product.id, productName: product.name, type: "purchase", quantityDelta: received, note: "Goods received against " + order.reference, occurredAt: now, createdAt: now, syncStatus: "local" });
+          if (received > 0) await db.inventoryMovements.add({ id: makeId(), businessId, branchId: order.branchId ?? branchId, productId: product.id, productName: product.name, type: "purchase", quantityDelta: received, note: "Goods received against " + order.reference, occurredAt: now, createdAt: now, syncStatus: "local" });
         }
       }
       await db.purchaseOrders.put({ ...order, status: "received", lines: order.lines.map(line => ({ ...line, receivedQuantity: line.quantity })), receivedAt: now, updatedAt: now, syncStatus: "local" });
@@ -106,7 +106,7 @@ export default function Procurement() {
     if (purchaseOrders.some(order => order.supplierId === supplier.id)) return setError("This supplier has purchase orders. Keep the supplier record to preserve purchasing history.");
     if (!window.confirm("Delete supplier " + supplier.name + "?")) return;
     await db.suppliers.delete(supplier.id);
-    await queueRemoteDelete("suppliers", supplier.id);
+    await queueRemoteDelete("suppliers", supplier.id, businessId);
   }
 
   async function cancelOrder(order: PurchaseOrder) {
