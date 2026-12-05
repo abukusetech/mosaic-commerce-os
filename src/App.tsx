@@ -610,6 +610,7 @@ function Workspace() {
     const digits = customer.phone.replace(/\D/g,"");
     if (!/^[1-9]\d{7,14}$/.test(digits)) return fail("Add the customer's full international phone number before preparing a WhatsApp reminder.");
     const message = "Hello " + customer.name + ", our records show an outstanding balance of " + amounts.join(" and ") + ". Please let us know when payment can be arranged. Thank you.";
+    void db.customerInteractions.add({id:newId(),businessId,branchId:customer.branchId,customerId:customer.id,channel:"whatsapp",direction:"outbound",subject:"Payment reminder prepared",notes:message,occurredAt:new Date().toISOString(),syncStatus:"local"});
     window.open("https://wa.me/" + digits + "?text=" + encodeURIComponent(message), "_blank", "noopener,noreferrer");
   }
 
