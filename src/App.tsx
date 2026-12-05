@@ -468,11 +468,14 @@ function Workspace() {
         const product = await db.products.get(sale.productId);
         if (product && product.businessId === businessId) {
           await db.products.update(product.id, { quantity: product.quantity + quantity, updatedAt: now, syncStatus: "local" });
+          const defaultWarehouse=(await db.inventoryWarehouses.where("businessId").equals(businessId).toArray()).find(w=>w.isDefault&&(!w.branchId||w.branchId===product.branchId));
+          if(defaultWarehouse){const balance=(await db.inventoryBalances.where("businessId").equals(businessId).toArray()).find(b=>b.productId===product.id&&b.warehouseId===defaultWarehouse.id);if(balance)await db.inventoryBalances.update(balance.id,{quantity:balance.quantity+quantity,updatedAt:now,syncStatus:"local"});else await db.inventoryBalances.add({id:newId(),businessId,productId:product.id,warehouseId:defaultWarehouse.id,quantity,updatedAt:now,branchId:product.branchId,syncStatus:"local"});}
+          if(product.trackingMode==="batch")await db.inventoryBatches.add({id:newId(),businessId,productId:product.id,batchNumber:"RETURN-"+sale.id.slice(0,8).toUpperCase()+"-"+Date.now().toString(36).toUpperCase(),quantity,receivedAt:now,unitCostMinor:product.costMinor,warehouseId:defaultWarehouse?.id,branchId:product.branchId,syncStatus:"local"});
           await db.inventoryMovements.add({
             id: newId(), businessId, branchId: (sale.branchId ?? primaryBranchId) || undefined, productId: product.id,
             productName: product.name, type: "return", quantityDelta: quantity,
             note: "Customer return against sale " + sale.id.slice(0, 8) + ": " + returnReason.trim(),
-            occurredAt: now, createdAt: now, syncStatus: "local"
+            occurredAt: now, createdAt: now, warehouseId:defaultWarehouse?.id, syncStatus: "local"
           });
         }
       }
