@@ -98,19 +98,35 @@ export default function RecordManager(){
   }catch(e){setError(e instanceof Error?e.message:"Could not delete this record.");}
   finally{setBusy(false);}
  }
+ const categoryGroups=[
+  {title:"Core records",ids:["products","customers","entries","suppliers","purchaseOrders"]},
+  {title:"Inventory operations",ids:["inventoryMovements","inventoryWarehouses","inventoryBalances","inventoryBatches","inventorySerials","inventoryTransfers","stockCounts"]},
+  {title:"Customer relationships",ids:["salesDocuments","cashShifts","customerGroups","customerInteractions","loyaltyTransactions","customerPrices"]},
+  {title:"Procurement",ids:["supplierInvoices","purchaseReturns","supplierPriceQuotes"]},
+  {title:"Finance",ids:["financialAccounts","financeBudgets","bankReconciliations","financialPeriodCloses"]},
+ ] as const;
  return <div className="record-manager-page">
-  <section className="panel">
-   <div className="panel-title"><div><span className="eyebrow">BUSINESS DATA CONTROL</span><h2>Manage every business record</h2></div><Database/></div>
-   <p className="muted">Find, inspect, correct or remove records across customers, products, stock, sales, procurement and finance. Changes are stored offline first and synchronized when you next use Sync records.</p>
-   <div className="form-grid"><label>Record category<select value={tableId} onChange={e=>setTableId(e.target.value as TableId)}>{managedTables.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select></label><label>Search records<div className="search-field"><Search size={15}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search by name, reference or ID"/></div></label></div>
-   <div className="record-manager-count">{filtered.length} records in {tableInfo.label}</div>
-   <div className="record-manager-layout">
-    <div className="record-manager-list">{filtered.length?filtered.map(row=><button type="button" key={row.id} className={selectedId===row.id?"record-manager-item selected":"record-manager-item"} onClick={()=>setSelectedId(row.id)}><strong>{summary(row)}</strong><small>{row.id} · {row.syncStatus==="synced"?"Cloud synced":"Local / pending sync"}</small></button>):<div className="empty-state compact-empty"><p>No records found in this category.</p></div>}</div>
-    <div className="record-manager-editor"><div className="panel-title"><div><span className="eyebrow">RECORD EDITOR</span><h3>{selected?summary(selected):"Select a record"}</h3></div></div>
-     {selected?<><p className="muted">Edit the record fields below. Keep the existing record ID and business ID unchanged. Nested line items and structured values remain editable in JSON format.</p><label className="record-json-label">Record data<textarea className="record-json-editor" spellCheck={false} value={draft} onChange={e=>setDraft(e.target.value)} rows={20}/></label><div className="backup-actions"><button type="button" className="button button-primary" disabled={busy} onClick={()=>void saveRecord()}><Save size={15}/> Save changes</button><button type="button" className="button button-outline" disabled={busy||!canDelete} onClick={()=>void deleteRecord()}><Trash2 size={15}/> Delete record</button></div></>:<div className="empty-state compact-empty"><p>Choose a record from the list to inspect or edit it.</p></div>}
-    </div>
-   </div>
+  <section className="record-manager-intro">
+   <div><span className="eyebrow">BUSINESS DATA CONTROL</span><h2>Manage every business record</h2><p>Find, inspect, correct or remove records across your business. Changes are saved offline first and synchronized when you next use Sync records.</p></div>
+   <div className="record-manager-intro-mark"><Database size={25}/><span>{managedTables.length} record categories</span></div>
   </section>
+  <div className="record-manager-workspace">
+   <aside className="record-manager-categories">
+    <div className="record-manager-sidebar-heading"><span className="eyebrow">BROWSE RECORDS</span><strong>Categories</strong></div>
+    {categoryGroups.map(group=><div className="record-manager-category-group" key={group.title}>
+     <span>{group.title}</span>
+     {group.ids.map(id=>{const item=managedTables.find(entry=>entry.id===id)!;return <button type="button" key={id} className={tableId===id?"active":""} onClick={()=>setTableId(id as TableId)}>{item.label}</button>;})}
+    </div>)}
+   </aside>
+   <section className="record-manager-browser">
+    <div className="record-manager-browser-head"><div><span className="eyebrow">RECORD BROWSER</span><h3>{tableInfo.label}</h3><small>{filtered.length} {filtered.length===1?"record":"records"} found</small></div></div>
+    <label className="record-manager-search"><Search size={16}/><input aria-label="Search records" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search by name, reference or ID"/></label>
+    <div className="record-manager-list">{filtered.length?filtered.map(row=><button type="button" key={row.id} className={selectedId===row.id?"record-manager-item selected":"record-manager-item"} onClick={()=>setSelectedId(row.id)}><strong>{summary(row)}</strong><small>{row.id} · {row.syncStatus==="synced"?"Cloud synced":"Local / pending sync"}</small></button>):<div className="record-manager-empty"><Database size={22}/><strong>No records found</strong><p>{search?"Try a different search term.":"Records in this category will appear here."}</p></div>}</div>
+   </section>
+   <section className="record-manager-editor"><div className="record-manager-editor-head"><div><span className="eyebrow">RECORD EDITOR</span><h3>{selected?summary(selected):"Select a record"}</h3></div>{selected&&<span className="record-manager-selected-tag">Selected</span>}</div>
+    {selected?<><p className="muted">Inspect and edit the record data. Keep the existing record ID and business ID unchanged. Nested line items and structured values remain editable in JSON format.</p><label className="record-json-label">Record data<textarea className="record-json-editor" spellCheck={false} value={draft} onChange={e=>setDraft(e.target.value)} rows={20}/></label><div className="backup-actions"><button type="button" className="button button-primary" disabled={busy} onClick={()=>void saveRecord()}><Save size={15}/> Save changes</button><button type="button" className="button button-outline" disabled={busy||!canDelete} onClick={()=>void deleteRecord()}><Trash2 size={15}/> Delete record</button></div></>:<div className="record-manager-editor-empty"><Database size={27}/><strong>Nothing selected yet</strong><p>Choose a record from the list to inspect or edit it.</p></div>}
+   </section>
+  </div>
   {!canDelete&&<div className="backup-notice"><strong>Deletion access is restricted</strong><p>Only business owners and administrators can permanently delete records. Ask an administrator if a record needs removal.</p></div>}
   <div className="backup-notice"><strong><AlertTriangle size={15}/> Financial and inventory records</strong><p>Editing historical sales, refunds, stock movements or closed periods can change management reports. Keep an independent backup and make corrections only when the source document supports the change. This editor does not bypass business-level database permissions.</p></div>
   {message&&<p className="auth-message" role="status">{message}</p>}{error&&<p className="form-error" role="alert">{error}</p>}
