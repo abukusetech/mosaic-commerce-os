@@ -40,6 +40,7 @@ export default function Reports() {
   const expenses = filtered.filter(entry => entry.kind === "expense");
   const payments = filtered.filter(entry => entry.kind === "payment");
   const refunds = filtered.filter(entry => entry.kind === "refund");
+  const supplierPayments = filtered.filter(entry => entry.kind === "supplier_payment");
   const recentTrend = useMemo(() => {
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -59,7 +60,8 @@ export default function Reports() {
   const creditSales = sales.filter(entry => entry.paymentStatus === "credit").reduce((sum, entry) => sum + entry.amountMinor, 0);
   const customerPayments = payments.reduce((sum, entry) => sum + entry.amountMinor, 0);
   const totalRefunds = refunds.reduce((sum, entry) => sum + entry.amountMinor, 0);
-  const netMovement = totalSales - totalExpenses - totalRefunds;
+  const totalSupplierPayments = supplierPayments.reduce((sum, entry) => sum + entry.amountMinor, 0);
+  const netMovement = totalSales - totalExpenses - totalRefunds - totalSupplierPayments;
   const days = useMemo(() => {
     const output: { key: string; label: string; amount: number }[] = [];
     for (let day = new Date(range.from); day <= range.to; day.setDate(day.getDate() + 1)) {
@@ -104,8 +106,9 @@ export default function Reports() {
       <div className="metric"><span>Gross recorded sales</span><strong>{money(totalSales, currency)}</strong><small>{sales.length} sales</small></div>
       <div className="metric"><span>Recorded expenses</span><strong>{money(totalExpenses, currency)}</strong><small>{expenses.length} expenses</small></div>
       <div className="metric"><span>Sales returns / refunds</span><strong>{money(totalRefunds, currency)}</strong><small>{refunds.length} returned transactions</small></div>
+      <div className="metric"><span>Supplier payments</span><strong>{money(totalSupplierPayments, currency)}</strong><small>{supplierPayments.length} payable settlements</small></div>
       <div className="metric"><span>Customer payments received</span><strong>{money(customerPayments, currency)}</strong><small>{payments.length} payment records</small></div>
-      <div className="metric"><span>Sales less expenses and refunds</span><strong>{money(netMovement, currency)}</strong><small>Before cost of goods and other adjustments</small></div>
+      <div className="metric"><span>Sales less expenses, refunds and supplier payments</span><strong>{money(netMovement, currency)}</strong><small>Before cost of goods and other adjustments</small></div>
     </div>
     <section className="panel">
       <div className="panel-title"><div><span className="eyebrow">BUSINESS INTELLIGENCE</span><h2>Rolling sales trend</h2></div><ChartNoAxesCombined/></div>
