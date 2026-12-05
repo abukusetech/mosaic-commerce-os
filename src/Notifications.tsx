@@ -44,7 +44,7 @@ function median(values: number[]) {
 }
 
 export default function Notifications() {
-  const { businessId, branches, activeBranchId } = useBusiness();
+  const { businessId, branches, activeBranchId, role } = useBusiness();
   const [preferences, setPreferences] = useState<Preferences>(defaults);
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const [permission, setPermission] = useState<NotificationPermission>(() => "Notification" in window ? Notification.permission : "denied");
@@ -83,6 +83,14 @@ export default function Notifications() {
     if (!preferencesLoaded) return;
     try { localStorage.setItem("mosaic-notification-preferences:" + businessId, JSON.stringify(preferences)); } catch { /* Preferences remain usable for this session. */ }
   }, [businessId, preferences, preferencesLoaded]);
+
+  const canManageBusiness = role === "owner" || role === "admin" || role === "manager";
+  const canAccessCategory = (category: Category) => {
+    if (canManageBusiness) return true;
+    if (role === "cashier") return ["stock", "customerPayments", "sales", "expiry"].includes(category);
+    if (role === "stock_controller") return ["stock", "procurement", "expiry"].includes(category);
+    return ["stock", "sales", "expiry"].includes(category);
+  };
 
   const primaryBranch = branches.find(branch => branch.is_primary)?.id ?? branches[0]?.id ?? "";
   const inBranch = <T extends { branchId?: string }>(row: T) => activeBranchId === "all" || (row.branchId ?? primaryBranch) === activeBranchId;
@@ -172,8 +180,8 @@ export default function Notifications() {
       }
     }
 
-    return items.filter(item => preferences[item.category]).sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
-  }, [entries, products, customers, suppliers, orders, invoices, batches, branches, activeBranchId, primaryBranch, preferences, businessId]);
+    return items.filter(item => preferences[item.category] && canAccessCategory(item.category)).sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+  }, [entries, products, customers, suppliers, orders, invoices, batches, branches, activeBranchId, primaryBranch, preferences, businessId, role]);
 
   const daily = useMemo(() => {
     const start = startOfDay(new Date());
@@ -226,7 +234,7 @@ export default function Notifications() {
     setPermission(next);
   }
 
-  const preferenceRows = (Object.keys(preferenceLabels) as Category[]).map(category => (
+  const preferenceRows = (Object.keys(preferenceLabels) as Category[]).filter(canAccessCategory).map(category => (
     <label className="notification-preference" key={category}>
       <span><strong>{preferenceLabels[category]}</strong><small>Show this category in the business notification centre</small></span>
       <input type="checkbox" checked={preferences[category]} onChange={event => setPreferences(current => ({ ...current, [category]: event.target.checked }))} />
@@ -251,7 +259,7 @@ export default function Notifications() {
       <p className="muted">Preferences are saved on this device for this business. They do not yet synchronize between devices.</p>
     </section>
 
-    {preferences.summaries && <section className="panel">
+    {canManageBusiness && preferences.summaries && <section className="panel">
       <div className="panel-title"><div><span className="eyebrow">CURRENT BUSINESS POSITION</span><h2>Daily and weekly summaries</h2></div><CalendarClock /></div>
       <div className="summary-periods">
         <div><h3>Today</h3>{daily.length ? daily.map(row => <p key={row.currency}><strong>{row.currency}</strong> · Sales {money(row.sales, row.currency)} · Expenses {money(row.expenses, row.currency)} · {row.count} records</p>) : <p>No business activity recorded today.</p>}</div>
