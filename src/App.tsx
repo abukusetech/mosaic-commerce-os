@@ -257,13 +257,17 @@ function Workspace() {
     return records.filter(entry => { const time = new Date(entry.createdAt).getTime(); return time >= start.getTime() && time < dashboardBounds.start.getTime(); });
   }, [records,dashboardBounds]);
   const comparisonFor = (kind: "sale" | "expense") => {
-    const current = dashboardRecords.filter(entry=>entry.kind===kind && entry.currency===defaultCurrency);
-    const previous = previousDashboardRecords.filter(entry=>entry.kind===kind && entry.currency===defaultCurrency);
-    const sum = (rows:LocalEntry[]) => rows.reduce((total,row)=>total+row.amountMinor,0);
-    const currentTotal=sum(current), previousTotal=sum(previous);
-    if(previousTotal===0) return currentTotal===0 ? "No change vs previous period" : "New activity vs previous period";
-    const change=((currentTotal-previousTotal)/previousTotal)*100;
-    return (change>0?"+":"")+change.toFixed(1)+"% vs previous period ("+defaultCurrency+")";
+    const current = dashboardRecords.filter(entry => entry.kind === kind);
+    const previous = previousDashboardRecords.filter(entry => entry.kind === kind);
+    const currencies = [...new Set([...current, ...previous].map(entry => entry.currency))].sort();
+    if (!currencies.length) return "No activity to compare";
+    return currencies.map(code => {
+      const currentTotal = current.filter(entry => entry.currency === code).reduce((total, entry) => total + entry.amountMinor, 0);
+      const previousTotal = previous.filter(entry => entry.currency === code).reduce((total, entry) => total + entry.amountMinor, 0);
+      if (previousTotal === 0) return code + (currentTotal === 0 ? ": no change" : ": new activity");
+      const change = ((currentTotal - previousTotal) / previousTotal) * 100;
+      return code + ": " + (change > 0 ? "+" : "") + change.toFixed(1) + "%";
+    }).join(" · ") + " vs previous period";
   };
   const dashboardPeriodLabel = ({today:"Today",yesterday:"Yesterday","7d":"Last 7 days","30d":"Last 30 days",month:"This month",quarter:"This quarter",year:"This year",custom:"Custom range"} as const)[dashboardRange];
 
