@@ -6,7 +6,7 @@ import { money, dateLabel } from "./lib/format";
 import { useBusiness } from "./AuthGate";
 
 type ReportKind = "financial" | "sales" | "expenses" | "customers" | "inventory" | "procurement" | "suppliers";
-type Period = "today" | "yesterday" | "this-week" | "last-week" | "this-month" | "last-month" | "this-year" | "all";
+type Period = "today" | "yesterday" | "this-week" | "last-week" | "this-month" | "last-month" | "this-year" | "all" | "custom";
 const reportNames: Record<ReportKind,string> = {financial:"Financial statement",sales:"Sales report",expenses:"Expense report",customers:"Customer report",inventory:"Inventory report",procurement:"Procurement report",suppliers:"Supplier report"};
 const periodNames: Record<Period,string> = {today:"Today",yesterday:"Yesterday","this-week":"This week","last-week":"Last week","this-month":"This month","last-month":"Last month","this-year":"This year",all:"All dates"};
 function bounds(period:Period,from:string,to:string){
