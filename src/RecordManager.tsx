@@ -46,6 +46,7 @@ export default function RecordManager(){
  const [message,setMessage]=useState("");
  const [error,setError]=useState("");
  const canDelete=role==="owner"||role==="admin";
+ if(!canDelete)return <section className="panel"><h2>Restricted record administration</h2><p className="muted">Full business record editing and permanent deletion are available to business owners and administrators.</p></section>;
  const tableInfo=managedTables.find(item=>item.id===tableId)!;
  const records=useLiveQuery(async()=>await (db.table(tableId) as any).where("businessId").equals(businessId).toArray() as ManagedRecord[],[businessId,tableId],[])??[];
  const filtered=useMemo(()=>records.filter(row=>(summary(row)+" "+row.id).toLowerCase().includes(search.toLowerCase())).sort((a,b)=>summary(a).localeCompare(summary(b))),[records,search]);
