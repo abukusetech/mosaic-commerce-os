@@ -1,4 +1,4 @@
-import { db, type Customer, type LocalEntry, type Product, type Supplier, type PurchaseOrder, type InventoryMovement, type SyncQueueItem, type SalesDocument, type CashRegisterShift, type InventoryWarehouse, type InventoryBatch, type InventorySerial, type InventoryTransfer, type StockCount } from "./db";
+import { db, type Customer, type LocalEntry, type Product, type Supplier, type PurchaseOrder, type InventoryMovement, type SyncQueueItem, type SalesDocument, type CashRegisterShift } from "./db";
 import { supabase } from "./supabase";
 
 type RemoteRow = Record<string, unknown>;
@@ -28,7 +28,7 @@ function customerToRemote(row: Customer, businessId: string) {
   };
 }
 function movementToRemote(row: InventoryMovement, businessId: string) {
-  return { id: row.id, business_id: businessId, branch_id: row.branchId ?? null, product_id: row.productId ?? null, product_name: row.productName, movement_type: row.type, quantity_delta: row.quantityDelta, note: row.note, occurred_at: row.occurredAt, created_at: row.createdAt };
+  return { id: row.id, business_id: businessId, branch_id: row.branchId ?? null, product_id: row.productId ?? null, product_name: row.productName, movement_type: row.type, quantity_delta: row.quantityDelta, note: row.note, occurred_at: row.occurredAt, created_at: row.createdAt, warehouse_id: row.warehouseId ?? null };
 }
 function movementFromRemote(row: RemoteRow): InventoryMovement {
   return { id: String(row.id), businessId: String(row.business_id), productId: row.product_id ? String(row.product_id) : undefined, productName: String(row.product_name), type: row.movement_type as InventoryMovement["type"], quantityDelta: number(row.quantity_delta), note: String(row.note ?? ""), occurredAt: iso(row.occurred_at), createdAt: iso(row.created_at), branchId: row.branch_id ? String(row.branch_id) : undefined, syncStatus: "synced" };
