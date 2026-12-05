@@ -31,7 +31,7 @@ export default function Reports() {
   const { businessId, enabledCurrencies, defaultCurrency, branches, activeBranchId } = useBusiness();
   const [period, setPeriod] = useState<Period>("this-week");
   const [currency, setCurrency] = useState(defaultCurrency);
-  const entries = useLiveQuery(() => db.entries.where("businessId").equals(businessId).reverse().sortBy("createdAt"), [businessId], []) ?? [];
+  const entries = useLiveQuery(() => db.entries.where("businessId").equals(businessId).toArray().then(rows => rows.sort((a,b) => b.createdAt.localeCompare(a.createdAt))), [businessId], []) ?? [];
   const primaryBranchId = branches.find(branch => branch.is_primary)?.id ?? branches[0]?.id ?? "";
   const branchEntries = useMemo(() => activeBranchId === "all" ? entries : entries.filter(entry => (entry.branchId ?? primaryBranchId) === activeBranchId), [entries, activeBranchId, primaryBranchId]);
   const range = useMemo(() => bounds(period), [period]);
