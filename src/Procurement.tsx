@@ -85,7 +85,7 @@ export default function Procurement() {
     }));
     const order: PurchaseOrder = {
       id: makeId(), businessId, branchId, reference: "PO-" + new Date().toISOString().slice(0, 10).replaceAll("-", "") + "-" + Math.random().toString(36).slice(2, 6).toUpperCase(),
-      supplierId: selectedSupplier, status: "draft", currency, notes: notes.trim(), lines: orderLines,
+      supplierId: selectedSupplier, status: "draft", approvalStatus: "pending", currency, notes: notes.trim(), lines: orderLines,
       createdAt: now, updatedAt: now, syncStatus: "local"
     };
     await db.purchaseOrders.add(order);
@@ -116,6 +116,7 @@ export default function Procurement() {
   }
 
   async function setOrdered(order: PurchaseOrder) {
+    if (order.approvalStatus !== "approved") { setError("Approve this purchase order before marking it as ordered."); return; }
     const updated = { ...order, status: "ordered" as const, orderedAt: new Date().toISOString(), updatedAt: new Date().toISOString(), syncStatus: "local" as const };
     await db.purchaseOrders.put(updated);
   }
@@ -211,10 +212,10 @@ export default function Procurement() {
           const paid = orderPaidMinor(order);
           const due = orderDueMinor(order);
           return <article className="purchase-order" key={order.id}>
-            <div className="purchase-order-head"><div><strong>{order.reference}</strong><small>{supplier?.name ?? "Supplier record unavailable"} · {dateLabel(order.createdAt)}</small></div><span className={"purchase-status " + order.status}>{order.status}</span></div>
+            <div className="purchase-order-head"><div><strong>{order.reference}</strong><small>{supplier?.name ?? "Supplier record unavailable"} · {dateLabel(order.createdAt)}</small></div><span className={"purchase-status " + order.status}>{order.status}{order.status === "draft" ? " · " + (order.approvalStatus ?? "pending approval") : ""}</span></div>
             <div className="purchase-order-lines">{order.lines.map((line, index) => <div className="purchase-order-line" key={index}><span>{line.description}<small>{line.receivedQuantity} of {line.quantity} {line.unit} received</small></span><strong>{line.quantity} × {money(line.unitCostMinor, order.currency)}</strong></div>)}</div>
             {order.notes && <p className="form-hint">{order.notes}</p>}
-            <div className="purchase-order-foot"><div><strong>{money(total, order.currency)}</strong><small>Paid {money(paid, order.currency)} · Due {money(due, order.currency)}</small></div><div>{order.status === "draft" && <button className="button button-outline" type="button" onClick={() => void setOrdered(order)}>Mark ordered</button>}{order.status === "ordered" && <button className="button button-primary" type="button" onClick={() => void receiveOrder(order)}><PackageCheck size={15}/> Receive goods</button>}{(order.status === "draft" || order.status === "ordered") && <button className="text-action" type="button" onClick={() => void cancelOrder(order)}>Cancel order</button>}</div></div>
+            <div className="purchase-order-foot"><div><strong>{money(total, order.currency)}</strong><small>Paid {money(paid, order.currency)} · Due {money(due, order.currency)}</small></div><div>{order.status === "draft" && role !== "staff" && order.approvalStatus !== "approved" && <button className="button button-outline" type="button" onClick={() => void db.purchaseOrders.put({ ...order, approvalStatus: "approved", approvedBy: role, approvedAt: new Date().toISOString(), updatedAt: new Date().toISOString(), syncStatus: "local" })}>Approve order</button>}{order.status === "draft" && <button className="button button-outline" type="button" disabled={order.approvalStatus !== "approved"} onClick={() => void setOrdered(order)}>Mark ordered</button>}{order.status === "ordered" && <button className="button button-primary" type="button" onClick={() => void receiveOrder(order)}><PackageCheck size={15}/> Receive goods</button>}{(order.status === "draft" || order.status === "ordered") && <button className="text-action" type="button" onClick={() => void cancelOrder(order)}>Cancel order</button>}</div></div>
           </article>;
         })}</div>}
       </section>
