@@ -138,6 +138,10 @@ test("platform information explains MOSAIC, its available capabilities and curre
   assert.match(app, /Intelligent business onboarding/);
   assert.match(app, /WHAT MOSAIC DOES/);
   assert.match(app, /CURRENT LIMITATIONS/);
+  assert.match(app, /Sales and point of sale/);
+  assert.match(app, /Customer and supplier management/);
+  assert.match(app, /Financial management and business intelligence/);
+  assert.match(app, /Team access and account security/);
   assert.match(app, /The Stage 17 business profile migration has been applied/);
   assert.doesNotMatch(app, /has not been applied to Supabase/);
 });
