@@ -12,6 +12,7 @@ export interface Product {
   currency: string;
   createdAt: string;
   updatedAt: string;
+  branchId?: string;
   syncStatus?: "local" | "synced";
 }
 
@@ -21,12 +22,13 @@ export interface Customer {
   phone: string;
   notes: string;
   createdAt: string;
+  branchId?: string;
   syncStatus?: "local" | "synced";
 }
 
 export interface Supplier {
   id: string; name: string; contactName: string; phone: string; email: string; address: string; notes: string;
-  createdAt: string; updatedAt: string; syncStatus?: "local" | "synced";
+  createdAt: string; updatedAt: string; branchId?: string; syncStatus?: "local" | "synced";
 }
 
 export interface PurchaseOrderLine {
@@ -36,12 +38,12 @@ export interface PurchaseOrderLine {
 export interface PurchaseOrder {
   id: string; reference: string; supplierId: string; status: "draft" | "ordered" | "received" | "cancelled";
   currency: string; notes: string; lines: PurchaseOrderLine[]; createdAt: string; updatedAt: string;
-  orderedAt?: string; receivedAt?: string; syncStatus?: "local" | "synced";
+  orderedAt?: string; receivedAt?: string; branchId?: string; syncStatus?: "local" | "synced";
 }
 
 export interface InventoryMovement {
   id: string; productId?: string; productName: string; type: "opening" | "purchase" | "sale" | "adjustment" | "return" | "waste";
-  quantityDelta: number; note: string; occurredAt: string; createdAt: string; syncStatus?: "local" | "synced";
+  quantityDelta: number; note: string; occurredAt: string; createdAt: string; branchId?: string; syncStatus?: "local" | "synced";
 }
 
 export interface SyncQueueItem {
@@ -65,6 +67,7 @@ export interface LocalEntry {
   quantity?: number;
   paymentMethod?: string;
   paymentStatus?: "paid" | "credit";
+  branchId?: string;
 }
 
 class MosaicDatabase extends Dexie {
@@ -105,6 +108,15 @@ class MosaicDatabase extends Dexie {
       suppliers: "id, name, updatedAt, syncStatus",
       purchaseOrders: "id, reference, supplierId, status, createdAt, updatedAt, syncStatus",
       inventoryMovements: "id, productId, type, occurredAt, syncStatus"
+    });
+    this.version(6).stores({
+      entries: "id, kind, createdAt, syncStatus, customerId, productId, branchId",
+      products: "id, name, sku, updatedAt, syncStatus, branchId",
+      customers: "id, name, phone, syncStatus, branchId",
+      syncQueue: "id, table, recordId, createdAt",
+      suppliers: "id, name, updatedAt, syncStatus, branchId",
+      purchaseOrders: "id, reference, supplierId, status, createdAt, updatedAt, syncStatus, branchId",
+      inventoryMovements: "id, productId, type, occurredAt, syncStatus, branchId"
     });
   }
 }
