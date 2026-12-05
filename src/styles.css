@@ -217,6 +217,7 @@ button{font:inherit}
 .text-action{border:0;background:none;color:var(--wine-soft);font:600 10px 'IBM Plex Sans',sans-serif;cursor:pointer;padding:8px 0}
 .text-action:hover{text-decoration:underline}
 .form-panel>.panel-title>svg{width:20px;height:20px;color:var(--clay);stroke-width:1.5}
+.form-panel{width:100%;max-width:1160px;min-width:0}
 .record-form{display:grid;gap:16px;width:100%;max-width:980px;margin-top:24px}
 .record-form label{display:grid;gap:7px;font-size:11px;font-weight:600;color:#655956}
 .record-form input,.record-form select,.record-form textarea,.search-field input{width:100%;min-height:43px;border:1px solid #D7D0C8;background:#fffefa;border-radius:2px;padding:10px 12px;color:var(--wine);font:400 12px 'IBM Plex Sans',sans-serif;outline:none}
