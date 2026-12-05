@@ -299,13 +299,14 @@ export async function synchronizeBusiness(businessId: string) {
   ];
   let operationalUploaded=0,operationalDownloaded=0;
   for(const item of operationalTables){
-    const localRows=await item.table.where("businessId").equals(businessId).toArray() as {id:string;businessId:string;branchId?:string;createdAt?:string;syncStatus?:"local"|"synced"}[];
+    const table:any=item.table;
+    const localRows=await table.where("businessId").equals(businessId).toArray() as {id:string;businessId:string;branchId?:string;createdAt?:string;syncStatus?:"local"|"synced"}[];
     const pending=localRows.filter(row=>row.syncStatus!=="synced");
     if(pending.length){
       const payload=pending.map(row=>({id:row.id,business_id:businessId,branch_id:row.branchId??null,record_type:item.type,payload:row,created_at:row.createdAt??new Date().toISOString(),updated_at:new Date().toISOString()}));
       const {error}=await supabase.from("business_operational_records").upsert(payload);
       if(error)throw new Error("Apply the Stage 4 and 5 MOSAIC migration before synchronizing "+item.type+" records. Local records are safe. "+error.message);
-      await item.table.bulkPut(pending.map(row=>({...row,syncStatus:"synced" as const})));
+      await table.bulkPut(pending.map(row=>({...row,syncStatus:"synced" as const})));
       operationalUploaded+=pending.length;
     }
     const remote=await supabase.from("business_operational_records").select("*").eq("business_id",businessId).eq("record_type",item.type);
@@ -314,10 +315,10 @@ export async function synchronizeBusiness(businessId: string) {
     const remoteIds=new Set((remote.data??[]).map(row=>String(row.id)));
     for(const row of remote.data??[])if(!pendingIds.has(String(row.id))){
       const payload=(row.payload&&typeof row.payload==="object"?row.payload:{}) as Record<string,unknown>;
-      await item.table.put({...payload,id:String(row.id),businessId:String(row.business_id),branchId:row.branch_id?String(row.branch_id):undefined,syncStatus:"synced"} as never);
+      await table.put({...payload,id:String(row.id),businessId:String(row.business_id),branchId:row.branch_id?String(row.branch_id):undefined,syncStatus:"synced"});
       operationalDownloaded++;
     }
-    await item.table.where("businessId").equals(businessId).filter((row:{syncStatus?:string;id:string})=>row.syncStatus==="synced"&&!remoteIds.has(row.id)).delete();
+    await table.where("businessId").equals(businessId).filter((row:{syncStatus?:string;id:string})=>row.syncStatus==="synced"&&!remoteIds.has(row.id)).delete();
   }
 
   return {
