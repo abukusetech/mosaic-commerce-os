@@ -68,44 +68,57 @@ function Footer() {
 
 function Landing() {
   return <>
-    <Seo title="MOSAIC | Merchant Operations, Sales, Analytics & Intelligence Core" description="MOSAIC brings sales, inventory, customer accounts and business intelligence into one operational platform for independent and growing businesses."/>
+    <Seo title="MOSAIC | The operating system for modern commerce" description="Bring sales, inventory, customer accounts, procurement and financial records into one connected business operations platform. See the full picture with MOSAIC."/>
     <Header/>
-    <main>
-      <section className="hero wrap">
-        <div className="hero-copy-block">
-          <div className="brand-kicker">MOSAIC <span> / </span> {FULL_NAME}</div>
-          <h1>Run the business.<br/><em>See the whole picture.</em></h1>
-          <p className="hero-copy">MOSAIC brings the moving parts of commerce into one clear operating system. Record sales, manage stock, follow customer accounts and understand cash flow without relying on a complicated setup.</p>
-          <div className="hero-actions"><Link className="button button-primary" to="/app">Explore the platform</Link><a className="button button-outline" href="#platform">Discover the system</a></div>
-        </div>
-        <div className="hero-art" aria-label="MOSAIC platform overview illustration">
-          <div className="hero-art-head"><div><span className="art-overline">THE COMMERCE OPERATING SYSTEM</span><strong>One business. One clear view.</strong></div><span className="art-index">01 / 04</span></div>
-          <div className="operation-flow">
-            <div className="operation-step"><span className="step-number">01</span><ShoppingBag/><strong>Sales</strong><small>Every transaction recorded</small></div><div className="flow-rule"/>
-            <div className="operation-step"><span className="step-number">02</span><Boxes/><strong>Inventory</strong><small>Stock movement accounted for</small></div><div className="flow-rule"/>
-            <div className="operation-step"><span className="step-number">03</span><Wallet/><strong>Accounts</strong><small>Payments and balances in view</small></div><div className="flow-rule"/>
-            <div className="operation-step"><span className="step-number">04</span><ChartLine/><strong>Intelligence</strong><small>Decisions grounded in records</small></div>
+    <main className="institutional-landing">
+      <section className="institutional-hero">
+        <div className="wrap institutional-hero-grid">
+          <div className="institutional-hero-copy">
+            <div className="institutional-overline"><span className="institutional-overline-rule"/> BUSINESS OPERATIONS PLATFORM <span> / </span> MOSAIC</div>
+            <h1>The operating foundation for <em>modern commerce.</em></h1>
+            <p className="institutional-lead">One connected environment for the records, workflows and decisions that keep a business moving. MOSAIC brings sales, inventory, customer accounts, procurement and financial visibility into a single operating platform.</p>
+            <div className="institutional-actions"><Link className="button button-primary" to="/app">Explore the platform</Link><a className="institutional-text-link" href="#platform">Explore capabilities <span aria-hidden="true">↗</span></a></div>
+            <div className="institutional-hero-note"><span>01</span><p>One connected view of business activity, from the transaction to the wider operating picture.</p></div>
           </div>
-          <div className="art-footer"><span>OPERATIONS</span><span>RECORDS</span><span>INSIGHT</span></div>
+          <div className="institutional-system-panel">
+            <div className="system-panel-top"><div><span className="system-panel-kicker">MOSAIC / OPERATING FRAMEWORK</span><strong>Business operations</strong></div><span className="system-panel-index">CORE PLATFORM</span></div>
+            <div className="system-panel-body">
+              <div className="system-panel-intro"><span>CONNECTED BUSINESS FUNCTIONS</span><p>Designed to work as one system.</p></div>
+              <div className="system-function"><span className="system-function-no">01</span><div><strong>Sales & transactions</strong><small>Capture activity and payment records</small></div><ShoppingBag/></div>
+              <div className="system-function"><span className="system-function-no">02</span><div><strong>Inventory & procurement</strong><small>Track stock, supply and movement</small></div><Boxes/></div>
+              <div className="system-function"><span className="system-function-no">03</span><div><strong>Customers & accounts</strong><small>Follow balances and relationships</small></div><Users/></div>
+              <div className="system-function"><span className="system-function-no">04</span><div><strong>Finance & intelligence</strong><small>Understand performance and cash flow</small></div><ChartLine/></div>
+            </div>
+            <div className="system-panel-foot"><span>OPERATIONS</span><span>RECORDS</span><span>OVERSIGHT</span><span>INSIGHT</span></div>
+          </div>
         </div>
       </section>
-      <section className="definition-band"><div className="wrap definition-inner"><span className="definition-label">THE NAME, THE PURPOSE</span><p><strong>MOSAIC</strong> stands for <em>Merchant Operations, Sales, Analytics & Intelligence Core.</em> A single platform designed to connect the daily activity of a business with the information needed to run it well.</p></div></section>
-      <section className="section wrap" id="platform"><div className="section-intro"><span className="eyebrow">A COMPLETE OPERATING VIEW</span><h2>Built around how<br/>commerce actually works.</h2><p>From the first sale to the end-of-day position, MOSAIC is being developed to keep business activity connected and understandable.</p></div><div className="capability-list">
-        <article><span className="cap-number">01</span><div><h3>Sales and transactions</h3><p>Capture sales, payment methods, customer details and outstanding amounts in a consistent ledger.</p></div><span className="cap-category">COMMERCE</span></article>
-        <article><span className="cap-number">02</span><div><h3>Inventory and supply</h3><p>Follow stock coming in, moving out and requiring attention, with each movement linked to its source.</p></div><span className="cap-category">OPERATIONS</span></article>
-        <article><span className="cap-number">03</span><div><h3>Customer accounts</h3><p>Understand who owes what, what has been paid and how account activity changes over time.</p></div><span className="cap-category">RELATIONSHIPS</span></article>
-        <article><span className="cap-number">04</span><div><h3>Analytics and intelligence</h3><p>Turn verified business records into useful views of revenue, expenses, cash flow and operating patterns.</p></div><span className="cap-category">INSIGHT</span></article>
+      <section className="institutional-strip"><div className="wrap institutional-strip-inner"><span>AN INTEGRATED OPERATING ENVIRONMENT</span><div><b>SALES</b><i/><b>INVENTORY</b><i/><b>FINANCE</b><i/><b>CUSTOMERS</b><i/><b>INTELLIGENCE</b></div></div></section>
+      <section className="institutional-intro wrap" id="platform">
+        <div className="institutional-section-label"><span>01 / THE PLATFORM</span><span>CONNECTED BY DESIGN</span></div>
+        <div className="institutional-intro-grid"><h2>Business activity,<br/><em>working in concert.</em></h2><div><p className="institutional-section-lead">A business is more than its individual transactions. Stock affects sales. Sales affect cash flow. Customer balances shape decisions. MOSAIC is designed to connect these moving parts and make the underlying records easier to understand.</p><p className="institutional-muted">Move between day-to-day execution and a wider view of business performance without fragmenting the information behind them.</p></div></div>
+        <div className="institutional-capabilities">
+          <article><span>01 / COMMERCE</span><ShoppingBag/><h3>Sales management</h3><p>Record transactions, payment methods, customer details, discounts, returns and outstanding amounts in a consistent operational record.</p></article>
+          <article><span>02 / OPERATIONS</span><Boxes/><h3>Inventory & supply</h3><p>Manage product records, stock movements, purchasing, suppliers and the flow of goods across business locations.</p></article>
+          <article><span>03 / RELATIONSHIPS</span><Users/><h3>Customer accounts</h3><p>Keep customer histories, account balances, payments and follow-up activity connected to the wider business record.</p></article>
+          <article><span>04 / CONTROL</span><Wallet/><h3>Financial operations</h3><p>Organize income, expenses, cash movements and account activity to support clearer financial oversight.</p></article>
+          <article><span>05 / INTELLIGENCE</span><ChartLine/><h3>Business intelligence</h3><p>Use recorded business activity to review revenue, expenses, cash flow and operating patterns in context.</p></article>
+          <article><span>06 / GOVERNANCE</span><ShieldCheck/><h3>People & administration</h3><p>Manage team access, business settings, branches and operational responsibilities within the platform.</p></article>
+        </div>
+      </section>
+      <section className="institutional-principles" id="principles"><div className="wrap institutional-principles-grid"><div><span className="institutional-light-label">02 / OUR APPROACH</span><h2>Clarity is built into the way the system works.</h2></div><div className="institutional-principle-list"><article><span>01</span><div><h3>Connected records</h3><p>Business activity is easier to understand when transactions, stock, customers and financial records remain related.</p></div></article><article><span>02</span><div><h3>Practical workflows</h3><p>Core operating tasks are organized around the work businesses need to record and manage every day.</p></div></article><article><span>03</span><div><h3>Resilient by design</h3><p>Offline recordkeeping helps maintain continuity when connectivity is unreliable, with synchronization when a connection is available.</p></div></article></div></div></section>
+      <section className="institutional-audience wrap"><div className="institutional-section-label"><span>03 / BUILT TO SCALE WITH OPERATIONS</span><span>ONE PLATFORM / MANY BUSINESS MODELS</span></div><div className="institutional-audience-grid"><h2>Different businesses.<br/><em>One operating standard.</em></h2><div><p className="institutional-section-lead">From focused independent operations to growing, multi-location businesses, MOSAIC provides a structured place to manage the records and processes behind commerce.</p><p className="institutional-muted">Business setup can reflect the type, size and operating structure of the organization, so the workspace starts with the right context.</p><Link className="institutional-inline-link" to="/app">Discover the workspace <span aria-hidden="true">↗</span></Link></div></div></section>
+      <section className="institutional-faq wrap" id="questions"><div className="institutional-faq-heading"><span className="institutional-section-tag">04 / QUESTIONS</span><h2>Understand the platform.</h2><p>Clear answers about what MOSAIC does and how it is designed to work.</p></div><div className="faq-list">
+        <details><summary>What does MOSAIC stand for?</summary><p>MOSAIC stands for Merchant Operations, Sales, Analytics & Intelligence Core. It is a connected platform for managing business operations and understanding business records.</p></details>
+        <details><summary>Who is MOSAIC designed for?</summary><p>MOSAIC is designed for independent merchants, growing businesses, distributors and other commerce operators. Business onboarding captures the organization's type, size and operating structure.</p></details>
+        <details><summary>What can I manage in MOSAIC?</summary><p>The platform brings together sales, inventory, procurement, customer accounts, financial records, reporting, team administration and business intelligence.</p></details>
+        <details><summary>Can MOSAIC be used when the internet connection is unreliable?</summary><p>MOSAIC supports offline recordkeeping on the device and synchronization when an internet connection is available. Availability can depend on the feature and device in use.</p></details>
+        <details><summary>Does MOSAIC automatically read mobile money messages?</summary><p>Payment details can be recorded against business transactions. Automatic reading of mobile money messages is not presented as an active platform capability.</p></details>
+        <details><summary>Does MOSAIC provide loans or make lending decisions?</summary><p>No. MOSAIC organizes business records and provides operational views. It is not a lender and does not make credit decisions.</p></details>
       </div></section>
-      <section className="principles" id="principles"><div className="wrap principles-inner"><div><span className="eyebrow">DESIGNED FOR REAL-WORLD CONDITIONS</span><h2>Reliable operations.<br/>Wherever business happens.</h2></div><div className="principles-copy"><p>Commerce does not stop when connectivity becomes unreliable. MOSAIC keeps business records available on the device and provides synchronization to keep business information connected when an internet connection is available.</p><p>The goal is straightforward: make professional business tools useful to merchants operating across different markets, devices and levels of connectivity.</p></div></div></section>
-      <section className="section wrap questions" id="questions"><div className="section-intro"><span className="eyebrow">FREQUENTLY ASKED QUESTIONS</span><h2>Clarity before commitment.</h2></div><div className="faq-list">
-        <details><summary>What does MOSAIC stand for?</summary><p>MOSAIC means Merchant Operations, Sales, Analytics & Intelligence Core. It is an operating platform for managing and understanding everyday commerce.</p></details>
-        <details><summary>Who is MOSAIC designed for?</summary><p>Independent merchants, growing businesses, distributors and commerce operators who need a clearer way to manage sales, stock, customer accounts and business records.</p></details>
-        <details><summary>Will MOSAIC work without an internet connection?</summary><p>MOSAIC supports offline recordkeeping and synchronization of business records when an internet connection is available.</p></details>
-        <details><summary>Does MOSAIC automatically read mobile money messages?</summary><p>You can record mobile-money payments against sales and keep the payment details with your business records.</p></details>
-        <details><summary>Does MOSAIC provide credit or lending decisions?</summary><p>No. MOSAIC organizes business records and provides operational insights. Lending decisions remain with the relevant financial institution.</p></details>
-      </div></section>
-      <section className="closing"><div className="wrap closing-inner"><div><span className="eyebrow">MOSAIC / MERCHANT OPERATIONS, SALES, ANALYTICS & INTELLIGENCE CORE</span><h2>Bring every part<br/>of business into view.</h2></div><Link className="button button-light" to="/app">Enter the platform</Link></div></section>
-    </main><Footer/>
+      <section className="institutional-closing"><div className="wrap institutional-closing-inner"><div><span className="institutional-light-label">MOSAIC / MERCHANT OPERATIONS, SALES, ANALYTICS & INTELLIGENCE CORE</span><h2>Bring the business<br/>into one clear view.</h2><p>Build a more connected picture of the work behind every sale.</p></div><Link className="button button-light" to="/app">Enter the platform</Link></div></section>
+    </main>
+    <Footer/>
   </>;
 }
 
