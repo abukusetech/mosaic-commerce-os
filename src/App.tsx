@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useRef, type FormEvent, type ChangeEvent } from "react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
-import { Activity, Boxes, CircleHelp, CreditCard, LayoutDashboard, Plus, ShoppingBag, Wallet, ChartLine, Users, ReceiptText, Search, Trash2, Package, Download, Upload, ShieldCheck, Pencil, RefreshCw, Printer, Truck, ChartNoAxesCombined, Undo2, Database } from "lucide-react";
+import { Activity, Boxes, CircleHelp, CreditCard, LayoutDashboard, Plus, ShoppingBag, Wallet, ChartLine, Users, ReceiptText, Search, Trash2, Package, Download, Upload, ShieldCheck, Pencil, RefreshCw, Printer, Truck, ChartNoAxesCombined, Undo2, Database, Bell } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type LocalEntry, type Product, type Customer, type Supplier, type PurchaseOrder, type InventoryMovement, type InventoryWarehouse, type InventoryBalance, type InventoryBatch, type InventorySerial, type InventoryTransfer, type StockCount } from "./lib/db";
 import { money, dateLabel } from "./lib/format";
@@ -19,6 +19,7 @@ import Intelligence from "./Intelligence";
 import BusinessAdministration from "./BusinessAdministration";
 import RecordManager from "./RecordManager";
 import SecuritySettings from "./SecuritySettings";
+import Notifications from "./Notifications";
 
 const FULL_NAME = "Merchant Operations, Sales, Analytics & Intelligence Core";
 const newId = () => crypto.randomUUID();
@@ -149,7 +150,7 @@ function SalesChart({ entries, currency }: { entries: LocalEntry[]; currency: st
   </section>;
 }
 
-type Section = "overview" | "status" | "sales" | "salesdesk" | "returns" | "inventory" | "procurement" | "reports" | "intelligence" | "team" | "customers" | "records" | "finance" | "expenses" | "ledger" | "data" | "settings" | "security";
+type Section = "overview" | "status" | "sales" | "salesdesk" | "returns" | "inventory" | "procurement" | "reports" | "notifications" | "intelligence" | "team" | "customers" | "records" | "finance" | "expenses" | "ledger" | "data" | "settings" | "security";
 
 function Workspace() {
   const { businessId, businessName, defaultCurrency, enabledCurrencies, role, canApproveTransactions, branches, createBranch, activeBranchId, setActiveBranchId } = useBusiness();
@@ -684,16 +685,16 @@ function Workspace() {
 
   const filteredEntries = useMemo(() => records.filter(entry => (entry.description + " " + (entry.paymentMethod ?? "")).toLowerCase().includes(query.toLowerCase())), [records, query]);
   const navAll: { id: Section; label: string; icon: typeof LayoutDashboard }[] = [
-    { id: "overview", label: "Overview", icon: LayoutDashboard }, { id: "status", label: "Platform status", icon: ShieldCheck }, { id: "sales", label: "Sales", icon: ShoppingBag }, { id: "salesdesk", label: "Sales desk & register", icon: ReceiptText }, { id: "returns", label: "Sales returns", icon: Undo2 }, { id: "inventory", label: "Inventory", icon: Boxes }, { id: "procurement", label: "Procurement", icon: Truck }, { id: "reports", label: "Financial reports", icon: ChartNoAxesCombined }, { id: "intelligence", label: "Business intelligence", icon: ChartLine }, { id: "team", label: "Team access", icon: Users }, { id: "security", label: "Account security", icon: ShieldCheck }, { id: "customers", label: "Customers", icon: Users }, { id: "records", label: "Record management", icon: Database }, { id: "finance", label: "Financial management", icon: Wallet }, { id: "ledger", label: "Ledger", icon: ReceiptText }, { id: "data", label: "Data & backup", icon: ShieldCheck }, ...((role === "owner" || role === "admin") ? [{ id: "settings" as Section, label: "Business settings", icon: Wallet }] : [])
+    { id: "overview", label: "Overview", icon: LayoutDashboard }, { id: "status", label: "Platform status", icon: ShieldCheck }, { id: "sales", label: "Sales", icon: ShoppingBag }, { id: "salesdesk", label: "Sales desk & register", icon: ReceiptText }, { id: "returns", label: "Sales returns", icon: Undo2 }, { id: "inventory", label: "Inventory", icon: Boxes }, { id: "procurement", label: "Procurement", icon: Truck }, { id: "reports", label: "Financial reports", icon: ChartNoAxesCombined }, { id: "notifications", label: "Notifications", icon: Bell }, { id: "intelligence", label: "Business intelligence", icon: ChartLine }, { id: "team", label: "Team access", icon: Users }, { id: "security", label: "Account security", icon: ShieldCheck }, { id: "customers", label: "Customers", icon: Users }, { id: "records", label: "Record management", icon: Database }, { id: "finance", label: "Financial management", icon: Wallet }, { id: "ledger", label: "Ledger", icon: ReceiptText }, { id: "data", label: "Data & backup", icon: ShieldCheck }, ...((role === "owner" || role === "admin") ? [{ id: "settings" as Section, label: "Business settings", icon: Wallet }] : [])
   ];
   const nav = navAll.filter(item => {
     if (role === "owner" || role === "admin") return true;
     if (role === "manager") return !["records","data","settings"].includes(item.id);
-    if (role === "cashier") return ["overview","status","sales","salesdesk","returns","customers","security"].includes(item.id);
-    if (role === "stock_controller") return ["overview","status","inventory","procurement","security"].includes(item.id);
-    return ["overview","status","sales","inventory","customers","security"].includes(item.id);
+    if (role === "cashier") return ["overview","status","sales","salesdesk","returns","customers","notifications","security"].includes(item.id);
+    if (role === "stock_controller") return ["overview","status","inventory","procurement","notifications","security"].includes(item.id);
+    return ["overview","status","sales","inventory","customers","notifications","security"].includes(item.id);
   });
-  const heading: Record<Section, string> = { overview: "Business overview", status: "Platform status", sales: "Record a sale", salesdesk: "Sales desk & register", returns: "Sales returns", inventory: "Inventory", procurement: "Procurement & suppliers", reports: "Financial reports", intelligence: "Business intelligence", finance: "Financial management", team: "Team access & permissions", customers: "Customer accounts", records: "Business record management", expenses: "Record an expense", ledger: "Business ledger", data: "Data & backup", settings: "Business settings", security: "Account security" };
+  const heading: Record<Section, string> = { overview: "Business overview", status: "Platform status", sales: "Record a sale", salesdesk: "Sales desk & register", returns: "Sales returns", inventory: "Inventory", procurement: "Procurement & suppliers", reports: "Financial reports", notifications: "Notifications and automation", intelligence: "Business intelligence", finance: "Financial management", team: "Team access & permissions", customers: "Customer accounts", records: "Business record management", expenses: "Record an expense", ledger: "Business ledger", data: "Data & backup", settings: "Business settings", security: "Account security" };
 
   return <><Seo title={heading[section] + " | MOSAIC"} description="MOSAIC merchant operations and sales workspace."/><div className="app-shell">
     <aside className="sidebar"><Brand/><span className="side-label">MANAGEMENT</span>{nav.map(item => <button type="button" key={item.id} className={section === item.id ? "workspace-nav active" : "workspace-nav"} onClick={() => { setSection(item.id); setError(""); }}><item.icon/> {item.label}</button>)}<div className="sidebar-bottom"><button type="button" className="sidebar-info-button" onClick={() => { setSection("status"); setError(""); }}><CircleHelp/> Platform information</button><span className="sidebar-caption">MOSAIC / {FULL_NAME}</span></div></aside>
@@ -800,6 +801,7 @@ function Workspace() {
       </section>}
       {section === "procurement" && <><Procurement/><ProcurementPlus businessId={businessId} branchId={selectedBranchId} primaryBranchId={primaryBranchId} canApproveTransactions={canApproveTransactions} currencies={enabledCurrencies}/></>}
       {section === "reports" && <Reports/>}
+      {section === "notifications" && <Notifications/>}
       {section === "finance" && <Finance/>}
       {section === "intelligence" && <Intelligence/>}
       {section === "team" && <TeamManagement/>}
