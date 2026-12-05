@@ -82,7 +82,7 @@ export default function CustomerCRM({ businessId, branchId, primaryBranchId, cur
   const selectedPrices=active?scopedPrices.filter(row=>row.customerId===active.id):[];
   const groupFor=(id?:string)=>scopedGroups.find(group=>group.id===id);
   const topCustomers=useMemo(()=>people.map(person=>({person,total:spend(person.id)})).sort((a,b)=>b.total-a.total).slice(0,5),[people,entries]);
-  return <div className="crm-page">
+  return <div className="crm-page customer-crm-module">
     <div className="crm-overview-layout">
       <section className="panel"><div className="panel-title"><div><span className="eyebrow">CUSTOMER RELATIONSHIPS</span><h2>Customer intelligence</h2></div><Users/></div>
         <div className="analytics-summary"><div><small>Customer profiles</small><strong>{customerCount}</strong></div><div><small>Recorded sales value</small><strong>{totalSpendLabel}</strong></div><div><small>Communication records</small><strong>{scopedInteractions.length}</strong></div><div><small>Active loyalty points</small><strong>{scopedLoyalty.reduce((sum,row)=>sum+(row.type==="redeemed"?-row.points:row.points),0)}</strong></div></div>
