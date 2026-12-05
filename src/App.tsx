@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, useRef, type FormEvent, type ChangeEvent 
 import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { Activity, Boxes, CircleHelp, CreditCard, LayoutDashboard, Plus, ShoppingBag, Wallet, ChartLine, Users, ReceiptText, Search, Trash2, Package, Download, Upload, ShieldCheck, Pencil, RefreshCw, Printer, Truck, ChartNoAxesCombined, Undo2 } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, type LocalEntry, type Product, type Customer, type Supplier, type PurchaseOrder, type InventoryMovement } from "./lib/db";
+import { db, type LocalEntry, type Product, type Customer, type Supplier, type PurchaseOrder, type InventoryMovement, type InventoryWarehouse, type InventoryBalance, type InventoryBatch, type InventorySerial, type InventoryTransfer, type StockCount } from "./lib/db";
 import { money, dateLabel } from "./lib/format";
 import { queueRemoteDelete, synchronizeBusiness } from "./lib/sync";
 import AuthGate, { useBusiness } from "./AuthGate";
@@ -625,7 +625,10 @@ function Workspace() {
   }
 
   async function exportBackup() {
-    const payload = { format: "mosaic-backup", version: 1, exportedAt: new Date().toISOString(), data: { entries: entries ?? [], products: products ?? [], customers: customers ?? [], suppliers: supplierRows ?? [], purchaseOrders: purchaseOrderRows ?? [], inventoryMovements: movementRows ?? [] } };
+    const [warehouses,balances,batches,serials,transfers,counts] = await Promise.all([
+      db.inventoryWarehouses.where("businessId").equals(businessId).toArray(), db.inventoryBalances.where("businessId").equals(businessId).toArray(), db.inventoryBatches.where("businessId").equals(businessId).toArray(), db.inventorySerials.where("businessId").equals(businessId).toArray(), db.inventoryTransfers.where("businessId").equals(businessId).toArray(), db.stockCounts.where("businessId").equals(businessId).toArray(),
+    ]);
+    const payload = { format: "mosaic-backup", version: 1, exportedAt: new Date().toISOString(), data: { entries: entries ?? [], products: products ?? [], customers: customers ?? [], suppliers: supplierRows ?? [], purchaseOrders: purchaseOrderRows ?? [], inventoryMovements: movementRows ?? [], inventoryWarehouses:warehouses, inventoryBalances:balances, inventoryBatches:batches, inventorySerials:serials, inventoryTransfers:transfers, stockCounts:counts } };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
@@ -638,24 +641,26 @@ function Workspace() {
     try {
       const parsed: unknown = JSON.parse(await file.text());
       if (!parsed || typeof parsed !== "object" || !("format" in parsed) || parsed.format !== "mosaic-backup" || !("version" in parsed) || parsed.version !== 1 || !("data" in parsed)) throw new Error("This is not a supported MOSAIC backup.");
-      const data = parsed.data as { entries?: unknown; products?: unknown; customers?: unknown; suppliers?: unknown; purchaseOrders?: unknown; inventoryMovements?: unknown };
-      if (!Array.isArray(data.entries) || !Array.isArray(data.products) || !Array.isArray(data.customers) || (data.suppliers !== undefined && !Array.isArray(data.suppliers)) || (data.purchaseOrders !== undefined && !Array.isArray(data.purchaseOrders)) || (data.inventoryMovements !== undefined && !Array.isArray(data.inventoryMovements))) throw new Error("The backup is missing one or more data collections.");
+      const data = parsed.data as { entries?: unknown; products?: unknown; customers?: unknown; suppliers?: unknown; purchaseOrders?: unknown; inventoryMovements?: unknown; inventoryWarehouses?:unknown; inventoryBalances?:unknown; inventoryBatches?:unknown; inventorySerials?:unknown; inventoryTransfers?:unknown; stockCounts?:unknown };
+      if (!Array.isArray(data.entries) || !Array.isArray(data.products) || !Array.isArray(data.customers) || (data.suppliers !== undefined && !Array.isArray(data.suppliers)) || (data.purchaseOrders !== undefined && !Array.isArray(data.purchaseOrders)) || (data.inventoryMovements !== undefined && !Array.isArray(data.inventoryMovements)) || [data.inventoryWarehouses,data.inventoryBalances,data.inventoryBatches,data.inventorySerials,data.inventoryTransfers,data.stockCounts].some(value=>value!==undefined&&!Array.isArray(value))) throw new Error("The backup is missing one or more data collections.");
       const validRows = (rows: unknown[], required: string[]) => rows.every(row => !!row && typeof row === "object" && required.every(key => key in row));
       const supplierData = (data.suppliers ?? []) as unknown[];
       const orderData = (data.purchaseOrders ?? []) as unknown[];
       const movementData = (data.inventoryMovements ?? []) as unknown[];
+      const warehouseData=(data.inventoryWarehouses??[]) as InventoryWarehouse[]; const balanceData=(data.inventoryBalances??[]) as InventoryBalance[]; const batchData=(data.inventoryBatches??[]) as InventoryBatch[]; const serialData=(data.inventorySerials??[]) as InventorySerial[]; const transferData=(data.inventoryTransfers??[]) as InventoryTransfer[]; const countData=(data.stockCounts??[]) as StockCount[];
       if (!validRows(data.entries, ["id","kind","description","amountMinor","currency","createdAt","syncStatus"]) || !validRows(data.products, ["id","name","quantity","unit","priceMinor"]) || !validRows(data.customers, ["id","name","createdAt"]) || !validRows(supplierData, ["id","name","createdAt"]) || !validRows(orderData, ["id","reference","supplierId","status","currency","lines"]) || !validRows(movementData, ["id","productName","type","quantityDelta","occurredAt"])) throw new Error("The backup contains invalid records.");
       if (!window.confirm("Restore this backup? Current records for this business will be replaced.")) { event.target.value = ""; return; }
       const restoreBranch = (branchId?: string) => branchId && branches.some(branch => branch.id === branchId) ? branchId : primaryBranchId || undefined;
-      await db.transaction("rw", [db.entries, db.products, db.customers, db.suppliers, db.purchaseOrders, db.inventoryMovements, db.syncQueue], async () => {
+      await db.transaction("rw", [db.entries, db.products, db.customers, db.suppliers, db.purchaseOrders, db.inventoryMovements, db.inventoryWarehouses, db.inventoryBalances, db.inventoryBatches, db.inventorySerials, db.inventoryTransfers, db.stockCounts, db.syncQueue], async () => {
         await db.syncQueue.where("businessId").equals(businessId).delete();
-        await db.entries.where("businessId").equals(businessId).delete(); await db.products.where("businessId").equals(businessId).delete(); await db.customers.where("businessId").equals(businessId).delete(); await db.suppliers.where("businessId").equals(businessId).delete(); await db.purchaseOrders.where("businessId").equals(businessId).delete(); await db.inventoryMovements.where("businessId").equals(businessId).delete();
+        await db.entries.where("businessId").equals(businessId).delete(); await db.products.where("businessId").equals(businessId).delete(); await db.customers.where("businessId").equals(businessId).delete(); await db.suppliers.where("businessId").equals(businessId).delete(); await db.purchaseOrders.where("businessId").equals(businessId).delete(); await db.inventoryMovements.where("businessId").equals(businessId).delete(); await db.inventoryWarehouses.where("businessId").equals(businessId).delete(); await db.inventoryBalances.where("businessId").equals(businessId).delete(); await db.inventoryBatches.where("businessId").equals(businessId).delete(); await db.inventorySerials.where("businessId").equals(businessId).delete(); await db.inventoryTransfers.where("businessId").equals(businessId).delete(); await db.stockCounts.where("businessId").equals(businessId).delete();
         await db.entries.bulkAdd((data.entries as LocalEntry[]).map(row => ({ ...row, businessId, branchId: restoreBranch(row.branchId), syncStatus: "local" as const })));
         await db.products.bulkAdd((data.products as Product[]).map(row => ({ ...row, businessId, branchId: restoreBranch(row.branchId), syncStatus: "local" as const })));
         await db.customers.bulkAdd((data.customers as Customer[]).map(row => ({ ...row, businessId, branchId: restoreBranch(row.branchId), syncStatus: "local" as const })));
         await db.suppliers.bulkAdd((supplierData as Supplier[]).map(row => ({ ...row, businessId, branchId: restoreBranch(row.branchId), syncStatus: "local" as const })));
         await db.purchaseOrders.bulkAdd((orderData as PurchaseOrder[]).map(row => ({ ...row, businessId, branchId: restoreBranch(row.branchId), syncStatus: "local" as const })));
         await db.inventoryMovements.bulkAdd((movementData as InventoryMovement[]).map(row => ({ ...row, businessId, branchId: restoreBranch(row.branchId), syncStatus: "local" as const })));
+        await db.inventoryWarehouses.bulkAdd(warehouseData.map(row=>({...row,businessId,branchId:restoreBranch(row.branchId),syncStatus:"local" as const}))); await db.inventoryBalances.bulkAdd(balanceData.map(row=>({...row,businessId,branchId:restoreBranch(row.branchId),syncStatus:"local" as const}))); await db.inventoryBatches.bulkAdd(batchData.map(row=>({...row,businessId,branchId:restoreBranch(row.branchId),syncStatus:"local" as const}))); await db.inventorySerials.bulkAdd(serialData.map(row=>({...row,businessId,branchId:restoreBranch(row.branchId),syncStatus:"local" as const}))); await db.inventoryTransfers.bulkAdd(transferData.map(row=>({...row,businessId,branchId:restoreBranch(row.branchId),syncStatus:"local" as const}))); await db.stockCounts.bulkAdd(countData.map(row=>({...row,businessId,branchId:restoreBranch(row.branchId),syncStatus:"local" as const})));
       });
       window.alert("Backup restored successfully.");
     } catch (reason) {
