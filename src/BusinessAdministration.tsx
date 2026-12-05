@@ -68,6 +68,7 @@ export default function BusinessAdministration(){
  async function saveProfile(event:FormEvent){
   event.preventDefault();if(!supabase||!canManage)return;
   if(!profile.name.trim())return setError("Business name is required.");
+  try{new Intl.DateTimeFormat(profile.locale,{timeZone:profile.timezone}).format();}catch{return setError("Enter a valid timezone and locale.");}
   setBusy(true);setError("");setMessage("");
   const {error:saveError}=await supabase.from("businesses").update({
    name:profile.name.trim(),address:profile.address.trim(),contact_email:profile.contact_email.trim(),
