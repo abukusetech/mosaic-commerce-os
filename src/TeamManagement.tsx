@@ -54,12 +54,14 @@ export default function TeamManagement(){
    supabase.auth.getUser(),
    supabase.from("business_memberships").select("business_id,user_id,role,created_at,permissions,status,suspended_at").eq("business_id",businessId).order("created_at"),
    supabase.from("business_invitations").select("id,email,role,invite_code,status,expires_at,created_at").eq("business_id",businessId).order("created_at",{ascending:false}),
-   supabase.from("business_activity_logs").select("id,actor_id,action,entity,entity_id,occurred_at,metadata").eq("business_id",businessId).order("occurred_at",{ascending:false}).limit(50)
+   supabase.from("business_activity_logs").select("id,actor_id,action,entity,entity_id,occurred_at,metadata").eq("business_id",businessId).order("occurred_at",{ascending:false}).limit(50),
+   supabase.from("profiles").select("id,full_name,phone")
   ]);
   if(userError||memberError||inviteError||activityError||profileError)setError((userError??memberError??inviteError??activityError??profileError)?.message??"Could not load team records.");
   else{
    setCurrentUserId(userData.user?.id??"");
    setMembers((memberRows??[]) as Member[]);
+   setProfiles(Object.fromEntries((profileRows??[]).map(row=>[row.id,{full_name:row.full_name??"",phone:row.phone??""]])));
    setInvitations((inviteRows??[]) as Invitation[]);
    setActivity((activityRows??[]) as Activity[]);
   }
