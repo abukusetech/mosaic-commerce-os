@@ -93,11 +93,11 @@ function SalesChart({ entries, currency }: { entries: LocalEntry[]; currency: st
     const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const buckets: { start: Date; end: Date; label: string }[] = [];
     if (period === "daily") {
-      buckets.push({ start: startOfDay, end: new Date(startOfDay.getTime() + 86400000), label: "Today" });
+      buckets.push({ start: startOfDay, end: (() => { const next = new Date(startOfDay); next.setDate(next.getDate() + 1); return next; })(), label: "Today" });
     } else if (period === "weekly") {
       for (let offset = 6; offset >= 0; offset--) {
         const start = new Date(startOfDay); start.setDate(start.getDate() - offset);
-        buckets.push({ start, end: new Date(start.getTime() + 86400000), label: new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(start) });
+        buckets.push({ start, end: (() => { const next = new Date(start); next.setDate(next.getDate() + 1); return next; })(), label: new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(start) });
       }
     } else if (period === "monthly") {
       const first = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -232,7 +232,7 @@ function Workspace() {
   const dashboardBounds = useMemo(() => {
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    let start = new Date(today), end = new Date(today.getTime() + 86400000);
+    let start = new Date(today), end = new Date(today); end.setDate(end.getDate() + 1);
     if (dashboardRange === "yesterday") { start.setDate(start.getDate()-1); end = new Date(today); }
     if (dashboardRange === "7d") start.setDate(start.getDate()-6);
     if (dashboardRange === "30d") start.setDate(start.getDate()-29);
@@ -243,7 +243,7 @@ function Workspace() {
       const parsedStart = new Date(customStart + "T00:00:00");
       const parsedEnd = new Date(customEnd + "T00:00:00");
       if (Number.isFinite(parsedStart.getTime())) start = parsedStart;
-      if (Number.isFinite(parsedEnd.getTime())) end = new Date(parsedEnd.getTime()+86400000);
+      if (Number.isFinite(parsedEnd.getTime())) end = new Date(parsedEnd); end.setDate(end.getDate()+1);
       if (end.getTime() <= start.getTime()) end = new Date(start.getTime()+86400000);
     }
     return { start, end };
@@ -399,8 +399,8 @@ function Workspace() {
   async function removeProduct(product: Product) {
     if (!window.confirm("Delete " + product.name + "? Existing sale records will remain in the ledger.")) return;
     await db.transaction("rw", db.products, db.entries, db.inventoryMovements, async () => {
-      await db.entries.where("productId").equals(product.id).modify({ productId: undefined, syncStatus: "local" });
-      await db.inventoryMovements.where("productId").equals(product.id).modify({ productId: undefined, syncStatus: "local" });
+      await db.entries.where("productId").equals(product.id).filter(row => row.businessId === businessId).modify({ productId: undefined, syncStatus: "local" });
+      await db.inventoryMovements.where("productId").equals(product.id).filter(row => row.businessId === businessId).modify({ productId: undefined, syncStatus: "local" });
       await db.products.delete(product.id);
     });
     await queueRemoteDelete("products", product.id, businessId);
@@ -408,7 +408,7 @@ function Workspace() {
   async function removeCustomer(customer: Customer) {
     if (!window.confirm("Delete " + customer.name + "? Existing transactions will remain in the ledger.")) return;
     await db.transaction("rw", db.customers, db.entries, async () => {
-      await db.entries.where("customerId").equals(customer.id).modify({ customerId: undefined, syncStatus: "local" });
+      await db.entries.where("customerId").equals(customer.id).filter(row => row.businessId === businessId).modify({ customerId: undefined, syncStatus: "local" });
       await db.customers.delete(customer.id);
     });
     await queueRemoteDelete("customers", customer.id, businessId);
