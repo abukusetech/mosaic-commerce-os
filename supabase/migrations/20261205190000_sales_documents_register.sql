@@ -30,6 +30,7 @@ create table if not exists public.cash_register_shifts (
   business_id uuid not null references public.businesses(id) on delete cascade,
   branch_id uuid references public.business_branches(id) on delete set null,
   reference text not null,
+  currency text not null default 'USD',
   opened_at timestamptz not null default now(),
   closed_at timestamptz,
   opening_float_minor bigint not null default 0 check (opening_float_minor >= 0),
