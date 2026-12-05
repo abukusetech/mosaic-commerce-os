@@ -92,7 +92,7 @@ export default function CustomerCRM({ businessId, branchId, primaryBranchId, cur
     </div>
     {error&&<p className="form-error" role="alert">{error}</p>}{message&&<p className="sync-message" role="status">{message}</p>}
     {tab==="directory"&&<>
-      <section className="panel form-panel"><div className="panel-title"><div><span className="eyebrow">CUSTOMER PROFILE</span><h2>Register a customer</h2></div><Plus/></div>
+      <div className="crm-directory-grid"><section className="panel form-panel"><div className="panel-title"><div><span className="eyebrow">CUSTOMER PROFILE</span><h2>Register a customer</h2></div><Plus/></div>
         <form className="record-form" onSubmit={saveCustomer}>
           <label>Customer / business name<input required maxLength={180} value={name} onChange={e=>setName(e.target.value)} /></label>
           <div className="form-grid"><label>Phone<input value={phone} onChange={e=>setPhone(e.target.value)} /></label><label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} /></label></div>
@@ -106,7 +106,7 @@ export default function CustomerCRM({ businessId, branchId, primaryBranchId, cur
       </section>
       <section className="panel"><div className="panel-title"><div><span className="eyebrow">CUSTOMER VALUE</span><h2>Highest recorded spend</h2></div><TrendingUp/></div>
         {!topCustomers.length?<p className="muted">Sales linked to customers will appear here.</p>:<div className="data-list">{topCustomers.map(({person,total})=><div className="data-row" key={person.id}><strong>{person.name}</strong><strong>{money(total,currencies[0]??"KES")}</strong></div>)}</div>}
-      </section>
+      </section></div>
     </>}
     {tab==="groups"&&<>
       <section className="panel form-panel"><div className="panel-title"><div><span className="eyebrow">SEGMENTATION</span><h2>Create customer group</h2></div><Tags/></div>
