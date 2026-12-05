@@ -62,10 +62,10 @@ on public.businesses for select to authenticated
 using (owner_id = (select auth.uid()) or private.is_business_member(id));
 
 drop policy if exists "Business owners can update their businesses" on public.businesses;
-create policy "Business owners and admins can update their businesses"
+create policy "Business owners can update their businesses"
 on public.businesses for update to authenticated
-using (private.is_business_admin(id))
-with check (private.is_business_admin(id));
+using (private.is_business_owner(id))
+with check (private.is_business_owner(id));
 
 drop policy if exists "Users can read their own memberships" on public.business_memberships;
 create policy "Members can read business memberships"
@@ -114,3 +114,33 @@ using (
 );
 
 grant select, insert, update, delete on public.business_memberships to authenticated;
+
+drop policy if exists "Members can delete products" on public.products;
+create policy "Business admins can delete products"
+on public.products for delete to authenticated
+using (private.is_business_admin(business_id));
+
+drop policy if exists "Members can delete customers" on public.customers;
+create policy "Business admins can delete customers"
+on public.customers for delete to authenticated
+using (private.is_business_admin(business_id));
+
+drop policy if exists "Members can delete commerce entries" on public.commerce_entries;
+create policy "Business admins can delete commerce entries"
+on public.commerce_entries for delete to authenticated
+using (private.is_business_admin(business_id));
+
+drop policy if exists "Members can delete suppliers" on public.suppliers;
+create policy "Business admins can delete suppliers"
+on public.suppliers for delete to authenticated
+using (private.is_business_admin(business_id));
+
+drop policy if exists "Members can delete purchase orders" on public.purchase_orders;
+create policy "Business admins can delete purchase orders"
+on public.purchase_orders for delete to authenticated
+using (private.is_business_admin(business_id));
+
+drop policy if exists "Members can delete inventory movements" on public.inventory_movements;
+create policy "Business admins can delete inventory movements"
+on public.inventory_movements for delete to authenticated
+using (private.is_business_admin(business_id));
