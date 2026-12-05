@@ -605,7 +605,8 @@ button{font:inherit}
 .inventory-module .data-row-end{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 @media(max-width:850px){.inventory-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.inventory-summary-grid{grid-template-columns:1fr 1fr}.inventory-stat{padding:13px}.inventory-stat strong{font-size:19px}.inventory-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.inventory-tabs button{width:100%}.inventory-module .data-row{align-items:flex-start;flex-direction:column}}
-\n
+
+
 /* Stage 6 and 7: finance and intelligence workspaces */
 .finance-page,.intelligence-page{display:grid;gap:18px}
 .finance-tabs{display:flex;flex-wrap:wrap;gap:7px;border-bottom:1px solid #d9d1ca;padding-bottom:12px}
