@@ -642,3 +642,94 @@ button{font:inherit}
 .reports-period-filter{display:grid;gap:5px;min-width:190px;color:#72383d;font-size:11px;font-weight:650}
 .reports-period-filter select{width:100%;min-height:42px;padding:0 38px 0 12px;border:1px solid #cfc4bd;border-radius:3px;background:#fffdfa;color:#401b1b;font:500 13px 'IBM Plex Sans',sans-serif}
 .reports-period-filter select:focus{outline:2px solid #ab644b;outline-offset:2px}
+
+/* Intelligence overview: keep reporting filters separate from KPI cards */
+.intelligence-page>.panel:first-child{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  align-content:start;
+  gap:0;
+}
+.intelligence-page>.panel:first-child>.panel-title{min-width:0;margin-bottom:0}
+.intelligence-page>.panel:first-child>.report-controls{
+  display:grid;
+  grid-template-columns:minmax(220px,1fr) minmax(130px,180px) auto;
+  align-items:end;
+  justify-content:stretch;
+  gap:14px;
+  width:100%;
+  min-width:0;
+  margin:20px 0 0;
+  padding:16px 0 19px;
+  border-top:1px solid var(--line);
+  border-bottom:1px solid var(--line);
+}
+.intelligence-page>.panel:first-child>.report-controls>label{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  align-content:start;
+  gap:7px;
+  min-width:0;
+  width:100%;
+  margin:0;
+  color:var(--muted);
+  font-size:11px;
+  line-height:1.4;
+}
+.intelligence-page>.panel:first-child>.report-controls>label select{
+  display:block;
+  width:100%;
+  min-width:0;
+  height:42px;
+  margin:0;
+  padding:0 12px;
+  border:1px solid #cfc4bd;
+  border-radius:3px;
+  background:#fffdfa;
+  color:var(--wine);
+  font:500 13px 'IBM Plex Sans',sans-serif;
+}
+.intelligence-page>.panel:first-child>.report-controls>.button{
+  min-height:42px;
+  width:auto;
+  white-space:nowrap;
+  margin:0;
+}
+.intelligence-page>.panel:first-child>.metric-grid.report-metrics{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:12px;
+  width:100%;
+  min-width:0;
+  margin:20px 0 0;
+  clear:both;
+}
+.intelligence-page>.panel:first-child>.metric-grid.report-metrics>.metric{
+  min-width:0;
+  width:100%;
+  overflow-wrap:anywhere;
+}
+@media(max-width:900px){
+  .intelligence-page>.panel:first-child>.metric-grid.report-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:620px){
+  .intelligence-page>.panel:first-child>.report-controls{
+    grid-template-columns:minmax(0,1fr);
+    align-items:stretch;
+    gap:12px;
+    margin-top:16px;
+    padding:14px 0 16px;
+  }
+  .intelligence-page>.panel:first-child>.report-controls>.button{width:100%}
+  .intelligence-page>.panel:first-child>.metric-grid.report-metrics{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:9px;
+    margin-top:15px;
+  }
+  .intelligence-page>.panel:first-child>.metric-grid.report-metrics>.metric{padding:13px 12px;min-height:108px}
+  .intelligence-page>.panel:first-child>.metric-grid.report-metrics>.metric strong{font-size:21px}
+}
+@media(max-width:390px){
+  .intelligence-page>.panel:first-child>.metric-grid.report-metrics{grid-template-columns:minmax(0,1fr)}
+}
+
