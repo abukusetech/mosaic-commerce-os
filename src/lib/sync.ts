@@ -144,6 +144,10 @@ export async function synchronizeBusiness(businessId: string) {
     const {error:salesOpsSchemaError}=await supabase.from("commerce_entries").select("shift_id,sale_lines,serial_ids").limit(1);
     if(salesOpsSchemaError) throw new Error("Apply the MOSAIC sales desk and register migration before syncing POS and shift records. Local data is safe.");
   }
+  if(entries.some(row=>row.kind==="expense"&&!!row.category&&row.syncStatus!=="synced")){
+    const {error:financeSchemaError}=await supabase.from("commerce_entries").select("category").limit(1);
+    if(financeSchemaError)throw new Error("Apply the MOSAIC Stage 6 finance migration before synchronizing categorized expenses. Your local records are safe.");
+  }
   let inventoryExtrasUploaded=0;
   let inventoryExtrasDownloaded=0;
   const hasPendingInventoryExtras=[...warehouses,...balances,...batches,...serials,...transfers,...counts].some(row=>row.syncStatus!=="synced");
