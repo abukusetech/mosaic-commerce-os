@@ -418,7 +418,7 @@ function Workspace() {
           if(available.length<quantity)throw new Error("There are not enough available serial numbers for this sale.");
           soldSerialIds=available.slice(0,quantity).map(serial=>serial.id);
         }
-        await db.entries.add({ id: saleId, businessId, branchId: saleBranchId || undefined, shiftId: openShift?.id, kind: "sale", description: currentProduct ? currentProduct.name + " sale" : "Sale", amountMinor, subtotalMinor: saleSubtotalMinor, discountMinor: saleDiscountMinor, taxRateBasisPoints: saleTaxBasisPoints, taxMinor: saleTaxMinor, promotionLabel: salePromotion.trim() || undefined, receiptReference, currency: saleCurrency, createdAt: now, syncStatus: "local", customerId: customer?.id, productId: currentProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus, serialIds:soldSerialIds });
+        await db.entries.add({ id: saleId, businessId, branchId: saleBranchId || undefined, shiftId: openShift?.id, kind: "sale", description: currentProduct ? currentProduct.name + " sale" : "Sale", category: currentProduct?.category || "Sales revenue", amountMinor, subtotalMinor: saleSubtotalMinor, discountMinor: saleDiscountMinor, taxRateBasisPoints: saleTaxBasisPoints, taxMinor: saleTaxMinor, promotionLabel: salePromotion.trim() || undefined, receiptReference, currency: saleCurrency, createdAt: now, syncStatus: "local", customerId: customer?.id, productId: currentProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus, serialIds:soldSerialIds });
         if (currentProduct) {
           if(currentProduct.trackingMode==="batch"){
             let remaining=quantity;
