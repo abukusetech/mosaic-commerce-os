@@ -605,3 +605,24 @@ button{font:inherit}
 .inventory-module .data-row-end{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 @media(max-width:850px){.inventory-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.inventory-summary-grid{grid-template-columns:1fr 1fr}.inventory-stat{padding:13px}.inventory-stat strong{font-size:19px}.inventory-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.inventory-tabs button{width:100%}.inventory-module .data-row{align-items:flex-start;flex-direction:column}}
+\n
+/* Stage 6 and 7: finance and intelligence workspaces */
+.finance-page,.intelligence-page{display:grid;gap:18px}
+.finance-tabs{display:flex;flex-wrap:wrap;gap:7px;border-bottom:1px solid #d9d1ca;padding-bottom:12px}
+.finance-tabs button{border:1px solid #d7ccc4;background:#f2f2eb;color:#401b1b;padding:9px 13px;font:inherit;font-size:13px;cursor:pointer}
+.finance-tabs button.active{background:#401b1b;color:#f2f2eb;border-color:#401b1b}
+.finance-message{padding:11px 14px;background:#f2f2eb;border-left:3px solid #ab644b;color:#401b1b}
+.finance-page .form-grid{margin:12px 0}
+.finance-page .data-row,.intelligence-page .data-row{gap:14px}
+.finance-page .data-row-end{display:flex;gap:6px}
+.finance-page .icon-action{font-size:12px}
+.budget-row{padding:15px 0;border-bottom:1px solid #e6dfd8}
+.budget-track{height:9px;background:#e7e1db;overflow:hidden;margin:10px 0}
+.budget-track span{display:block;height:100%;background:#72383d}
+.intelligence-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.intelligence-grid .panel{min-width:0}
+.intelligence-page .metric small{display:block;margin-top:5px;line-height:1.45}
+.intelligence-page .report-controls{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.intelligence-page .analytics-controls{display:flex;gap:6px;flex-wrap:wrap}
+.intelligence-page .report-chart{min-height:240px}
+@media(max-width:760px){.intelligence-grid{grid-template-columns:1fr}.finance-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.finance-tabs button{width:100%}}
