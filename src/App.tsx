@@ -502,6 +502,11 @@ function Workspace() {
 
   void addProduct;
   void recordStockAdjustment;
+  void removeProduct;
+  void movementRecords;
+  void setAdjustmentProduct;
+  void setAdjustmentDirection;
+  void setProductUnit;
 
   async function addCustomer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
