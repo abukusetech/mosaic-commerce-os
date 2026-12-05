@@ -49,3 +49,19 @@ test("notification centre covers core merchant alert categories and preferences"
   assert.match(source, /Prepare WhatsApp reminder/);
   assert.match(source, /Scheduled email delivery/);
 });
+
+test("client diagnostics are local, bounded and redact common secrets", async () => {
+  const source = await read("../src/lib/monitoring.ts");
+  assert.match(source, /MAX_EVENTS = 50/);
+  assert.match(source, /localStorage\.setItem/);
+  assert.match(source, /redacted token/);
+  assert.match(source, /redacted email/);
+  assert.doesNotMatch(source, /fetch\s*\(/);
+});
+
+test("workspace exposes notification and diagnostics pages", async () => {
+  const app = await read("../src/App.tsx");
+  assert.match(app, /section === "notifications"/);
+  assert.match(app, /<DiagnosticsPanel\/>/);
+  assert.match(app, /notifications: "Notifications and automation"/);
+});
