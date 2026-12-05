@@ -211,7 +211,8 @@ function Workspace() {
   const inBranch = <T extends {branchId?:string}>(rows:T[]) => branchScope ? rows.filter(row=>(row.branchId ?? primaryBranchId)===branchScope) : rows;
   const records = inBranch(entries ?? []);
   const stock = inBranch(products ?? []);
-  const people = inBranch(customers ?? []);
+  const activeCustomerIds = new Set(records.map(entry => entry.customerId).filter((id): id is string => !!id));
+  const people = (customers ?? []).filter(person => !branchScope || (person.branchId ?? primaryBranchId) === branchScope || activeCustomerIds.has(person.id));
   const movementRecords = inBranch(movementRows ?? []);
   useEffect(() => {
     if (!primaryBranchId) return;
