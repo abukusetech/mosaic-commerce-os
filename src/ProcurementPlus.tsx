@@ -5,7 +5,7 @@ import { money } from "./lib/format";
 import { ClipboardList, PackageCheck, Truck } from "lucide-react";
 
 const makeId=()=>crypto.randomUUID();
-export default function ProcurementPlus({businessId,branchId,primaryBranchId,role,canApproveTransactions,currencies}:{businessId:string;branchId:string;primaryBranchId:string;role:string;canApproveTransactions:boolean;currencies:string[]}){
+export default function ProcurementPlus({businessId,branchId,primaryBranchId,canApproveTransactions,currencies}:{businessId:string;branchId:string;primaryBranchId:string;canApproveTransactions:boolean;currencies:string[]}){
  const [invoiceOrder,setInvoiceOrder]=useState("");const [invoiceNo,setInvoiceNo]=useState("");const [invoiceAmount,setInvoiceAmount]=useState("");const [invoiceDate,setInvoiceDate]=useState(new Date().toISOString().slice(0,10));const [dueDate,setDueDate]=useState("");const [invoiceNotes,setInvoiceNotes]=useState("");
  const [returnOrder,setReturnOrder]=useState("");const [returnProduct,setReturnProduct]=useState("");const [returnQty,setReturnQty]=useState("");const [returnReason,setReturnReason]=useState("");
  const [quoteSupplier,setQuoteSupplier]=useState("");const [quoteProduct,setQuoteProduct]=useState("");const [quoteCurrency,setQuoteCurrency]=useState(currencies[0]??"KES");const [quoteCost,setQuoteCost]=useState("");const [quoteMinimum,setQuoteMinimum]=useState("1");const [quoteExpiry,setQuoteExpiry]=useState("");const [quoteNotes,setQuoteNotes]=useState("");
