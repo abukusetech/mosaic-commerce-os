@@ -4202,3 +4202,43 @@ select:not(.record-form select):not(.auth-form select){
  .customer-accounts-workspace .crm-page .customer-workspace-heading p{max-width:none!important}
  .customer-accounts-workspace .crm-page .crm-section-switcher>select{height:48px!important;min-height:48px!important}
 }
+
+
+/* Business account deletion: isolated danger zone */
+.business-danger-zone{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+ gap:22px;padding:24px 26px;margin-top:22px;
+ border:1px solid #d8aaa5;border-top:4px solid #a83232;border-radius:6px;
+ background:#fff8f6;box-shadow:0 5px 18px rgba(90,25,25,.045);
+}
+.business-danger-copy{min-width:0;max-width:760px}
+.business-danger-copy .eyebrow{color:#a12d2d;font-weight:800;letter-spacing:.12em}
+.business-danger-copy h2{margin:8px 0 7px;color:#401b1b;font-size:19px;line-height:1.3}
+.business-danger-copy p{margin:0;color:#765d59;font-size:12px;line-height:1.65}
+.business-danger-button{
+ display:inline-flex;align-items:center;justify-content:center;gap:9px;
+ min-height:44px;padding:0 16px;border:1px solid #9f2929;border-radius:4px;
+ background:#a83232;color:#fff;font:650 12px/1.3 'IBM Plex Sans',sans-serif;
+ cursor:pointer;white-space:nowrap;
+}
+.business-danger-button:hover:not(:disabled){background:#842323;border-color:#842323}
+.business-danger-button:disabled{opacity:.5;cursor:not-allowed}
+.business-delete-confirmation{
+ grid-column:1/-1;display:grid;gap:16px;padding:18px;
+ border:1px solid #e2c4bf;border-radius:4px;background:#fff;
+}
+.business-delete-confirmation>label{display:grid;gap:8px;color:#51413d;font-size:12px;line-height:1.5}
+.business-delete-confirmation>label strong{color:#8e2828;overflow-wrap:anywhere}
+.business-delete-confirmation input{
+ box-sizing:border-box;width:100%;max-width:520px;min-height:44px;
+ padding:10px 12px;border:1px solid #cdbbb5;border-radius:4px;
+ background:#fffefa;color:#401b1b;font:13px 'IBM Plex Sans',sans-serif;
+}
+.business-delete-confirmation input:focus{outline:2px solid #ab644b;outline-offset:2px}
+.business-delete-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+@media(max-width:700px){
+ .business-danger-zone{grid-template-columns:minmax(0,1fr);gap:16px;padding:18px}
+ .business-danger-zone>.business-danger-button{width:100%}
+ .business-delete-actions{display:grid;grid-template-columns:1fr}
+ .business-delete-actions>*{width:100%}
+}
