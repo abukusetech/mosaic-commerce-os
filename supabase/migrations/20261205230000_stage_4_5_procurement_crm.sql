@@ -53,7 +53,12 @@ security invoker
 set search_path = ''
 as $$
 begin
-  if (
+  if tg_op = 'INSERT' then
+    if (new.approval_status <> 'pending' or new.approved_by is not null or new.approved_at is not null)
+      and not private.is_business_admin(new.business_id) then
+      raise exception 'Only business owners and administrators can approve purchase orders';
+    end if;
+  elsif (
     new.approval_status is distinct from old.approval_status
     or new.approved_by is distinct from old.approved_by
     or new.approved_at is distinct from old.approved_at
@@ -66,7 +71,7 @@ $$;
 
 drop trigger if exists guard_purchase_order_approval on public.purchase_orders;
 create trigger guard_purchase_order_approval
-before update on public.purchase_orders
+before insert or update on public.purchase_orders
 for each row execute function public.guard_purchase_order_approval();
 
 create or replace function public.guard_supplier_return_approval()
@@ -78,7 +83,7 @@ as $$
 begin
   if new.record_type = 'purchase_return'
     and coalesce(new.payload->>'status','') = 'completed'
-    and coalesce(old.payload->>'status','') <> 'completed'
+    and (tg_op = 'INSERT' or coalesce(old.payload->>'status','') <> 'completed')
     and not private.is_business_admin(new.business_id) then
     raise exception 'Only business owners and administrators can complete supplier returns';
   end if;
@@ -88,5 +93,5 @@ $$;
 
 drop trigger if exists guard_supplier_return_approval on public.business_operational_records;
 create trigger guard_supplier_return_approval
-before update on public.business_operational_records
+before insert or update on public.business_operational_records
 for each row execute function public.guard_supplier_return_approval();
