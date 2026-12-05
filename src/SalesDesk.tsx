@@ -18,6 +18,7 @@ export default function SalesDesk() {
   const shifts = useLiveQuery(()=>db.cashShifts.where("businessId").equals(businessId).reverse().sortBy("openedAt"),[businessId],[]) ?? [];
   const openShift = shifts.find(s=>s.status==="open" && (s.branchId ?? "")===(branchId ?? ""));
   const [posProduct,setPosProduct]=useState("");
+  const [posBarcode,setPosBarcode]=useState("");
   const [posQuantity,setPosQuantity]=useState("1");
   const [posCart,setPosCart]=useState<{productId:string;productName:string;quantity:number;unitPriceMinor:number;currency:string}[]>([]);
   const [posCustomer,setPosCustomer]=useState("");
@@ -56,6 +57,14 @@ export default function SalesDesk() {
   const total=Math.max(0,subtotal-discount)+tax;
   const shiftEntries=useMemo(()=>openShift ? entries.filter(e=>e.shiftId===openShift.id) : [],[entries,openShift]);
   const expectedCash=(openShift?.openingFloatMinor ?? 0)+shiftEntries.filter(e=>e.currency===openShift?.currency && e.paymentMethod==="Cash" && (e.kind==="sale" && e.paymentStatus!=="credit" || e.kind==="payment")).reduce((n,e)=>n+e.amountMinor,0)-shiftEntries.filter(e=>e.currency===openShift?.currency && (e.kind==="refund" || e.kind==="expense" || e.kind==="supplier_payment") && e.paymentMethod==="Cash").reduce((n,e)=>n+e.amountMinor,0);
+  function resolvePosBarcode(value:string){
+    const code=value.trim().toLowerCase();if(!code)return;
+    const product=products.find(p=>p.sku.trim().toLowerCase()===code);
+    if(!product){setError("No product matches barcode or SKU "+value.trim()+".");return;}
+    if(posCart.length&&posCart[0].currency!==product.currency){setError("This product uses a different currency from the current POS cart.");return;}
+    setPosCart(current=>{const existing=current.find(line=>line.productId===product.id);return existing?current.map(line=>line.productId===product.id?{...line,quantity:line.quantity+Math.max(1,Number(posQuantity)||1)}:line):[...current,{productId:product.id,productName:product.name,quantity:Math.max(1,Number(posQuantity)||1),unitPriceMinor:product.priceMinor,currency:product.currency}];});
+    setPosBarcode("");setPosQuantity("1");setError("");
+  }
   function addPosItem(){
     const product=products.find(p=>p.id===posProduct);const quantity=Number(posQuantity);
     if(!product||!Number.isFinite(quantity)||quantity<=0){setError("Choose a product and enter a valid quantity.");return;}
@@ -128,6 +137,7 @@ export default function SalesDesk() {
   return <div className="sales-desk">
     <section className="panel form-panel"><div className="panel-title"><div><span className="eyebrow">POINT OF SALE</span><h2>Quick checkout</h2></div><ClipboardList/></div>
       <form className="record-form" onSubmit={completePosSale}>
+        <label>Scan barcode / enter SKU<input value={posBarcode} onChange={e=>setPosBarcode(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();resolvePosBarcode(posBarcode);}}} placeholder="Scan barcode or type SKU"/></label>
         <div className="form-grid"><label>Product<select value={posProduct} onChange={e=>setPosProduct(e.target.value)}><option value="">Scan or select product</option>{products.map(p=><option key={p.id} value={p.id}>{p.name} · {p.quantity} available · {money(p.priceMinor,p.currency)}</option>)}</select></label><label>Quantity<input type="number" min="0.001" step="0.001" value={posQuantity} onChange={e=>setPosQuantity(e.target.value)}/></label></div>
         <button className="button button-outline" type="button" onClick={addPosItem} disabled={!posProduct}><Plus size={15}/> Add to cart</button>
         {posCart.map((line,index)=><div className="entry-row" key={line.productId}><div className="entry-main"><strong>{line.productName}</strong><small>{line.quantity} × {money(line.unitPriceMinor,line.currency)}</small></div><strong>{money(Math.round(line.quantity*line.unitPriceMinor),line.currency)}</strong><button type="button" className="icon-action" aria-label="Remove item" onClick={()=>setPosCart(current=>current.filter((_,i)=>i!==index))}>×</button></div>)}
