@@ -845,3 +845,5 @@ button{font:inherit}
 .diagnostics-metrics{margin-top:20px}
 .diagnostics-panel .data-row small{overflow-wrap:anywhere;line-height:1.6}
 @media(max-width:600px){.app-error{padding:28px}}
+
+.page-loading{min-height:150px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px}
