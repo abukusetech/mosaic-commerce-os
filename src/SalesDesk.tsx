@@ -69,7 +69,7 @@ export default function SalesDesk() {
     if(posDiscountMinor>posSubtotal){setError("Discount cannot exceed the sale subtotal.");return;}
     if(Number(posTax)<0||Number(posTax)>100){setError("Tax must be between 0 and 100 percent.");return;}
     if(posStatus==="credit"&&!posCustomer){setError("Select a customer for a credit sale.");return;}
-    if(posPayment==="Cash"&&!openShift){setError("Open the cash register before recording a cash sale.");return;}\n    if(posPayment==="Cash"&&openShift.currency!==posCurrency){setError("The POS currency must match the open register currency ("+openShift.currency+").");return;}
+    if(posPayment==="Cash"&&posStatus!=="credit"&&!openShift){setError("Open the cash register before recording a cash sale.");return;}\n    if(posPayment==="Cash"&&posStatus!=="credit"&&openShift?.currency!==posCurrency){setError("The POS currency must match the open register currency ("+openShift.currency+").");return;}
     const now=new Date().toISOString();const saleId=id();const receiptReference=ref("MOS");
     try{
       await db.transaction("rw",[db.entries,db.products,db.inventoryMovements,db.cashShifts],async()=>{
@@ -100,7 +100,7 @@ export default function SalesDesk() {
   }
   async function saveDocument(event:FormEvent){
     event.preventDefault();setError("");setMessage("");
-    if(!lines.length){setError("Add at least one item.");return;}
+    if(!lines.length){setError("Add at least one item.");return;}\n    if(lines.some(line=>products.find(product=>product.id===line.productId)?.currency!==docCurrency)){setError("All document items must match the selected document currency.");return;}
     if(discount>subtotal){setError("Discount cannot exceed the subtotal.");return;}
     if(Number(docTax)<0||Number(docTax)>100){setError("Tax must be between 0 and 100 percent.");return;}
     const now=new Date().toISOString();const typePrefix=docType==="quotation"?"QUO":docType==="proforma"?"PRO":"ORD";
