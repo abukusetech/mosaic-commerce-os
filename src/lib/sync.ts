@@ -125,7 +125,10 @@ export async function synchronizeBusiness(businessId: string) {
       const { error: detachError } = await supabase.from("commerce_entries").update({ product_id: null }).eq("business_id", businessId).eq("product_id", item.recordId);
       if (detachError) throw detachError;
     }
-    const { error } = await supabase.from(item.table).delete().eq("id", item.recordId).eq("business_id", businessId);
+    const deleteQuery = supabase.from(item.table).delete().eq("id", item.recordId).eq("business_id", businessId);
+    const { error } = item.table === "business_operational_records"
+      ? await deleteQuery.eq("record_type", item.recordType ?? "")
+      : await deleteQuery;
     if (error) throw error;
     await db.syncQueue.delete(item.id);
   }
@@ -341,8 +344,8 @@ export async function synchronizeBusiness(businessId: string) {
   };
 }
 
-export async function queueRemoteDelete(table: SyncQueueItem["table"], recordId: string, businessId: string) {
+export async function queueRemoteDelete(table: SyncQueueItem["table"], recordId: string, businessId: string, recordType?: string) {
   await db.syncQueue.put({
-    id: crypto.randomUUID(), businessId, table, operation: "delete", recordId, createdAt: new Date().toISOString(),
+    id: crypto.randomUUID(), businessId, table, recordType, operation: "delete", recordId, createdAt: new Date().toISOString(),
   });
 }
