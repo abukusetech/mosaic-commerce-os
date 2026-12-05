@@ -142,7 +142,7 @@ function SalesChart({ entries, currency }: { entries: LocalEntry[]; currency: st
 type Section = "overview" | "status" | "sales" | "inventory" | "procurement" | "reports" | "team" | "customers" | "expenses" | "ledger" | "data" | "settings";
 
 function Workspace() {
-  const { businessId, businessName, defaultCurrency, enabledCurrencies, role, saveCurrencySettings, branches, createBranch } = useBusiness();
+  const { businessId, businessName, defaultCurrency, enabledCurrencies, role, saveCurrencySettings, branches, createBranch, activeBranchId, setActiveBranchId } = useBusiness();
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState("");
   const [saleCurrency, setSaleCurrency] = useState(defaultCurrency);
@@ -156,7 +156,7 @@ function Workspace() {
   const [editDescription, setEditDescription] = useState("");
   const [editAmount, setEditAmount] = useState("");
   const [editCurrency, setEditCurrency] = useState(defaultCurrency);
-  const [selectedBranchId, setSelectedBranchId] = useState("all");
+  const selectedBranchId = activeBranchId;
   const [dashboardRange, setDashboardRange] = useState<"today" | "yesterday" | "7d" | "30d" | "month" | "quarter" | "year" | "custom">("7d");
   const [customStart, setCustomStart] = useState(new Date(Date.now() - 6 * 86400000).toISOString().slice(0,10));
   const [customEnd, setCustomEnd] = useState(new Date().toISOString().slice(0,10));
@@ -479,8 +479,8 @@ function Workspace() {
       {section === "overview" && <div className={"dashboard-grid " + (dashboardColumns === "wide" ? "dashboard-grid-wide" : "")}>
         <div className="dashboard-toolbar panel">
           <div><span className="eyebrow">DASHBOARD PERIOD</span><strong>{dashboardPeriodLabel}</strong></div>
-          <label className="performance-filter"><span>Branch</span><select value={selectedBranchId} onChange={event=>setSelectedBranchId(event.target.value)}><option value="all">All branches</option>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}{branch.is_primary?" · Main":""}</option>)}</select></label>
-          {(role==="owner"||role==="admin") && <button className="button button-outline" type="button" disabled={!branches.length} title={!branches.length?"Apply the business branches migration first":"Add a business branch"} onClick={async()=>{const name=window.prompt("New branch name");if(!name?.trim())return;const code=window.prompt("Branch code (short unique code)",name.trim().replace(/[^a-z0-9]/gi,"").slice(0,8).toUpperCase());if(!code?.trim())return;try{const branch=await createBranch(name,code);setSelectedBranchId(branch.id);}catch(reason){fail(reason instanceof Error?reason.message:"Could not create branch.");}}}>Add branch</button>}
+          <label className="performance-filter"><span>Branch</span><select value={selectedBranchId} onChange={event=>setActiveBranchId(event.target.value)}><option value="all">All branches</option>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}{branch.is_primary?" · Main":""}</option>)}</select></label>
+          {(role==="owner"||role==="admin") && <button className="button button-outline" type="button" disabled={!branches.length} title={!branches.length?"Apply the business branches migration first":"Add a business branch"} onClick={async()=>{const name=window.prompt("New branch name");if(!name?.trim())return;const code=window.prompt("Branch code (short unique code)",name.trim().replace(/[^a-z0-9]/gi,"").slice(0,8).toUpperCase());if(!code?.trim())return;try{const branch=await createBranch(name,code);setActiveBranchId(branch.id);}catch(reason){fail(reason instanceof Error?reason.message:"Could not create branch.");}}}>Add branch</button>}
           <label className="performance-filter"><span>Date range</span><select value={dashboardRange} onChange={event=>setDashboardRange(event.target.value as typeof dashboardRange)}><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="month">This month</option><option value="quarter">This quarter</option><option value="year">This year</option><option value="custom">Custom range</option></select></label>
           {dashboardRange==="custom" && <div className="dashboard-custom-dates"><label>From<input type="date" value={customStart} max={customEnd} onChange={event=>setCustomStart(event.target.value)}/></label><label>To<input type="date" value={customEnd} min={customStart} onChange={event=>setCustomEnd(event.target.value)}/></label></div>}
           <details className="dashboard-customize"><summary>Customize dashboard</summary><div className="dashboard-customize-menu"><label><input type="checkbox" checked={visibleWidgets.products} onChange={e=>setVisibleWidgets(v=>({...v,products:e.target.checked}))}/> Top selling products</label><label><input type="checkbox" checked={visibleWidgets.payments} onChange={e=>setVisibleWidgets(v=>({...v,payments:e.target.checked}))}/> Payment mix</label><label><input type="checkbox" checked={visibleWidgets.stock} onChange={e=>setVisibleWidgets(v=>({...v,stock:e.target.checked}))}/> Stock attention</label><label><input type="checkbox" checked={visibleWidgets.activity} onChange={e=>setVisibleWidgets(v=>({...v,activity:e.target.checked}))}/> Recent activity</label><label className="dashboard-layout-choice">Layout<select value={dashboardColumns} onChange={e=>setDashboardColumns(e.target.value as typeof dashboardColumns)}><option value="standard">Standard</option><option value="wide">Wide workspace</option></select></label></div></details>
