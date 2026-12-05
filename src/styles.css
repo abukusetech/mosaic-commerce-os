@@ -2264,3 +2264,182 @@ select:not(.record-form select):not(.auth-form select){
 @media(max-width:680px){
  .dashboard-grid>.dashboard-rail{grid-template-columns:minmax(0,1fr)!important}
 }
+
+
+/* Inventory workspace: full-width master form, compact adjustment band, paired registers */
+.inventory-module{
+ display:grid!important;
+ grid-template-columns:minmax(0,1fr)!important;
+ gap:17px!important;
+ align-items:stretch!important;
+ width:100%!important;
+}
+.inventory-module>.inventory-summary-grid,
+.inventory-module>.inventory-navigation,
+.inventory-module>.inventory-message,
+.inventory-module>.form-panel,
+.inventory-module>.inventory-register-grid{
+ grid-column:1/-1!important;
+ width:100%!important;
+ min-width:0!important;
+}
+.inventory-summary-grid{
+ display:grid!important;
+ grid-template-columns:repeat(4,minmax(0,1fr))!important;
+ gap:13px!important;
+}
+.inventory-stat{
+ position:relative;
+ min-width:0;
+ min-height:116px!important;
+ padding:17px 19px 15px!important;
+ overflow:hidden;
+ border:1px solid #e5d9ce!important;
+ border-radius:7px!important;
+ background:linear-gradient(145deg,#fffefa 0%,#f8f3ed 100%)!important;
+ box-shadow:0 3px 12px rgba(64,27,27,.045)!important;
+}
+.inventory-stat:before{
+ content:"";position:absolute;top:0;left:0;right:0;height:4px;background:#72383d;
+}
+.inventory-stat:nth-child(2):before{background:#ab644b}
+.inventory-stat:nth-child(3):before{background:#b78c70}
+.inventory-stat:nth-child(4):before{background:#401b1b}
+.inventory-stat:after{
+ content:"";position:absolute;right:-27px;bottom:-37px;width:88px;height:88px;
+ border:1px solid rgba(114,56,61,.12);border-radius:50%;
+ box-shadow:0 0 0 9px rgba(114,56,61,.035),0 0 0 18px rgba(114,56,61,.02);
+ pointer-events:none;
+}
+.inventory-stat span{font-size:9px!important;letter-spacing:.1em!important;color:#806e64!important}
+.inventory-stat strong{font:500 clamp(22px,2vw,29px)/1.15 var(--serif)!important;color:#401b1b!important}
+.inventory-stat small{font-size:9px!important;color:#8e7e74!important}
+.inventory-navigation{
+ display:flex!important;flex-wrap:wrap!important;align-items:center!important;
+ gap:7px!important;padding:0 0 12px!important;
+ border-bottom:1px solid #e5d9ce!important;
+}
+.inventory-navigation button{
+ min-height:35px!important;padding:8px 13px!important;
+ border:1px solid #dfd2c8!important;border-radius:4px!important;
+ background:#fffefa!important;color:#66554d!important;
+ font-size:10px!important;font-weight:650!important;
+}
+.inventory-navigation button.active{
+ border-color:#401b1b!important;background:#401b1b!important;color:#f2f2eb!important;
+ box-shadow:inset 0 -2px #ab644b;
+}
+.inventory-module>.form-panel{
+ position:relative;
+ height:auto!important;max-width:none!important;
+ padding:22px 24px!important;margin:0!important;
+ border:1px solid #e2d5ca!important;border-radius:8px!important;
+ background:#fffefa!important;
+ box-shadow:0 4px 16px rgba(64,27,27,.045)!important;
+}
+.inventory-module>.form-panel:before{
+ content:"";position:absolute;top:0;left:0;right:0;height:4px;
+ background:linear-gradient(90deg,#401b1b 0%,#72383d 45%,#ab644b 100%);
+ border-radius:8px 8px 0 0;
+}
+.inventory-module>.form-panel .panel-title{
+ display:flex;align-items:center;justify-content:space-between;
+ gap:14px;padding:1px 0 15px!important;margin:0 0 17px!important;
+ border-bottom:1px solid #eee5dd;
+}
+.inventory-module>.form-panel .panel-title .eyebrow{
+ color:#a16a54;font-size:9px;letter-spacing:.14em;font-weight:750;
+}
+.inventory-module>.form-panel .panel-title h2{
+ margin:4px 0 0!important;color:#401b1b;
+ font:500 21px/1.2 var(--serif)!important;
+}
+.inventory-module>.form-panel .panel-title>svg{
+ width:38px!important;height:38px!important;padding:9px;
+ border:1px solid #ead9ce;border-radius:7px;
+ background:#f6eee7;color:#72383d!important;
+}
+.inventory-module>.form-panel .record-form{
+ display:grid;grid-template-columns:minmax(0,1fr);gap:16px;
+ max-width:none!important;
+}
+.inventory-module>.form-panel .record-form .form-grid{
+ display:grid!important;
+ grid-template-columns:repeat(4,minmax(0,1fr))!important;
+ gap:13px 15px!important;
+}
+.inventory-module>.form-panel .record-form label{
+ min-width:0;display:grid;align-content:start;gap:6px!important;
+ color:#6e5d54;font-size:10px!important;font-weight:650;
+}
+.inventory-module>.form-panel .record-form input,
+.inventory-module>.form-panel .record-form select,
+.inventory-module>.form-panel .record-form textarea{
+ width:100%;min-width:0;min-height:40px!important;
+ padding:9px 11px!important;border:1px solid #ded2c8!important;
+ border-radius:4px!important;background:#fffefa!important;
+ color:#401b1b;font-size:11px!important;
+}
+.inventory-module>.form-panel .record-form textarea{min-height:72px!important}
+.inventory-module>.form-panel .record-form>label{max-width:none}
+.inventory-module>.form-panel .record-form>.button{
+ justify-self:start;min-width:150px;min-height:39px;
+ border-radius:4px!important;
+}
+.inventory-module>.form-panel:nth-of-type(2) .record-form .form-grid{
+ grid-template-columns:repeat(5,minmax(0,1fr))!important;
+}
+.inventory-module>.form-panel:nth-of-type(2) .record-form>.button{margin-top:1px}
+.inventory-register-grid{
+ display:grid!important;
+ grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ gap:15px!important;align-items:stretch!important;width:100%!important;
+}
+.inventory-register-grid>.panel{
+ min-width:0;min-height:190px!important;margin:0!important;
+ padding:20px!important;border:1px solid #e3d7cd!important;
+ border-radius:8px!important;background:#fffefa!important;
+ box-shadow:0 3px 12px rgba(64,27,27,.04)!important;
+}
+.inventory-register-grid>.panel:first-child{border-top:3px solid #72383d!important}
+.inventory-register-grid>.panel:last-child{border-top:3px solid #ab644b!important}
+.inventory-register-grid>.panel .panel-title{
+ align-items:center!important;padding-bottom:13px!important;
+ border-bottom:1px solid #eee5dd;
+}
+.inventory-register-grid>.panel .panel-title h2{
+ font:500 19px/1.2 var(--serif)!important;color:#401b1b;
+}
+.inventory-register-grid>.panel>.muted{
+ min-height:82px!important;display:flex;align-items:center;
+ margin:13px 0 0!important;padding:15px!important;
+ border:1px dashed #ddcfc4!important;border-radius:5px!important;
+ background:#f8f4ee!important;color:#78675e!important;
+ font-size:10px!important;line-height:1.6;
+}
+@media(max-width:1050px){
+ .inventory-module>.form-panel .record-form .form-grid,
+ .inventory-module>.form-panel:nth-of-type(2) .record-form .form-grid{
+  grid-template-columns:repeat(3,minmax(0,1fr))!important;
+ }
+ .inventory-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:760px){
+ .inventory-module>.form-panel .record-form .form-grid,
+ .inventory-module>.form-panel:nth-of-type(2) .record-form .form-grid{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ }
+ .inventory-register-grid{grid-template-columns:minmax(0,1fr)!important}
+}
+@media(max-width:520px){
+ .inventory-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .inventory-module>.form-panel{padding:17px 14px!important}
+ .inventory-module>.form-panel .record-form .form-grid,
+ .inventory-module>.form-panel:nth-of-type(2) .record-form .form-grid{
+  grid-template-columns:minmax(0,1fr)!important;
+ }
+ .inventory-navigation{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .inventory-navigation button{width:100%!important;text-align:center}
+ .inventory-stat{padding:13px!important;min-height:100px!important}
+ .inventory-stat strong{font-size:19px!important}
+}
