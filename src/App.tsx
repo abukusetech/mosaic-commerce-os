@@ -414,7 +414,7 @@ function Workspace() {
         if (currentProduct) {
           if(currentProduct.trackingMode==="batch"){
             let remaining=quantity;
-            const lots=await db.inventoryBatches.where("businessId").equals(businessId).filter(batch=>batch.productId===currentProduct.id&&batch.quantity>0).toArray();
+            const lots=await db.inventoryBatches.where("businessId").equals(businessId).filter(batch=>batch.productId===currentProduct.id&&batch.quantity>0&&(!batch.expiryDate||batch.expiryDate>=now.slice(0,10))).toArray();
             lots.sort((a,b)=>(a.expiryDate??"9999-12-31").localeCompare(b.expiryDate??"9999-12-31")||a.receivedAt.localeCompare(b.receivedAt));
             if(lots.reduce((sum,batch)=>sum+batch.quantity,0)<quantity)throw new Error("Tracked batch quantities are insufficient for this sale. Receive or reconcile batches first.");
             for(const batch of lots){if(remaining<=0)break;const used=Math.min(batch.quantity,remaining);await db.inventoryBatches.update(batch.id,{quantity:batch.quantity-used,syncStatus:"local"});remaining-=used;}
