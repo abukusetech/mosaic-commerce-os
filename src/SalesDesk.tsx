@@ -4,6 +4,7 @@ import { FileText, ClipboardList, Wallet, Plus, Printer } from "lucide-react";
 import { db, type SalesDocument, type SalesDocumentLine } from "./lib/db";
 import { useBusiness } from "./AuthGate";
 import { money, dateLabel } from "./lib/format";
+import { supabase } from "./lib/supabase";
 
 const id = () => crypto.randomUUID();
 const ref = (prefix: string) => prefix + "-" + new Date().toISOString().slice(0,10).replace(/-/g,"") + "-" + id().slice(0,6).toUpperCase();
@@ -136,13 +137,19 @@ export default function SalesDesk() {
     event.preventDefault();if(!openShift)return;const counted=Math.round(Number(countedCash)*100);if(!Number.isFinite(counted)||counted<0){setError("Enter the physical cash counted.");return;}
     const difference=counted-expectedCash;await db.cashShifts.update(openShift.id,{status:"closed",closedAt:new Date().toISOString(),expectedCashMinor:expectedCash,countedCashMinor:counted,differenceMinor:difference,closingNote:closingNote.trim(),syncStatus:"local"});setCountedCash("");setClosingNote("");setMessage("Register shift closed and reconciled.");
   }
-  function printDocument(doc:SalesDocument){
+  async function printDocument(doc:SalesDocument){
+    const {data:businessProfile}=supabase?await supabase.from("businesses").select("address,contact_phone,contact_email,logo_url,receipt_footer,invoice_prefix").eq("id",doc.businessId).maybeSingle():{data:null};
     const popup=window.open("","_blank","width=760,height=900");if(!popup){setError("Allow pop-ups to print documents.");return;}
     const esc=(s:string)=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]||c));
     const customer=customers.find(c=>c.id===doc.customerId);
+    const reference=doc.type==="quotation"?doc.reference:(businessProfile?.invoice_prefix||"")+doc.reference;
     const rows=doc.lines.map(l=>"<tr><td>"+esc(l.description)+"</td><td>"+l.quantity+"</td><td>"+esc(money(l.unitPriceMinor,doc.currency))+"</td><td>"+esc(money(l.lineTotalMinor,doc.currency))+"</td></tr>").join("");
-    popup.document.write("<!doctype html><html><head><title>"+esc(doc.reference)+"</title><style>body{font:14px Arial;color:#401B1B;max-width:760px;margin:40px auto}h1{letter-spacing:4px}table{width:100%;border-collapse:collapse;margin:28px 0}td,th{text-align:left;padding:12px;border-bottom:1px solid #ddd}.total{text-align:right;font-size:22px;font-weight:bold}.muted{color:#777}</style></head><body><h1>MOSAIC</h1><p class='muted'>"+esc(doc.type.toUpperCase())+" · "+esc(doc.reference)+"</p><h2>"+esc(customer?.name||"Customer")+"</h2><table><thead><tr><th>Item</th><th>Qty</th><th>Unit price</th><th>Total</th></tr></thead><tbody>"+rows+"</tbody></table><p>Subtotal: "+esc(money(doc.subtotalMinor,doc.currency))+"</p><p>Discount: "+esc(money(doc.discountMinor,doc.currency))+"</p><p>Tax: "+esc(money(doc.taxMinor,doc.currency))+"</p><p class='total'>Total: "+esc(money(doc.totalMinor,doc.currency))+"</p><p>"+esc(doc.notes)+"</p><script>window.onload=()=>window.print()</script></body></html>");popup.document.close();
+    const logo=businessProfile?.logo_url?"<img class='logo' src='"+esc(businessProfile.logo_url)+"' alt='Business logo'>":"";
+    const contact=[businessProfile?.address,businessProfile?.contact_phone,businessProfile?.contact_email].filter(Boolean).map(v=>esc(String(v))).join(" · ");
+    const footer=businessProfile?.receipt_footer?esc(businessProfile.receipt_footer):"";
+    popup.document.write("<!doctype html><html><head><title>"+esc(reference)+"</title><style>body{font:14px Arial;color:#401B1B;max-width:760px;margin:40px auto}h1{letter-spacing:4px}.logo{display:block;max-width:160px;max-height:75px;object-fit:contain}table{width:100%;border-collapse:collapse;margin:28px 0}td,th{text-align:left;padding:12px;border-bottom:1px solid #ddd}.total{text-align:right;font-size:22px;font-weight:bold}.muted{color:#777}.footer{margin-top:38px;text-align:center;color:#777;font-size:12px}</style></head><body>"+logo+"<h1>MOSAIC</h1><p class='muted'>"+esc(businessName)+"<br>"+contact+"</p><p class='muted'>"+esc(doc.type.toUpperCase())+" · "+esc(reference)+"</p><h2>"+esc(customer?.name||"Customer")+"</h2><table><thead><tr><th>Item</th><th>Qty</th><th>Unit price</th><th>Total</th></tr></thead><tbody>"+rows+"</tbody></table><p>Subtotal: "+esc(money(doc.subtotalMinor,doc.currency))+"</p><p>Discount: "+esc(money(doc.discountMinor,doc.currency))+"</p><p>Tax: "+esc(money(doc.taxMinor,doc.currency))+"</p><p class='total'>Total: "+esc(money(doc.totalMinor,doc.currency))+"</p><p>"+esc(doc.notes)+"</p><p class='footer'>"+footer+"</p><script>window.onload=()=>window.print()</script></body></html>");popup.document.close();
   }
+
   return <div className="sales-desk">
     <section className="panel form-panel"><div className="panel-title"><div><span className="eyebrow">POINT OF SALE</span><h2>Quick checkout</h2></div><ClipboardList/></div>
       <form className="record-form" onSubmit={completePosSale}>
