@@ -83,12 +83,22 @@ export default function CustomerCRM({ businessId, branchId, primaryBranchId, cur
   const groupFor=(id?:string)=>scopedGroups.find(group=>group.id===id);
   const topCustomers=useMemo(()=>people.map(person=>({person,total:spend(person.id)})).sort((a,b)=>b.total-a.total).slice(0,5),[people,entries]);
   return <div className="crm-page">
-    <section className="panel"><div className="panel-title"><div><span className="eyebrow">CUSTOMER RELATIONSHIPS</span><h2>Customer intelligence</h2></div><Users/></div>
-      <div className="analytics-summary"><div><small>Customer profiles</small><strong>{customerCount}</strong></div><div><small>Recorded sales value</small><strong>{totalSpendLabel}</strong></div><div><small>Communication records</small><strong>{scopedInteractions.length}</strong></div><div><small>Active loyalty points</small><strong>{scopedLoyalty.reduce((sum,row)=>sum+(row.type==="redeemed"?-row.points:row.points),0)}</strong></div></div>
-      <p className="muted">Customer records, purchase behaviour, credit activity, rewards and service history in one place.</p>
-    </section>
-    <div className="analytics-controls procurement-tabs">
-      {(["directory","groups","loyalty","pricing","communications"] as const).map(item=><button key={item} type="button" className={tab===item?"period-button active":"period-button"} onClick={()=>{setTab(item);clear();}}>{({directory:"Directory & analytics",groups:"Groups",loyalty:"Loyalty",pricing:"Customer pricing",communications:"Communications"})[item]}</button>)}
+    <div className="crm-overview-layout">
+      <section className="panel"><div className="panel-title"><div><span className="eyebrow">CUSTOMER RELATIONSHIPS</span><h2>Customer intelligence</h2></div><Users/></div>
+        <div className="analytics-summary"><div><small>Customer profiles</small><strong>{customerCount}</strong></div><div><small>Recorded sales value</small><strong>{totalSpendLabel}</strong></div><div><small>Communication records</small><strong>{scopedInteractions.length}</strong></div><div><small>Active loyalty points</small><strong>{scopedLoyalty.reduce((sum,row)=>sum+(row.type==="redeemed"?-row.points:row.points),0)}</strong></div></div>
+        <p className="muted">Customer records, purchase behaviour, credit activity, rewards and service history in one place.</p>
+      </section>
+      <section className="panel crm-section-switcher">
+        <label htmlFor="customer-section-select">CUSTOMER WORKSPACE</label>
+        <select id="customer-section-select" aria-label="Customer workspace section" value={tab} onChange={event=>{setTab(event.target.value as typeof tab);clear();}}>
+          <option value="directory">Directory & analytics</option>
+          <option value="groups">Groups</option>
+          <option value="loyalty">Loyalty</option>
+          <option value="pricing">Customer pricing</option>
+          <option value="communications">Communications</option>
+        </select>
+        <p>Choose the customer area you want to manage.</p>
+      </section>
     </div>
     {error&&<p className="form-error" role="alert">{error}</p>}{message&&<p className="sync-message" role="status">{message}</p>}
     {tab==="directory"&&<>
