@@ -425,7 +425,8 @@ function Workspace() {
     const sale = selectedReturnSale;
     const amount = Number(returnAmount);
     const amountMinor = Math.round(amount * 100);
-    const productId = sale?.productId ?? returnProductId;\n    const quantity = productId ? Number(returnQuantity) : undefined;
+    const productId = sale?.productId ?? returnProductId;
+    const quantity = productId ? Number(returnQuantity) : undefined;
     if (!sale) return fail("Choose the original sale being returned.");
     if (!returnReason.trim()) return fail("Enter the reason for this return.");
     if (!Number.isFinite(amount) || amount <= 0 || amountMinor > remainingReturnAmount) return fail("Enter a refund amount within the remaining refundable value of " + money(remainingReturnAmount, sale.currency) + ".");
