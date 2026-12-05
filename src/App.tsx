@@ -433,9 +433,10 @@ function Workspace() {
     if (!Number.isFinite(amount) || amount <= 0 || amountMinor > remainingReturnAmount) return fail("Enter a refund amount within the remaining refundable value of " + money(remainingReturnAmount, sale.currency) + ".");
     if (productId && (!Number.isFinite(quantity) || !quantity || quantity <= 0 || quantity > remainingReturnQuantity)) return fail("Enter a return quantity within the remaining sold quantity.");
     const now = new Date().toISOString();
+    const refundBranchId = sale.branchId ?? primaryBranchId;
+    const refundShift = sale.paymentStatus === "credit" || returnMethod !== "Cash" ? undefined : await db.cashShifts.where("businessId").equals(businessId).filter(shift => shift.status === "open" && (shift.branchId ?? primaryBranchId) === refundBranchId).first();
+    if (sale.paymentStatus !== "credit" && returnMethod === "Cash" && !refundShift) return fail("Open the cash register before recording a cash refund.");
     await db.transaction("rw", [db.entries, db.products, db.inventoryMovements, db.cashShifts], async () => {
-      const refundBranchId = sale.branchId ?? primaryBranchId;
-      const refundShift = sale.paymentStatus === "credit" || returnMethod !== "Cash" ? undefined : await db.cashShifts.where("businessId").equals(businessId).filter(shift => shift.status === "open" && (shift.branchId ?? primaryBranchId) === refundBranchId).first();
       await db.entries.add({
         id: newId(), businessId, branchId: (refundBranchId) || undefined, shiftId: refundShift?.id, kind: "refund",
         description: "Return: " + sale.description + " · " + returnReason.trim(),
