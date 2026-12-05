@@ -102,3 +102,44 @@ where p.business_id = br.business_id and br.is_primary = true and p.branch_id is
 update public.inventory_movements i set branch_id = br.id
 from public.business_branches br
 where i.business_id = br.business_id and br.is_primary = true and i.branch_id is null;
+
+-- A branch must belong to the same business as the record referencing it.
+create or replace function public.validate_record_branch_business()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.branch_id is not null and not exists (
+    select 1 from public.business_branches br
+    where br.id = new.branch_id and br.business_id = new.business_id
+  ) then
+    raise exception 'Branch does not belong to this business' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists commerce_entries_validate_branch_business on public.commerce_entries;
+create trigger commerce_entries_validate_branch_business before insert or update of business_id, branch_id on public.commerce_entries
+for each row execute function public.validate_record_branch_business();
+
+drop trigger if exists products_validate_branch_business on public.products;
+create trigger products_validate_branch_business before insert or update of business_id, branch_id on public.products
+for each row execute function public.validate_record_branch_business();
+
+drop trigger if exists customers_validate_branch_business on public.customers;
+create trigger customers_validate_branch_business before insert or update of business_id, branch_id on public.customers
+for each row execute function public.validate_record_branch_business();
+
+drop trigger if exists suppliers_validate_branch_business on public.suppliers;
+create trigger suppliers_validate_branch_business before insert or update of business_id, branch_id on public.suppliers
+for each row execute function public.validate_record_branch_business();
+
+drop trigger if exists purchase_orders_validate_branch_business on public.purchase_orders;
+create trigger purchase_orders_validate_branch_business before insert or update of business_id, branch_id on public.purchase_orders
+for each row execute function public.validate_record_branch_business();
+
+drop trigger if exists inventory_movements_validate_branch_business on public.inventory_movements;
+create trigger inventory_movements_validate_branch_business before insert or update of business_id, branch_id on public.inventory_movements
+for each row execute function public.validate_record_branch_business();
