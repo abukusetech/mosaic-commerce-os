@@ -749,3 +749,27 @@ button{font:inherit}
 .expense-legend-row small{font-size:11px;color:#887a73;text-align:right;min-width:42px}
 @media(max-width:560px){.expense-pie-layout{grid-template-columns:minmax(0,1fr);gap:18px}.expense-pie{width:190px}.expense-legend-row{grid-template-columns:10px minmax(60px,1fr) auto auto}}
 
+
+
+/* Administration and universal record management */
+.administration-page,.record-manager-page{display:grid;gap:18px}
+.administration-page .panel,.record-manager-page .panel{min-width:0}
+.administration-page .record-form,.record-manager-page .record-form{max-width:100%}
+.administration-page textarea,.record-manager-page textarea{width:100%;resize:vertical}
+.branch-inline-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,.45fr) auto;gap:8px;align-items:center;width:100%}
+.branch-inline-form input{min-width:0}
+.record-manager-count{margin:16px 0 10px;color:var(--muted);font-size:12px}
+.record-manager-layout{display:grid;grid-template-columns:minmax(230px,.75fr) minmax(0,1.5fr);gap:18px;align-items:start}
+.record-manager-list{display:grid;gap:6px;max-height:620px;overflow:auto;padding-right:4px}
+.record-manager-item{display:grid;gap:5px;text-align:left;padding:12px;border:1px solid var(--line);background:var(--paper);color:var(--wine);cursor:pointer;min-width:0}
+.record-manager-item:hover,.record-manager-item.selected{border-color:var(--clay);background:#fff}
+.record-manager-item strong{font-size:13px;overflow-wrap:anywhere}
+.record-manager-item small{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.record-manager-editor{min-width:0;border:1px solid var(--line);background:var(--paper);padding:16px}
+.record-manager-editor h3{margin:0;font-size:17px}
+.record-json-label{display:grid;gap:8px;font-size:12px;font-weight:600}
+.record-json-editor{display:block;width:100%;min-height:360px;padding:12px;border:1px solid var(--line);background:#fff;color:#302522;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:2}
+.permission-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.permission-item{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);background:var(--paper);font-size:12px}
+.permission-item input{width:16px;height:16px;accent-color:var(--wine)}
+@media(max-width:760px){.record-manager-layout{grid-template-columns:1fr}.record-manager-list{max-height:300px}.permission-grid{grid-template-columns:1fr}.branch-inline-form{grid-template-columns:1fr 1fr}.branch-inline-form .button{grid-column:1/-1}}
