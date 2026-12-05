@@ -313,7 +313,7 @@ function Workspace() {
         if (product) {
           const now = new Date().toISOString();
           await db.products.update(product.id, { quantity: product.quantity + entry.quantity, updatedAt: now, syncStatus: "local" });
-          await db.inventoryMovements.add({ id: newId(), businessId, businessId, branchId: (product.branchId ?? primaryBranchId) || undefined, productId: product.id, productName: product.name, type: "return", quantityDelta: entry.quantity, note: "Reversal of deleted sale " + entry.id.slice(0, 8), occurredAt: now, createdAt: now, syncStatus: "local" });
+          await db.inventoryMovements.add({ id: newId(), businessId, branchId: (product.branchId ?? primaryBranchId) || undefined, productId: product.id, productName: product.name, type: "return", quantityDelta: entry.quantity, note: "Reversal of deleted sale " + entry.id.slice(0, 8), occurredAt: now, createdAt: now, syncStatus: "local" });
         }
       }
       await db.entries.delete(entry.id);
@@ -374,7 +374,7 @@ function Workspace() {
     const now = new Date().toISOString();
     await db.transaction("rw", db.products, db.inventoryMovements, async () => {
       await db.products.update(product.id, { quantity: product.quantity + delta, updatedAt: now, syncStatus: "local" });
-      await db.inventoryMovements.add({ id: newId(), branchId: (product.branchId ?? primaryBranchId) || undefined, productId: product.id, productName: product.name, type: "adjustment", quantityDelta: delta, note: adjustmentNote.trim(), occurredAt: now, createdAt: now, syncStatus: "local" });
+      await db.inventoryMovements.add({ id: newId(), businessId, branchId: (product.branchId ?? primaryBranchId) || undefined, productId: product.id, productName: product.name, type: "adjustment", quantityDelta: delta, note: adjustmentNote.trim(), occurredAt: now, createdAt: now, syncStatus: "local" });
     });
     setAdjustmentQuantity(""); setAdjustmentNote(""); setError("");
   }
@@ -382,7 +382,7 @@ function Workspace() {
   async function addCustomer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
     if (!customerName.trim()) return fail("Enter the customer's name.");
-    await db.customers.add({ id: newId(), branchId: (selectedBranchId === "all" ? primaryBranchId : selectedBranchId) || undefined, name: customerName.trim(), phone: customerPhone.trim(), notes: customerNotes.trim(), createdAt: new Date().toISOString(), syncStatus: "local" });
+    await db.customers.add({ id: newId(), businessId, branchId: (selectedBranchId === "all" ? primaryBranchId : selectedBranchId) || undefined, name: customerName.trim(), phone: customerPhone.trim(), notes: customerNotes.trim(), createdAt: new Date().toISOString(), syncStatus: "local" });
     setCustomerName(""); setCustomerPhone(""); setCustomerNotes("");
   }
   async function recordPayment(event: FormEvent<HTMLFormElement>) {
