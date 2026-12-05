@@ -397,7 +397,7 @@ function Workspace() {
     if (saleStatus === "credit" && !saleCustomer) return fail("Choose the customer who is receiving this credit sale.");
     const customer = people.find(person => person.id === saleCustomer);
     try {
-      await db.transaction("rw", db.entries, db.products, db.inventoryMovements, async () => {
+      await db.transaction("rw", [db.entries, db.products, db.inventoryMovements, db.cashShifts], async () => {
         const now = new Date().toISOString();
         const currentProduct = selectedProduct ? await db.products.get(selectedProduct.id) : undefined;
         if (selectedProduct && (!currentProduct || currentProduct.businessId !== businessId)) throw new Error("The selected product is no longer available in this business.");
