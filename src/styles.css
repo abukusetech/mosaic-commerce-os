@@ -627,3 +627,14 @@ button{font:inherit}
 .intelligence-page .analytics-controls{display:flex;gap:6px;flex-wrap:wrap}
 .intelligence-page .report-chart{min-height:240px}
 @media(max-width:760px){.intelligence-grid{grid-template-columns:1fr}.finance-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.finance-tabs button{width:100%}}
+
+/* Stage 6–7 compact workspace selectors */
+.finance-section-filter,.inventory-section-filter{display:grid;grid-template-columns:minmax(0,190px) minmax(220px,1fr);align-items:center;gap:14px;padding:14px 17px;background:#f2f2eb;border:1px solid #ded8d2}
+.finance-section-filter label,.inventory-section-filter label,.analytics-filter{display:grid;gap:5px;color:#72383d;font-size:11px;font-weight:650;letter-spacing:.02em}
+.finance-section-filter select,.inventory-section-filter select,.analytics-filter select{width:100%;min-height:42px;padding:0 38px 0 12px;border:1px solid #cfc4bd;border-radius:3px;background-color:#fffdfa;color:#401b1b;font:500 13px 'IBM Plex Sans',sans-serif;cursor:pointer}
+.finance-section-filter select:focus,.inventory-section-filter select:focus,.analytics-filter select:focus{outline:2px solid #ab644b;outline-offset:2px}
+.intelligence-page .report-controls{align-items:end}
+.intelligence-page .analytics-filter{min-width:190px;flex:1;max-width:260px}
+.intelligence-page .analytics-filter select{min-width:0}
+.intelligence-page .report-controls>label:not(.analytics-filter){min-width:130px}
+@media(max-width:560px){.finance-section-filter,.inventory-section-filter{grid-template-columns:1fr;gap:7px}.intelligence-page .analytics-filter{max-width:none;width:100%}}
