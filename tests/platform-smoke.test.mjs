@@ -131,9 +131,13 @@ test("Stage 17 business profile migration and settings editor are present", asyn
 });
 
 
-test("platform status documents Stage 17 onboarding and its unapplied migration prerequisite", async () => {
+test("platform information explains MOSAIC, its available capabilities and current limitations", async () => {
   const app = await read("../src/App.tsx");
+  assert.match(app, /label: "Platform information"/);
+  assert.match(app, /MOSAIC means Merchant Operations, Sales, Analytics & Intelligence Core/);
   assert.match(app, /Intelligent business onboarding/);
-  assert.match(app, /20261207100000_stage_17_business_onboarding\.sql/);
-  assert.match(app, /has not been applied to Supabase/);
+  assert.match(app, /WHAT MOSAIC DOES/);
+  assert.match(app, /CURRENT LIMITATIONS/);
+  assert.match(app, /The Stage 17 business profile migration has been applied/);
+  assert.doesNotMatch(app, /has not been applied to Supabase/);
 });
