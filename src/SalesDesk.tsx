@@ -59,7 +59,7 @@ export default function SalesDesk() {
   const expectedCash=(openShift?.openingFloatMinor ?? 0)+shiftEntries.filter(e=>e.currency===openShift?.currency && e.paymentMethod==="Cash" && (e.kind==="sale" && e.paymentStatus!=="credit" || e.kind==="payment")).reduce((n,e)=>n+e.amountMinor,0)-shiftEntries.filter(e=>e.currency===openShift?.currency && (e.kind==="refund" || e.kind==="expense" || e.kind==="supplier_payment") && e.paymentMethod==="Cash").reduce((n,e)=>n+e.amountMinor,0);
   function resolvePosBarcode(value:string){
     const code=value.trim().toLowerCase();if(!code)return;
-    const product=products.find(p=>p.sku.trim().toLowerCase()===code);
+    const product=products.find(p=>p.sku.trim().toLowerCase()===code||(p.barcode??"").trim().toLowerCase()===code);
     if(!product){setError("No product matches barcode or SKU "+value.trim()+".");return;}
     if(posCart.length&&posCart[0].currency!==product.currency){setError("This product uses a different currency from the current POS cart.");return;}
     setPosCart(current=>{const existing=current.find(line=>line.productId===product.id);return existing?current.map(line=>line.productId===product.id?{...line,quantity:line.quantity+Math.max(1,Number(posQuantity)||1)}:line):[...current,{productId:product.id,productName:product.name,quantity:Math.max(1,Number(posQuantity)||1),unitPriceMinor:product.priceMinor,currency:product.currency}];});
@@ -82,16 +82,21 @@ export default function SalesDesk() {
     if(posPayment==="Cash"&&posStatus!=="credit"&&openShift&&openShift.currency!==posCurrency){setError("The POS currency must match the open register currency ("+openShift.currency+").");return;}
     const now=new Date().toISOString();const saleId=id();const receiptReference=ref("MOS");
     try{
-      await db.transaction("rw",[db.entries,db.products,db.inventoryMovements,db.cashShifts],async()=>{
+      await db.transaction("rw",[db.entries,db.products,db.inventoryMovements,db.cashShifts,db.inventoryBatches,db.inventorySerials,db.inventoryBalances],async()=>{
         const currentProducts=await Promise.all(posCart.map(line=>db.products.get(line.productId)));
         for(let i=0;i<posCart.length;i++){
           const product=currentProducts[i];const line=posCart[i];
           if(!product||product.businessId!==businessId)throw new Error("A product in this cart is no longer available.");
           if(product.quantity<line.quantity)throw new Error("Insufficient stock for "+product.name+". Available: "+product.quantity+" "+product.unit+".");
           if((product.branchId??branchId)!==branchId)throw new Error(product.name+" belongs to another branch.");
+          if(product.trackingMode==="batch"){const lots=await db.inventoryBatches.where("businessId").equals(businessId).filter(batch=>batch.productId===product.id&&batch.quantity>0&&(!batch.expiryDate||batch.expiryDate>=now.slice(0,10))).toArray();if(lots.reduce((sum,b)=>sum+b.quantity,0)<line.quantity)throw new Error("Unexpired tracked batch stock is insufficient for "+product.name+".");}
+          if(product.trackingMode==="serial"){if(!Number.isInteger(line.quantity))throw new Error("Serial-tracked products must be sold in whole units.");const available=await db.inventorySerials.where("businessId").equals(businessId).filter(serial=>serial.productId===product.id&&serial.status==="available").count();if(available<line.quantity)throw new Error("Not enough available serial numbers for "+product.name+".");}
         }
         for(let i=0;i<posCart.length;i++){
           const product=currentProducts[i]!;const line=posCart[i];
+          if(product.trackingMode==="batch"){let remaining=line.quantity;const lots=await db.inventoryBatches.where("businessId").equals(businessId).filter(batch=>batch.productId===product.id&&batch.quantity>0&&(!batch.expiryDate||batch.expiryDate>=now.slice(0,10))).toArray();lots.sort((a,b)=>(a.expiryDate??"9999-12-31").localeCompare(b.expiryDate??"9999-12-31")||a.receivedAt.localeCompare(b.receivedAt));for(const batch of lots){if(remaining<=0)break;const used=Math.min(batch.quantity,remaining);await db.inventoryBatches.update(batch.id,{quantity:batch.quantity-used,syncStatus:"local"});remaining-=used;}}
+          if(product.trackingMode==="serial"){const available=await db.inventorySerials.where("businessId").equals(businessId).filter(serial=>serial.productId===product.id&&serial.status==="available").toArray();for(const serial of available.slice(0,line.quantity))await db.inventorySerials.update(serial.id,{status:"sold",syncStatus:"local"});}
+          let toAllocate=line.quantity;const balances=await db.inventoryBalances.where("businessId").equals(businessId).filter(balance=>balance.productId===product.id&&balance.quantity>0).toArray();for(const balance of balances){if(toAllocate<=0)break;const used=Math.min(balance.quantity,toAllocate);await db.inventoryBalances.update(balance.id,{quantity:balance.quantity-used,updatedAt:now,syncStatus:"local"});toAllocate-=used;}
           await db.products.update(product.id,{quantity:product.quantity-line.quantity,updatedAt:now,syncStatus:"local"});
           await db.inventoryMovements.add({id:id(),businessId,branchId:product.branchId??branchId,productId:product.id,productName:product.name,type:"sale",quantityDelta:-line.quantity,note:"POS sale "+receiptReference,occurredAt:now,createdAt:now,syncStatus:"local"});
         }
