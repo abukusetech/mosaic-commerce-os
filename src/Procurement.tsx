@@ -25,7 +25,7 @@ export default function Procurement() {
   const [lines, setLines] = useState<DraftLine[]>([blankLine()]);
   const [error, setError] = useState("");
   const suppliers = useLiveQuery(() => db.suppliers.where("businessId").equals(businessId).sortBy("name"), [businessId], []);
-  const orders = useLiveQuery(() => db.purchaseOrders.where("businessId").equals(businessId).reverse().sortBy("createdAt"), [businessId], []);
+  const orders = useLiveQuery(() => db.purchaseOrders.where("businessId").equals(businessId).toArray().then(rows => rows.sort((a,b) => b.createdAt.localeCompare(a.createdAt))), [businessId], []);
   const products = useLiveQuery(() => db.products.where("businessId").equals(businessId).sortBy("name"), [businessId], []);
   const primaryBranchId = branches.find(branch=>branch.is_primary)?.id ?? branches[0]?.id ?? "";
   const branchId = (activeBranchId === "all" ? primaryBranchId : activeBranchId) || undefined;
