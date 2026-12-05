@@ -72,3 +72,11 @@ test("large workspace modules are lazy-loaded", async () => {
   assert.match(app, /lazy\(\(\) => import\("\.\/Inventory"\)\)/);
   assert.match(app, /<Suspense fallback=\{pageFallback\}>/);
 });
+
+test("platform status distinguishes implemented foundations from external services", async () => {
+  const app = await read("../src/App.tsx");
+  assert.match(app, /Progressive web app and automated checks/);
+  assert.match(app, /Notifications and automation/);
+  assert.match(app, /central error monitoring or APM/);
+  assert.match(app, /Scheduled email delivery/);
+});
