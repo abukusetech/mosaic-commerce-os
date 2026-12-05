@@ -15,7 +15,7 @@ const emptyProfile:BusinessProfile={name:"",address:"",contact_email:"",contact_
 const inputDate=()=>new Date().toISOString().slice(0,16);
 
 export default function BusinessAdministration(){
- const {businessId,businessName,defaultCurrency,enabledCurrencies,saveCurrencySettings,branches,createBranch,updateBranch,removeBranch,role,updateBusinessName}=useBusiness();
+ const {businessId,businessName,defaultCurrency,enabledCurrencies,saveCurrencySettings,branches,createBranch,updateBranch,removeBranchFromContext,role,updateBusinessName}=useBusiness();
  const [profile,setProfile]=useState<BusinessProfile>({...emptyProfile,name:businessName});
  const [currencyDraft,setCurrencyDraft]=useState(enabledCurrencies);
  const [defaultDraft,setDefaultDraft]=useState(defaultCurrency);
@@ -143,7 +143,7 @@ export default function BusinessAdministration(){
   if(!supabase||role!=="owner")return;
   if(!window.confirm("Delete this branch? Existing records will be retained and detached from the branch."))return;
   setBusy(true);const {error:deleteError}=await supabase.from("business_branches").delete().eq("business_id",businessId).eq("id",id).eq("is_primary",false);
-  if(deleteError)setError(deleteError.message);else{removeBranch(id);setMessage("Branch deleted. Existing records were not deleted.");}
+  if(deleteError)setError(deleteError.message);else{removeBranchFromContext(id);setMessage("Branch deleted. Existing records were not deleted.");}
   setBusy(false);
  }
  async function addBranch(event:FormEvent){
