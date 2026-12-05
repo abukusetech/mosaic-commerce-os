@@ -38,3 +38,14 @@ test("CI runs platform smoke tests, typecheck and production build", async () =>
   assert.match(workflow, /npm run typecheck/);
   assert.match(workflow, /npm run build/);
 });
+
+test("notification centre covers core merchant alert categories and preferences", async () => {
+  const source = await read("../src/Notifications.tsx");
+  for (const category of ["stock", "customerPayments", "supplierPayments", "procurement", "sales", "expiry", "unusual", "approvals", "summaries"]) {
+    assert.match(source, new RegExp(category));
+  }
+  assert.match(source, /mosaic-notification-preferences:/);
+  assert.match(source, /Notification\.requestPermission/);
+  assert.match(source, /Prepare WhatsApp reminder/);
+  assert.match(source, /Scheduled email delivery/);
+});
