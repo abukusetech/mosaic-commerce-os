@@ -25,6 +25,7 @@ export default function SalesDesk() {
   const [posStatus,setPosStatus]=useState<"paid"|"credit">("paid");
   const [posDiscount,setPosDiscount]=useState("0");
   const [posTax,setPosTax]=useState("0");
+  const [posPromotion,setPosPromotion]=useState("");
   const posCurrency=posCart[0]?.currency ?? defaultCurrency;
   const posSubtotal=posCart.reduce((n,l)=>n+Math.round(l.quantity*l.unitPriceMinor),0);
   const posDiscountMinor=Math.round(Math.max(0,Number(posDiscount)||0)*100);
@@ -84,10 +85,10 @@ export default function SalesDesk() {
           await db.products.update(product.id,{quantity:product.quantity-line.quantity,updatedAt:now,syncStatus:"local"});
           await db.inventoryMovements.add({id:id(),businessId,branchId:product.branchId??branchId,productId:product.id,productName:product.name,type:"sale",quantityDelta:-line.quantity,note:"POS sale "+receiptReference,occurredAt:now,createdAt:now,syncStatus:"local"});
         }
-        await db.entries.add({id:saleId,businessId,branchId,shiftId:openShift?.id,kind:"sale",description:"POS sale · "+posCart.map(l=>l.productName).join(", "),amountMinor:posTotal,subtotalMinor:posSubtotal,discountMinor:posDiscountMinor,taxRateBasisPoints:posTaxBasis,taxMinor:posTaxMinor,receiptReference,currency:posCurrency,createdAt:now,syncStatus:"local",customerId:posCustomer||undefined,paymentMethod:posPayment,paymentStatus:posStatus,saleLines:posCart.map(l=>({productId:l.productId,productName:l.productName,quantity:l.quantity,unitPriceMinor:l.unitPriceMinor}))});
+        await db.entries.add({id:saleId,businessId,branchId,shiftId:openShift?.id,kind:"sale",description:"POS sale · "+posCart.map(l=>l.productName).join(", "),amountMinor:posTotal,subtotalMinor:posSubtotal,discountMinor:posDiscountMinor,taxRateBasisPoints:posTaxBasis,taxMinor:posTaxMinor,receiptReference,currency:posCurrency,createdAt:now,syncStatus:"local",customerId:posCustomer||undefined,paymentMethod:posPayment,paymentStatus:posStatus,promotionLabel:posPromotion.trim()||undefined,saleLines:posCart.map(l=>({productId:l.productId,productName:l.productName,quantity:l.quantity,unitPriceMinor:l.unitPriceMinor}))});
       });
       setMessage("Sale "+receiptReference+" recorded. Receipt is available in the business ledger.");
-      setPosCart([]);setPosCustomer("");setPosDiscount("0");setPosTax("0");
+      setPosCart([]);setPosCustomer("");setPosDiscount("0");setPosTax("0");setPosPromotion("");
     }catch(reason){setError(reason instanceof Error?reason.message:"The POS sale could not be completed.");}
   }
   function addLine(){
@@ -131,6 +132,7 @@ export default function SalesDesk() {
         <div className="form-grid"><label>Customer<select value={posCustomer} onChange={e=>setPosCustomer(e.target.value)}><option value="">Walk-in customer</option>{customers.map(customer=><option key={customer.id} value={customer.id}>{customer.name}</option>)}</select></label><label>Payment method<select value={posPayment} onChange={e=>setPosPayment(e.target.value)}>{["Cash","Mobile money","Card","Bank transfer","Other"].map(x=><option key={x}>{x}</option>)}</select></label></div>
         <div className="form-grid"><label>Payment status<select value={posStatus} onChange={e=>setPosStatus(e.target.value as "paid"|"credit")}><option value="paid">Paid</option><option value="credit">On credit</option></select></label><label>Discount amount<input type="number" min="0" step="0.01" value={posDiscount} onChange={e=>setPosDiscount(e.target.value)}/></label></div>
         <label>Tax rate (%)<input type="number" min="0" max="100" step="0.01" value={posTax} onChange={e=>setPosTax(e.target.value)}/></label>
+        <label>Promotion / voucher reference (optional)<input value={posPromotion} onChange={e=>setPosPromotion(e.target.value)} placeholder="Promotion name or code"/></label>
         <div className="sale-calculation"><div><span>Subtotal</span><strong>{money(posSubtotal,posCurrency)}</strong></div><div><span>Discount</span><strong>−{money(posDiscountMinor,posCurrency)}</strong></div><div><span>Tax</span><strong>{money(posTaxMinor,posCurrency)}</strong></div><div className="sale-calculation-total"><span>Total due</span><strong>{money(posTotal,posCurrency)}</strong></div></div>
         <button className="button button-primary" type="submit" disabled={!posCart.length}>Complete sale</button>
       </form>
@@ -152,7 +154,7 @@ export default function SalesDesk() {
         <div className="sale-calculation"><div><span>Subtotal</span><strong>{money(subtotal,docCurrency)}</strong></div><div><span>Discount</span><strong>−{money(discount,docCurrency)}</strong></div><div><span>Tax</span><strong>{money(tax,docCurrency)}</strong></div><div className="sale-calculation-total"><span>Total</span><strong>{money(total,docCurrency)}</strong></div></div>
         <button className="button button-primary" type="submit" disabled={!lines.length}>Save document</button>
       </form>
-      {docs.length>0&&<div className="entry-list">{docs.map(doc=><div className="entry-row" key={doc.id}><div className="entry-main"><strong>{doc.reference} · {doc.type}</strong><small>{dateLabel(doc.createdAt)} · {doc.status} · {doc.lines.length} lines</small></div><strong>{money(doc.totalMinor,doc.currency)}</strong><button type="button" className="icon-action" aria-label="Print document" onClick={()=>printDocument(doc)}><Printer size={14}/></button></div>)}</div>}
+      {docs.length>0&&<div className="entry-list">{docs.map(doc=><div className="entry-row" key={doc.id}><div className="entry-main"><strong>{doc.reference} · {doc.type}</strong><small>{dateLabel(doc.createdAt)} · {doc.status} · {doc.lines.length} lines</small></div><strong>{money(doc.totalMinor,doc.currency)}</strong><select aria-label={"Update "+doc.reference+" status"} value={doc.status} onChange={e=>void db.salesDocuments.update(doc.id,{status:e.target.value as SalesDocument["status"],updatedAt:new Date().toISOString(),syncStatus:"local"})}><option value="draft">Draft</option><option value="issued">Issued</option><option value="accepted">Accepted</option><option value="converted">Converted</option><option value="cancelled">Cancelled</option></select><button type="button" className="icon-action" aria-label="Print document" onClick={()=>printDocument(doc)}><Printer size={14}/></button></div>)}</div>}
     </section>
     {message&&<p className="sync-message" role="status">{message}</p>}{error&&<p className="form-error" role="alert">{error}</p>}
   </div>;
