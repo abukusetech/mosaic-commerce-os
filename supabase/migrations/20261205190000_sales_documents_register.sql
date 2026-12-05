@@ -1,4 +1,7 @@
 -- Stage 2: quotations, pro forma invoices, sales orders and cash-register shifts.
+alter table public.customers
+  add constraint customers_id_business_id_unique unique (id,business_id);
+
 alter table public.commerce_entries
   add column if not exists shift_id uuid,
   add column if not exists sale_lines jsonb;
@@ -22,7 +25,9 @@ create table if not exists public.sales_documents (
   valid_until date,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint sales_documents_business_reference_unique unique (business_id, reference)
+  constraint sales_documents_business_reference_unique unique (business_id, reference),
+  constraint sales_documents_customer_business_fk foreign key (customer_id,business_id)
+    references public.customers(id,business_id) on delete set null (customer_id)
 );
 
 create table if not exists public.cash_register_shifts (
