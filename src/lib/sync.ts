@@ -1,4 +1,4 @@
-import { db, type Customer, type LocalEntry, type Product, type Supplier, type PurchaseOrder, type InventoryMovement, type SyncQueueItem, type SalesDocument, type CashRegisterShift } from "./db";
+import { db, type Customer, type LocalEntry, type Product, type Supplier, type PurchaseOrder, type InventoryMovement, type SyncQueueItem, type SalesDocument, type CashRegisterShift, type InventoryWarehouse, type InventoryBatch, type InventorySerial, type InventoryTransfer, type StockCount } from "./db";
 import { supabase } from "./supabase";
 
 type RemoteRow = Record<string, unknown>;
@@ -6,6 +6,13 @@ type RemoteRow = Record<string, unknown>;
 const iso = (value: unknown) => typeof value === "string" ? value : new Date().toISOString();
 const number = (value: unknown) => Number(value ?? 0);
 
+function inventoryPayloadToRemote(row: {id:string;businessId:string;branchId?:string;createdAt?:string}) {
+  return { id:row.id, business_id:row.businessId, branch_id:row.branchId??null, payload:row, created_at:row.createdAt??new Date().toISOString(), updated_at:new Date().toISOString() };
+}
+function inventoryPayloadFromRemote<T>(row:RemoteRow):T {
+  const payload=(row.payload&&typeof row.payload==="object"?row.payload:{}) as Record<string,unknown>;
+  return { ...payload, id:String(row.id), businessId:String(row.business_id), branchId:row.branch_id?String(row.branch_id):undefined, syncStatus:"synced" } as T;
+}
 function productToRemote(row: Product, businessId: string) {
   return {
     id: row.id, business_id: businessId, branch_id: row.branchId ?? null, name: row.name, sku: row.sku,
@@ -98,8 +105,9 @@ export async function synchronizeBusiness(businessId: string) {
   if (userError) throw userError;
   if (!user) throw new Error("Sign in before synchronizing business records.");
 
-  const [products, customers, entries, suppliers, orders, movements, documents, shifts, queue] = await Promise.all([
-    db.products.where("businessId").equals(businessId).toArray(), db.customers.where("businessId").equals(businessId).toArray(), db.entries.where("businessId").equals(businessId).toArray(), db.suppliers.where("businessId").equals(businessId).toArray(), db.purchaseOrders.where("businessId").equals(businessId).toArray(), db.inventoryMovements.where("businessId").equals(businessId).toArray(), db.salesDocuments.where("businessId").equals(businessId).toArray(), db.cashShifts.where("businessId").equals(businessId).toArray(), db.syncQueue.where("businessId").equals(businessId).toArray(),
+  const [products, customers, entries, suppliers, orders, movements, documents, shifts, warehouses, batches, serials, transfers, counts, queue] = await Promise.all([
+    db.products.where("businessId").equals(businessId).toArray(), db.customers.where("businessId").equals(businessId).toArray(), db.entries.where("businessId").equals(businessId).toArray(), db.suppliers.where("businessId").equals(businessId).toArray(), db.purchaseOrders.where("businessId").equals(businessId).toArray(), db.inventoryMovements.where("businessId").equals(businessId).toArray(), db.salesDocuments.where("businessId").equals(businessId).toArray(), db.cashShifts.where("businessId").equals(businessId).toArray(),
+    db.inventoryWarehouses.where("businessId").equals(businessId).toArray(), db.inventoryBatches.where("businessId").equals(businessId).toArray(), db.inventorySerials.where("businessId").equals(businessId).toArray(), db.inventoryTransfers.where("businessId").equals(businessId).toArray(), db.stockCounts.where("businessId").equals(businessId).toArray(), db.syncQueue.where("businessId").equals(businessId).toArray(),
   ]);
 
   for (const item of queue) {
@@ -134,6 +142,12 @@ export async function synchronizeBusiness(businessId: string) {
     const {error:salesOpsSchemaError}=await supabase.from("commerce_entries").select("shift_id,sale_lines").limit(1);
     if(salesOpsSchemaError) throw new Error("Apply the MOSAIC sales desk and register migration before syncing POS and shift records. Local data is safe.");
   }
+  let inventoryExtrasUploaded=0;
+  let inventoryExtrasDownloaded=0;
+  const hasPendingInventoryExtras=[...warehouses,...batches,...serials,...transfers,...counts].some(row=>row.syncStatus!=="synced");
+  const inventorySchemaProbe=await supabase.from("inventory_warehouses").select("id").limit(1);
+  const inventoryExtrasReady=!inventorySchemaProbe.error;
+  if(!inventoryExtrasReady&&hasPendingInventoryExtras) throw new Error("Apply the Stage 3 inventory migration before synchronizing warehouses, batches, serial numbers, transfers or stock counts. Your local inventory records are safe.");
   const localDocuments=documents.filter(row=>row.syncStatus!=="synced");
   const localShifts=shifts.filter(row=>row.syncStatus!=="synced");
   const localProducts = products.filter(row => row.syncStatus !== "synced");
@@ -238,9 +252,43 @@ export async function synchronizeBusiness(businessId: string) {
     await db.cashShifts.where("businessId").equals(businessId).filter(row=>row.syncStatus==="synced"&&!remoteShiftIds.has(row.id)).delete();
   });
 
+  if(inventoryExtrasReady){
+    const groups=[
+      {table:"inventory_warehouses",rows:warehouses,dbTable:db.inventoryWarehouses},
+      {table:"inventory_batches",rows:batches,dbTable:db.inventoryBatches},
+      {table:"inventory_serials",rows:serials,dbTable:db.inventorySerials},
+      {table:"inventory_transfers",rows:transfers,dbTable:db.inventoryTransfers},
+      {table:"stock_counts",rows:counts,dbTable:db.stockCounts},
+    ] as const;
+    for(const group of groups){
+      const pending=group.rows.filter(row=>row.syncStatus!=="synced");
+      if(pending.length){
+        const {error}=await supabase.from(group.table).upsert(pending.map(row=>inventoryPayloadToRemote(row)));
+        if(error)throw error;
+        await group.dbTable.bulkPut(pending.map(row=>({...row,syncStatus:"synced" as const})));
+        inventoryExtrasUploaded+=pending.length;
+      }
+    }
+    const remoteExtras=await Promise.all(groups.map(group=>supabase.from(group.table).select("*").eq("business_id",businessId)));
+    for(const result of remoteExtras)if(result.error)throw result.error;
+    await db.transaction("rw",[db.inventoryWarehouses,db.inventoryBatches,db.inventorySerials,db.inventoryTransfers,db.stockCounts],async()=>{
+      for(let i=0;i<groups.length;i++){
+        const group=groups[i];const rows=remoteExtras[i].data??[];
+        const pendingIds=new Set(group.rows.filter(row=>row.syncStatus!=="synced").map(row=>row.id));
+        const remoteIds=new Set(rows.map(row=>String(row.id)));
+        for(const row of rows)if(!pendingIds.has(String(row.id))){
+          const mapped=inventoryPayloadFromRemote<typeof group.rows[number]>(row as RemoteRow);
+          await group.dbTable.put(mapped);
+          inventoryExtrasDownloaded++;
+        }
+        await group.dbTable.where("businessId").equals(businessId).filter(row=>row.syncStatus==="synced"&&!remoteIds.has(row.id)).delete();
+      }
+    });
+  }
+
   return {
-    uploaded: localProducts.length + localCustomers.length + localEntries.length + localSuppliers.length + localOrders.length + localMovements.length + localDocuments.length + localShifts.length,
-    downloaded: (remoteProducts.data?.length ?? 0) + (remoteCustomers.data?.length ?? 0) + (remoteEntries.data?.length ?? 0) + (remoteSuppliers.data?.length ?? 0) + (remoteOrders.data?.length ?? 0) + (remoteMovements.data?.length ?? 0) + (remoteDocuments.data?.length ?? 0) + (remoteShifts.data?.length ?? 0),
+    uploaded: localProducts.length + localCustomers.length + localEntries.length + localSuppliers.length + localOrders.length + localMovements.length + localDocuments.length + localShifts.length + inventoryExtrasUploaded,
+    downloaded: (remoteProducts.data?.length ?? 0) + (remoteCustomers.data?.length ?? 0) + (remoteEntries.data?.length ?? 0) + (remoteSuppliers.data?.length ?? 0) + (remoteOrders.data?.length ?? 0) + (remoteMovements.data?.length ?? 0) + (remoteDocuments.data?.length ?? 0) + (remoteShifts.data?.length ?? 0) + inventoryExtrasDownloaded,
     pendingDeletes: queue.length,
   };
 }
