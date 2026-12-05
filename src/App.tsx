@@ -407,8 +407,8 @@ function Workspace() {
         const saleId = newId();
         const receiptReference = "MOS-" + now.slice(0,10).replace(/-/g,"") + "-" + saleId.slice(0,6).toUpperCase();
         const openShift = await db.cashShifts.where("businessId").equals(businessId).filter(shift => shift.status === "open" && (shift.branchId ?? primaryBranchId) === (saleBranchId ?? primaryBranchId)).first();
-        if (salePayment === "Cash" && !openShift) throw new Error("Open the cash register before recording a cash sale.");
-        if (salePayment === "Cash" && openShift.currency !== saleCurrency) throw new Error("Sale currency must match the open register currency (" + openShift.currency + ").");
+        if (salePayment === "Cash" && saleStatus !== "credit" && !openShift) throw new Error("Open the cash register before recording a cash sale.");
+        if (salePayment === "Cash" && saleStatus !== "credit" && openShift?.currency !== saleCurrency) throw new Error("Sale currency must match the open register currency (" + (openShift?.currency ?? "") + ").");
         await db.entries.add({ id: saleId, businessId, branchId: saleBranchId || undefined, shiftId: openShift?.id, kind: "sale", description: currentProduct ? currentProduct.name + " sale" : "Sale", amountMinor, subtotalMinor: saleSubtotalMinor, discountMinor: saleDiscountMinor, taxRateBasisPoints: saleTaxBasisPoints, taxMinor: saleTaxMinor, promotionLabel: salePromotion.trim() || undefined, receiptReference, currency: saleCurrency, createdAt: now, syncStatus: "local", customerId: customer?.id, productId: currentProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus });
         if (currentProduct) {
           await db.products.update(currentProduct.id, { quantity: currentProduct.quantity - quantity, updatedAt: now, syncStatus: "local" });
