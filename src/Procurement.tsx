@@ -125,13 +125,18 @@ export default function Procurement() {
     const supplier = people.find(person => person.id === order.supplierId);
     if (!window.confirm("Receive all outstanding quantities for " + order.reference + " from " + (supplier?.name ?? "this supplier") + "? Stock levels will increase.")) return;
     const now = new Date().toISOString();
-    await db.transaction("rw", db.products, db.purchaseOrders, db.inventoryMovements, async () => {
+    await db.transaction("rw", [db.products, db.purchaseOrders, db.inventoryMovements, db.inventoryBalances, db.inventoryWarehouses, db.inventoryBatches], async () => {
       for (const line of order.lines) {
         const product = await db.products.get(line.productId);
         if (product) {
           const received = line.quantity - line.receivedQuantity;
           await db.products.update(product.id, { quantity: product.quantity + received, updatedAt: now, syncStatus: "local" });
-          if (received > 0) await db.inventoryMovements.add({ id: makeId(), businessId, branchId: order.branchId ?? branchId, productId: product.id, productName: product.name, type: "purchase", quantityDelta: received, note: "Goods received against " + order.reference, occurredAt: now, createdAt: now, syncStatus: "local" });
+          if(received>0){
+            const defaultWarehouse=(await db.inventoryWarehouses.where("businessId").equals(businessId).toArray()).find(w=>w.isDefault&&(!w.branchId||w.branchId===(order.branchId??branchId)));
+            if(defaultWarehouse){const balance=(await db.inventoryBalances.where("businessId").equals(businessId).toArray()).find(b=>b.productId===product.id&&b.warehouseId===defaultWarehouse.id);if(balance)await db.inventoryBalances.update(balance.id,{quantity:balance.quantity+received,updatedAt:now,syncStatus:"local"});else await db.inventoryBalances.add({id:makeId(),businessId,productId:product.id,warehouseId:defaultWarehouse.id,quantity:received,updatedAt:now,branchId:order.branchId??branchId,syncStatus:"local"});}
+            if(product.trackingMode==="batch")await db.inventoryBatches.add({id:makeId(),businessId,productId:product.id,batchNumber:order.reference+"-"+product.id.slice(0,6).toUpperCase(),quantity:received,receivedAt:now,unitCostMinor:line.unitCostMinor,warehouseId:defaultWarehouse?.id,branchId:order.branchId??branchId,syncStatus:"local"});
+            await db.inventoryMovements.add({ id: makeId(), businessId, branchId: order.branchId ?? branchId, productId: product.id, productName: product.name, type: "purchase", quantityDelta: received, note: "Goods received against " + order.reference, occurredAt: now, createdAt: now, warehouseId:defaultWarehouse?.id, syncStatus: "local" });
+          }
         }
       }
       await db.purchaseOrders.put({ ...order, status: "received", lines: order.lines.map(line => ({ ...line, receivedQuantity: line.quantity })), receivedAt: now, updatedAt: now, syncStatus: "local" });
