@@ -64,6 +64,7 @@ export default function Procurement() {
     if (!validLines.length || validLines.some(line => !line.product || !Number.isFinite(line.quantity) || line.quantity <= 0 || !Number.isFinite(line.cost) || line.cost < 0)) {
       return setError("Choose a product and enter a valid quantity and unit cost for every line.");
     }
+    if (validLines.some(line => line.product && ((line.product.branchId ?? primaryBranchId) || undefined) !== branchId)) return setError("Select the branch that owns the selected products before creating this purchase order.");
     const now = new Date().toISOString();
     const orderLines: PurchaseOrderLine[] = validLines.map(({ product, quantity, cost }) => ({
       productId: product!.id, description: product!.name, unit: product!.unit,
