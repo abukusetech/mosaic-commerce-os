@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type LocalEntry } from "./lib/db";
 import { useBusiness } from "./AuthGate";
@@ -31,7 +31,6 @@ export default function Finance(){
  const primary=branches.find(b=>b.is_primary)?.id??branches[0]?.id??"";
  const rows=useMemo(()=>activeBranchId==="all"?entries:entries.filter(e=>(e.branchId??primary)===activeBranchId),[entries,activeBranchId,primary]);
  const expenses=rows.filter(e=>e.kind==="expense").sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
- const sales=rows.filter(e=>e.kind==="sale"); const refunds=rows.filter(e=>e.kind==="refund"); const supplierPayments=rows.filter(e=>e.kind==="supplier_payment");
  const accountRows=(accounts??[]).filter(a=>!a.archived&&(activeBranchId==="all"||(a.branchId??primary)===activeBranchId));
  const current=rows.filter(e=>e.currency===reportCurrency&&e.createdAt.slice(0,10)>=periodStart&&e.createdAt.slice(0,10)<=periodEnd);
  const revenue=total(current,"sale",reportCurrency)-total(current,"refund",reportCurrency);
