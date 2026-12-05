@@ -148,7 +148,7 @@ begin
   foreach t in array array[
     'products','customers','commerce_entries','suppliers','purchase_orders','inventory_movements',
     'sales_documents','cash_register_shifts','inventory_warehouses','inventory_balances',
-    'inventory_batches','inventory_serials','inventory_transfers','stock_counts','business_operational_records'
+    'inventory_batches','inventory_serials','inventory_transfers','stock_counts','business_operational_records','business_branches','business_exchange_rates'
   ] loop
     execute format('drop trigger if exists mosaic_activity_log on public.%I',t);
     execute format('create trigger mosaic_activity_log after insert or update or delete on public.%I for each row execute function private.capture_business_activity()',t);
@@ -379,3 +379,17 @@ create policy "Sales permission updates shifts" on public.cash_register_shifts
   with check (private.has_business_permission(business_id,'sales.write'));
 create policy "Admins delete cash register shifts" on public.cash_register_shifts
   for delete to authenticated using (private.is_business_admin(business_id));
+
+create or replace function private.capture_business_profile_activity()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  insert into public.business_activity_logs(business_id,actor_id,action,entity,entity_id,metadata)
+  values(new.id,(select auth.uid()),'update','businesses',new.id::text,jsonb_build_object('recorded_at',now()));
+  return new;
+end;
+$$;
+revoke all on function private.capture_business_profile_activity() from public,anon;
+drop trigger if exists mosaic_business_profile_activity on public.businesses;
+create trigger mosaic_business_profile_activity after update on public.businesses
+  for each row execute function private.capture_business_profile_activity();
