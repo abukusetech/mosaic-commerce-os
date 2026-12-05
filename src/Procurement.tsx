@@ -24,17 +24,29 @@ export default function Procurement() {
   const [notes, setNotes] = useState("");
   const [lines, setLines] = useState<DraftLine[]>([blankLine()]);
   const [error, setError] = useState("");
+  const [paymentOrderId, setPaymentOrderId] = useState("");
+  const [paymentAmount, setPaymentAmount] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("Cash");
+  const [paymentNote, setPaymentNote] = useState("");
   const suppliers = useLiveQuery(() => db.suppliers.where("businessId").equals(businessId).sortBy("name"), [businessId], []);
   const orders = useLiveQuery(() => db.purchaseOrders.where("businessId").equals(businessId).toArray().then(rows => rows.sort((a,b) => b.createdAt.localeCompare(a.createdAt))), [businessId], []);
   const products = useLiveQuery(() => db.products.where("businessId").equals(businessId).sortBy("name"), [businessId], []);
+  const ledgerEntries = useLiveQuery(() => db.entries.where("businessId").equals(businessId).toArray(), [businessId], []);
   const primaryBranchId = branches.find(branch=>branch.is_primary)?.id ?? branches[0]?.id ?? "";
   const branchId = (activeBranchId === "all" ? primaryBranchId : activeBranchId) || undefined;
   const inBranch = <T extends {branchId?:string}>(rows:T[]) => activeBranchId === "all" ? rows : rows.filter(row=>(row.branchId ?? primaryBranchId)===activeBranchId);
   const people = inBranch(suppliers ?? []);
   const purchaseOrders = inBranch(orders ?? []);
   const stock = inBranch(products ?? []);
+  const supplierPayments = inBranch((ledgerEntries ?? []).filter(entry => entry.kind === "supplier_payment"));
+  const orderTotalMinor = (order: PurchaseOrder) => order.lines.reduce((sum, line) => sum + Math.round(line.quantity * line.unitCostMinor), 0);
+  const orderPaidMinor = (order: PurchaseOrder) => supplierPayments.filter(payment => payment.purchaseOrderId === order.id).reduce((sum, payment) => sum + payment.amountMinor, 0);
+  const orderDueMinor = (order: PurchaseOrder) => Math.max(0, orderTotalMinor(order) - orderPaidMinor(order));
+  const payableOrders = purchaseOrders.filter(order => order.status === "received" && orderDueMinor(order) > 0);
+  const selectedPaymentOrder = payableOrders.find(order => order.id === paymentOrderId);
   const outstanding = purchaseOrders.filter(order => order.status === "ordered").length;
-  const totalOrdered = useMemo(() => { const totals = new Map<string, number>(); for (const order of purchaseOrders) totals.set(order.currency, (totals.get(order.currency) ?? 0) + order.lines.reduce((sum, line) => sum + Math.round(line.quantity * line.unitCostMinor), 0)); return [...totals].map(([code, amount]) => money(amount, code)).join(" · ") || "—"; }, [purchaseOrders]);
+  const totalOrdered = useMemo(() => { const totals = new Map<string, number>(); for (const order of purchaseOrders) totals.set(order.currency, (totals.get(order.currency) ?? 0) + orderTotalMinor(order)); return [...totals].map(([code, amount]) => money(amount, code)).join(" · ") || "—"; }, [purchaseOrders]);
+  const totalPayables = useMemo(() => { const totals = new Map<string, number>(); for (const order of purchaseOrders) totals.set(order.currency, (totals.get(order.currency) ?? 0) + orderDueMinor(order)); return [...totals].filter(([,amount])=>amount>0).map(([code,amount])=>money(amount,code)).join(" · ") || "—"; }, [purchaseOrders, supplierPayments]);
 
   async function addSupplier(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
