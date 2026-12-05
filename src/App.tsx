@@ -337,6 +337,16 @@ function Workspace() {
     }
     if (!window.confirm("Delete this ledger entry? This action cannot be undone.")) return;
     await db.transaction("rw", db.entries, db.products, db.inventoryMovements, async () => {
+      if (entry.kind === "sale" && entry.saleLines?.length) {
+        for (const line of entry.saleLines) {
+          const product = await db.products.get(line.productId);
+          if (product && product.businessId === businessId) {
+            const now = new Date().toISOString();
+            await db.products.update(product.id, { quantity: product.quantity + line.quantity, updatedAt: now, syncStatus: "local" });
+            await db.inventoryMovements.add({ id: newId(), businessId, branchId: (product.branchId ?? primaryBranchId) || undefined, productId: product.id, productName: product.name, type: "return", quantityDelta: line.quantity, note: "Reversal of deleted POS sale " + entry.id.slice(0,8), occurredAt: now, createdAt: now, syncStatus: "local" });
+          }
+        }
+      }
       if ((entry.kind === "sale" || entry.kind === "refund") && entry.productId && entry.quantity) {
         const product = await db.products.get(entry.productId);
         if (product && product.businessId === businessId) {
