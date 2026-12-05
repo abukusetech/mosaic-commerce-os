@@ -269,7 +269,7 @@ export async function synchronizeBusiness(businessId: string) {
         inventoryExtrasUploaded+=pending.length;
       }
     }
-    const remoteExtras=await Promise.all(groups.map(group=>supabase.from(group.table).select("*").eq("business_id",businessId)));
+    const remoteExtras=await Promise.all(groups.map(group=>supabase!.from(group.table).select("*").eq("business_id",businessId)));
     for(const result of remoteExtras)if(result.error)throw result.error;
     await db.transaction("rw",[db.inventoryWarehouses,db.inventoryBatches,db.inventorySerials,db.inventoryTransfers,db.stockCounts],async()=>{
       for(let i=0;i<groups.length;i++){
@@ -277,7 +277,7 @@ export async function synchronizeBusiness(businessId: string) {
         const pendingIds=new Set(group.rows.filter(row=>row.syncStatus!=="synced").map(row=>row.id));
         const remoteIds=new Set(rows.map(row=>String(row.id)));
         for(const row of rows)if(!pendingIds.has(String(row.id))){
-          const mapped=inventoryPayloadFromRemote<typeof group.rows[number]>(row as RemoteRow);
+          const mapped=inventoryPayloadFromRemote<Record<string,unknown>>(row as RemoteRow);
           await group.dbTable.put(mapped);
           inventoryExtrasDownloaded++;
         }
