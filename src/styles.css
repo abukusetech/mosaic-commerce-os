@@ -2765,3 +2765,223 @@ select:not(.record-form select):not(.auth-form select){
 @media(max-width:390px){
  .report-metrics{grid-template-columns:1fr!important}
 }
+
+
+/* MOSAIC administration suite: consistent compact page architecture */
+.notifications-page,.intelligence-page,.team-page,.security-settings,
+.crm-page,.record-manager-page,.finance-page,.administration-page{
+ display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ gap:16px!important;align-items:start!important;width:100%!important;min-width:0;
+}
+.notifications-page>*,.intelligence-page>*,.team-page>*,.security-settings>*,
+.crm-page>*,.record-manager-page>*,.finance-page>*,.administration-page>*{min-width:0}
+.notifications-page>.panel,.intelligence-page>.panel,.team-page>.panel,
+.security-settings>.panel,.crm-page>.panel,.finance-page>.panel,
+.administration-page>.panel{
+ position:relative;min-width:0;margin:0!important;padding:20px 21px!important;
+ border:1px solid #e3d7cd!important;border-radius:8px!important;
+ background:linear-gradient(145deg,#fffefa 0%,#faf6f0 100%)!important;
+ box-shadow:0 4px 15px rgba(64,27,27,.045)!important;overflow:hidden;
+}
+.notifications-page>.panel:before,.intelligence-page>.panel:before,
+.team-page>.panel:before,.security-settings>.panel:before,.crm-page>.panel:before,
+.finance-page>.panel:before,.administration-page>.panel:before{
+ content:"";position:absolute;top:0;left:0;right:0;height:3px;
+ background:linear-gradient(90deg,#401b1b,#72383d 55%,#ab644b);
+}
+.notifications-page>.panel:first-child,.intelligence-page>.panel:first-child,
+.team-page>.panel:first-child,.security-settings>.panel:first-child,
+.crm-page>.crm-overview-layout,.administration-page>.panel:first-child,
+.finance-page>.finance-section-filter{grid-column:1/-1!important}
+.notifications-page .panel-title,.intelligence-page .panel-title,
+.team-page .panel-title,.security-settings .panel-title,
+.crm-page .panel-title,.finance-page .panel-title,.administration-page .panel-title{
+ display:flex;align-items:center;justify-content:space-between;gap:12px;
+ padding-bottom:12px!important;margin-bottom:13px!important;border-bottom:1px solid #eee5dd;
+}
+.notifications-page .panel-title h2,.intelligence-page .panel-title h2,
+.team-page .panel-title h2,.security-settings .panel-title h2,
+.crm-page .panel-title h2,.finance-page .panel-title h2,
+.administration-page .panel-title h2{
+ font:500 20px/1.2 var(--serif)!important;color:#401b1b;
+}
+.notifications-page .panel-title>svg,.intelligence-page .panel-title>svg,
+.team-page .panel-title>svg,.security-settings .panel-title>svg,
+.crm-page .panel-title>svg,.finance-page .panel-title>svg,
+.administration-page .panel-title>svg{
+ flex:none;width:36px!important;height:36px!important;padding:8px;
+ border:1px solid #ead9ce;border-radius:6px;background:#f5ece4;color:#72383d!important;
+}
+.notifications-page .eyebrow,.intelligence-page .eyebrow,.team-page .eyebrow,
+.security-settings .eyebrow,.crm-page .eyebrow,.finance-page .eyebrow,
+.administration-page .eyebrow,.record-manager-page .eyebrow{
+ font-size:9px!important;letter-spacing:.14em!important;color:#a16a54!important;font-weight:750;
+}
+.notifications-page .muted,.intelligence-page .muted,.team-page .muted,
+.security-settings .muted,.crm-page .muted,.finance-page .muted,
+.administration-page .muted{font-size:10px!important;line-height:1.65!important}
+.notifications-page .notification-preferences{
+ display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;
+}
+.notifications-page .notification-preference{
+ min-width:0;display:flex!important;align-items:center;justify-content:space-between;gap:12px;
+ padding:12px!important;border:1px solid #e8ddd3!important;border-radius:6px!important;background:#f8f4ee!important;
+}
+.notifications-page .notification-preference span{min-width:0}
+.notifications-page .notification-preference strong{font-size:10px!important;color:#493832}
+.notifications-page .notification-preference small{display:block;font-size:9px!important;line-height:1.45;color:#87766c}
+.notifications-page .notification-toolbar,.notifications-page .backup-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.notifications-page .notification-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.notifications-page .notification-item{
+ min-width:0;display:flex;gap:11px;padding:12px!important;margin:0!important;
+ border:1px solid #e9ded4!important;border-radius:6px!important;background:#fffefa!important;
+}
+.notifications-page .notification-icon{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:6px;background:#f3e9e0;color:#72383d}
+.notifications-page .notification-icon svg{width:17px;height:17px}
+.notifications-page .notification-copy{min-width:0}
+.notifications-page .notification-copy strong{font-size:10px!important;color:#493832}
+.notifications-page .notification-copy p{font-size:10px!important;line-height:1.55!important;overflow-wrap:anywhere}
+.notifications-page .summary-periods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.notifications-page .summary-periods>div{min-width:0;padding:13px;border:1px solid #e8ddd3;border-radius:6px;background:#f8f4ee}
+.notifications-page .summary-periods h3{font:500 16px var(--serif);color:#401b1b}
+.notifications-page .summary-periods p{font-size:10px;line-height:1.55}
+.notifications-page>.panel:nth-child(4){grid-column:1/-1}
+.notifications-page .notification-disclaimer{grid-column:1/-1;margin:0!important}
+.intelligence-page .report-controls{
+ display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+ align-items:end;gap:11px!important;padding:13px!important;margin:14px 0!important;
+ border:1px solid #e8ddd3;border-radius:6px;background:#f7f1eb;
+}
+.intelligence-page .report-controls label{min-width:0;display:grid;gap:6px;font-size:10px;font-weight:650;color:#6e5d54}
+.intelligence-page .report-controls select,.intelligence-page input,
+.team-page input,.team-page select,.security-settings input,.security-settings select,
+.crm-page input,.crm-page select,.finance-page input,.finance-page select,
+.administration-page input,.administration-page select,.administration-page textarea{
+ min-width:0;max-width:100%;width:100%;min-height:38px!important;padding:8px 10px!important;
+ border:1px solid #ded2c8!important;border-radius:4px!important;background:#fffefa!important;
+ color:#401b1b;font-size:11px!important;
+}
+.intelligence-page>.panel:first-child .report-metrics{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:9px!important}
+.intelligence-page .intelligence-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px!important;min-width:0}
+.intelligence-page .intelligence-grid>.panel{
+ min-width:0;margin:0!important;padding:18px!important;border:1px solid #e3d7cd!important;
+ border-radius:7px!important;background:#fffefa!important;box-shadow:0 3px 12px rgba(64,27,27,.04)!important;
+}
+.intelligence-page .expense-pie-layout{display:grid;grid-template-columns:minmax(110px,.8fr) minmax(0,1.2fr);gap:12px;align-items:center}
+.intelligence-page .expense-pie{max-width:190px;width:100%;aspect-ratio:1}
+.intelligence-page .expense-legend-row{display:grid;grid-template-columns:9px minmax(0,1fr) auto;gap:7px;align-items:center;padding:7px 0;border-bottom:1px solid #eee5dd}
+.intelligence-page .data-row{min-width:0;gap:10px}
+.intelligence-page .data-row strong{overflow-wrap:anywhere}
+.intelligence-page .bar-chart{min-height:190px}
+.team-page .team-account-id,.team-page .permission-grid,.team-page .data-list{min-width:0}
+.team-page .team-account-id{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px;border:1px solid #e8ddd3;border-radius:6px;background:#f7f1eb}
+.team-page .team-account-id strong{display:block;overflow-wrap:anywhere;font-size:11px}
+.team-page .record-form,.security-settings .record-form,.administration-page .record-form{max-width:none!important;width:100%!important;gap:12px!important}
+.team-page .record-form .form-grid,.security-settings .record-form .form-grid,
+.administration-page .record-form .form-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:11px!important}
+.team-page .record-form label,.security-settings .record-form label,
+.administration-page .record-form label{min-width:0;font-size:10px!important;gap:6px!important}
+.team-page .data-row,.security-settings .data-row,.crm-page .data-row{min-width:0;gap:10px;padding:11px 0!important;border-color:#ebe2d9!important}
+.team-page .team-member-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px}
+.team-page .team-member-actions select{width:auto;max-width:155px}
+.team-page .permission-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+.team-page .permission-item{min-width:0;padding:10px;border:1px solid #e8ddd3;border-radius:5px;background:#f8f4ee;font-size:10px}
+.security-settings .security-status-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:9px!important}
+.security-settings .security-status-grid>div{
+ min-width:0;display:grid!important;grid-template-columns:28px minmax(0,1fr);gap:8px!important;
+ align-items:center;padding:12px!important;border:1px solid #e8ddd3!important;border-radius:6px!important;background:#f8f4ee!important;
+}
+.security-settings .security-status-grid>div>svg{width:24px;height:24px;padding:4px;border-radius:5px;background:#f0e4da;color:#72383d}
+.security-settings .security-status-grid>div>span:nth-child(2){min-width:0}
+.security-settings .security-status-grid strong,.security-settings .security-status-grid small{display:block;overflow-wrap:anywhere}
+.security-settings .security-status-grid strong{font-size:10px}
+.security-settings .security-status-grid small{font-size:9px;line-height:1.4}
+.security-settings .security-status-grid>div>span:last-child{grid-column:2;font-size:9px}
+.crm-page .crm-overview-layout{display:grid!important;grid-template-columns:minmax(0,1.2fr) minmax(260px,.8fr)!important;gap:14px!important;min-width:0}
+.crm-page .crm-overview-layout>.panel{min-width:0;margin:0!important;padding:19px!important;border:1px solid #e3d7cd!important;border-radius:7px!important;background:#fffefa!important}
+.crm-page .analytics-summary{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+.crm-page .analytics-summary>div{min-width:0;padding:11px!important;border:1px solid #e8ddd3!important;border-radius:5px!important;background:#f7f1eb!important}
+.crm-page .analytics-summary strong{overflow-wrap:anywhere;font:500 18px var(--serif)!important;color:#401b1b}
+.crm-page .crm-section-switcher{min-width:0}
+.record-manager-page{grid-template-columns:1fr!important;gap:13px!important}
+.record-manager-page .record-manager-intro{
+ display:flex;justify-content:space-between;align-items:center;gap:18px;padding:20px 22px!important;
+ border:1px solid #e3d7cd;border-radius:8px;background:linear-gradient(135deg,#fffefa,#f7f0e9);
+ box-shadow:0 4px 15px rgba(64,27,27,.04);
+}
+.record-manager-page .record-manager-intro h2{font:500 22px var(--serif);color:#401b1b;margin:5px 0}
+.record-manager-page .record-manager-intro p{max-width:760px;font-size:10px;line-height:1.6;color:#78675e}
+.record-manager-page .record-manager-intro-mark{flex:none;display:grid;justify-items:center;gap:6px;padding:12px;border:1px solid #e8ddd3;border-radius:6px;background:#f7f1eb;color:#72383d;font-size:9px}
+.record-manager-page .record-manager-workspace{display:grid!important;grid-template-columns:205px minmax(240px,.85fr) minmax(300px,1.15fr)!important;gap:12px!important;align-items:stretch!important;min-width:0}
+.record-manager-page .record-manager-categories,.record-manager-page .record-manager-browser,.record-manager-page .record-manager-editor{
+ min-width:0;padding:15px!important;border:1px solid #e3d7cd!important;border-radius:7px!important;background:#fffefa!important;
+}
+.record-manager-page .record-manager-categories{background:#f8f4ee!important}
+.record-manager-page .record-manager-category-group{margin-top:13px}
+.record-manager-page .record-manager-category-group>span{display:block;margin-bottom:6px;font-size:9px;letter-spacing:.1em;color:#9b7664;font-weight:750}
+.record-manager-page .record-manager-category-group button{width:100%;min-height:32px;padding:7px 9px!important;text-align:left;border:0;border-radius:4px;background:transparent;color:#5c4a42;font-size:10px}
+.record-manager-page .record-manager-category-group button.active{background:#401b1b;color:#f2f2eb}
+.record-manager-page .record-manager-list{display:grid;gap:6px;max-height:620px;overflow:auto}
+.record-manager-page .record-manager-item{min-width:0;padding:10px!important;border:1px solid #e9ded4!important;border-radius:5px!important;background:#fffefa!important;text-align:left}
+.record-manager-page .record-manager-item strong,.record-manager-page .record-manager-item small{display:block;overflow-wrap:anywhere}
+.record-manager-page .record-manager-item strong{font-size:10px;color:#493832}
+.record-manager-page .record-manager-item small{margin-top:4px;font-size:8px;color:#87766c}
+.record-manager-page .record-manager-item.selected{border-color:#72383d!important;background:#f7f0e9!important}
+.record-manager-page .record-json-editor{width:100%;max-width:100%;min-height:360px;padding:12px;border:1px solid #ded2c8;border-radius:5px;background:#f8f4ee;font:10px/1.6 ui-monospace,monospace;overflow-wrap:anywhere}
+.finance-page .finance-section-filter{
+ display:flex!important;align-items:center;justify-content:space-between;gap:16px;padding:13px 16px!important;
+ border:1px solid #e3d7cd!important;border-left:4px solid #72383d!important;border-radius:6px!important;background:#f7f1eb!important;
+}
+.finance-page .finance-section-filter label{font-size:10px;font-weight:750;color:#6e5d54}
+.finance-page .finance-section-filter select{width:min(340px,100%)}
+.finance-page>section.panel{min-width:0}
+.finance-page .form-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:11px!important}
+.finance-page .metric-grid.report-metrics{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+.finance-page .metric-grid.report-metrics>.metric{min-width:0;padding:13px!important;border:1px solid #e8ddd3!important;border-radius:5px!important;background:#f7f1eb!important}
+.finance-page .metric-grid.report-metrics strong{font:500 18px var(--serif)!important;overflow-wrap:anywhere;color:#401b1b}
+.finance-page .budget-row{padding:12px!important;margin:9px 0!important;border:1px solid #e8ddd3;border-radius:6px;background:#fffefa}
+.administration-page .record-form>label{display:grid;gap:6px!important}
+.administration-page textarea{min-height:74px!important;resize:vertical}
+.administration-page .record-form>button{justify-self:start}
+.administration-page>.panel:nth-child(1) .record-form .form-grid:nth-of-type(3),
+.administration-page>.panel:nth-child(1) .record-form .form-grid:nth-of-type(4){grid-template-columns:repeat(4,minmax(0,1fr))!important}
+.administration-page>.panel:nth-child(2) .record-form{display:grid;grid-template-columns:1fr;gap:12px}
+.administration-page>.panel:nth-child(3) .record-form .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+@media(max-width:1100px){
+ .record-manager-page .record-manager-workspace{grid-template-columns:190px minmax(0,1fr)!important}
+ .record-manager-page .record-manager-editor{grid-column:1/-1}
+ .intelligence-page>.panel:first-child .report-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .security-settings .security-status-grid{grid-template-columns:1fr!important}
+ .administration-page>.panel:nth-child(1) .record-form .form-grid:nth-of-type(3),
+ .administration-page>.panel:nth-child(1) .record-form .form-grid:nth-of-type(4){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:760px){
+ .notifications-page,.intelligence-page,.team-page,.security-settings,.crm-page,
+ .finance-page,.administration-page{grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+ .notifications-page>.panel,.intelligence-page>.panel,.team-page>.panel,
+ .security-settings>.panel,.crm-page>.panel,.finance-page>.panel,
+ .administration-page>.panel{grid-column:1!important;padding:17px 15px!important}
+ .notifications-page>.panel:nth-child(4),.notifications-page .notification-disclaimer,
+ .notifications-page>.panel:first-child,.intelligence-page>.panel:first-child,
+ .team-page>.panel:first-child,.security-settings>.panel:first-child,
+ .crm-page>.crm-overview-layout,.administration-page>.panel:first-child,
+ .finance-page>.finance-section-filter{grid-column:1!important}
+ .notifications-page .notification-preferences,.notifications-page .notification-list,
+ .notifications-page .summary-periods,.intelligence-page .intelligence-grid,
+ .crm-page .crm-overview-layout{grid-template-columns:1fr!important}
+ .intelligence-page .report-controls{grid-template-columns:1fr!important}
+ .team-page .record-form .form-grid,.security-settings .record-form .form-grid,
+ .administration-page .record-form .form-grid,.finance-page .form-grid{grid-template-columns:1fr!important}
+ .team-page .permission-grid,.finance-page .metric-grid.report-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .record-manager-page .record-manager-workspace{grid-template-columns:1fr!important}
+ .record-manager-page .record-manager-editor{grid-column:1!important}
+ .record-manager-page .record-manager-list{max-height:300px}
+ .record-manager-page .record-manager-intro{align-items:flex-start;flex-direction:column}
+ .finance-page .finance-section-filter{align-items:stretch;flex-direction:column}
+ .finance-page .finance-section-filter select{width:100%}
+}
+@media(max-width:430px){
+ .intelligence-page>.panel:first-child .report-metrics,.team-page .permission-grid,
+ .finance-page .metric-grid.report-metrics{grid-template-columns:1fr!important}
+ .team-page .team-account-id{align-items:flex-start;flex-direction:column}
+}
