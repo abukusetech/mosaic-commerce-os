@@ -126,17 +126,16 @@ test("Stage 17 business profile migration and settings editor are present", asyn
 });
 
 
-test("platform information explains MOSAIC, its available capabilities and current limitations", async () => {
+test("platform information is client-facing and excludes internal diagnostics and engineering limitations", async () => {
   const app = await read("../src/App.tsx");
   assert.match(app, /label: "Platform information"/);
   assert.match(app, /MOSAIC means Merchant Operations, Sales, Analytics & Intelligence Core/);
-  assert.match(app, /Intelligent business onboarding/);
   assert.match(app, /WHAT MOSAIC DOES/);
-  assert.match(app, /CURRENT LIMITATIONS/);
-  assert.match(app, /Sales and point of sale/);
-  assert.match(app, /Customer and supplier management/);
-  assert.match(app, /Financial management and business intelligence/);
-  assert.match(app, /Team access and account security/);
-  assert.match(app, /The Stage 17 business profile migration has been applied/);
-  assert.doesNotMatch(app, /has not been applied to Supabase/);
+  assert.match(app, /One connected view of your business/);
+  assert.match(app, /MADE FOR DIFFERENT BUSINESS MODELS/);
+  assert.doesNotMatch(app, /CURRENT LIMITATIONS/);
+  assert.doesNotMatch(app, /DATABASE STATUS/);
+  assert.doesNotMatch(app, /LOCAL APPLICATION HEALTH/);
+  assert.doesNotMatch(app, /central error monitoring or APM/);
+  assert.doesNotMatch(app, /DiagnosticsPanel/);
 });
