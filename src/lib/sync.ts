@@ -166,6 +166,31 @@ export async function synchronizeBusiness(businessId: string) {
   const localOrders = orders.filter(row => row.syncStatus !== "synced");
   const localMovements = movements.filter(row => row.syncStatus !== "synced");
 
+  // Refuse to overwrite a newer cloud version. The merchant can review the record
+  // locally and deliberately save their chosen version before retrying sync.
+  async function guardAgainstCloudOverwrite(table: string, rows: { id: string; updatedAt?: string; createdAt?: string }[]) {
+    if (!rows.length) return;
+    const { data, error } = await supabase.from(table).select("id,updated_at").eq("business_id", businessId).in("id", rows.map(row => row.id));
+    if (error) throw error;
+    const remote = new Map((data ?? []).map(row => [String(row.id), String(row.updated_at ?? "")]));
+    const conflicts = rows.filter(row => {
+      const cloudUpdated = remote.get(row.id);
+      const localUpdated = row.updatedAt ?? row.createdAt;
+      return !!cloudUpdated && !!localUpdated && Date.parse(cloudUpdated) > Date.parse(localUpdated);
+    });
+    if (conflicts.length) {
+      const examples = conflicts.slice(0, 5).map(row => row.id.slice(0, 8)).join(", ");
+      throw new Error("Synchronization paused to protect newer cloud changes in " + table + " (" + conflicts.length + " conflict(s): " + examples + "). Review and deliberately save the correct version in Record Management, then retry synchronization.");
+    }
+  }
+  await Promise.all([
+    guardAgainstCloudOverwrite("products", localProducts),
+    guardAgainstCloudOverwrite("customers", localCustomers),
+    guardAgainstCloudOverwrite("suppliers", localSuppliers),
+    guardAgainstCloudOverwrite("purchase_orders", localOrders),
+    guardAgainstCloudOverwrite("sales_documents", localDocuments),
+  ]);
+
   if (localProducts.length) {
     const { error } = await supabase.from("products").upsert(localProducts.map(row => productToRemote(row, businessId)));
     if (error) throw error;
