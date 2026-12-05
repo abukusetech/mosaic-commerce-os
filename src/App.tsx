@@ -410,7 +410,14 @@ function Workspace() {
         const openShift = await db.cashShifts.where("businessId").equals(businessId).filter(shift => shift.status === "open" && (shift.branchId ?? primaryBranchId) === (saleBranchId ?? primaryBranchId)).first();
         if (salePayment === "Cash" && saleStatus !== "credit" && !openShift) throw new Error("Open the cash register before recording a cash sale.");
         if (salePayment === "Cash" && saleStatus !== "credit" && openShift?.currency !== saleCurrency) throw new Error("Sale currency must match the open register currency (" + (openShift?.currency ?? "") + ").");
-        await db.entries.add({ id: saleId, businessId, branchId: saleBranchId || undefined, shiftId: openShift?.id, kind: "sale", description: currentProduct ? currentProduct.name + " sale" : "Sale", amountMinor, subtotalMinor: saleSubtotalMinor, discountMinor: saleDiscountMinor, taxRateBasisPoints: saleTaxBasisPoints, taxMinor: saleTaxMinor, promotionLabel: salePromotion.trim() || undefined, receiptReference, currency: saleCurrency, createdAt: now, syncStatus: "local", customerId: customer?.id, productId: currentProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus });
+        let soldSerialIds:string[]|undefined;
+        if(currentProduct?.trackingMode==="serial"){
+          if(!Number.isInteger(quantity))throw new Error("Serial-tracked products must be sold in whole units.");
+          const available=await db.inventorySerials.where("businessId").equals(businessId).filter(serial=>serial.productId===currentProduct.id&&serial.status==="available").toArray();
+          if(available.length<quantity)throw new Error("There are not enough available serial numbers for this sale.");
+          soldSerialIds=available.slice(0,quantity).map(serial=>serial.id);
+        }
+        await db.entries.add({ id: saleId, businessId, branchId: saleBranchId || undefined, shiftId: openShift?.id, kind: "sale", description: currentProduct ? currentProduct.name + " sale" : "Sale", amountMinor, subtotalMinor: saleSubtotalMinor, discountMinor: saleDiscountMinor, taxRateBasisPoints: saleTaxBasisPoints, taxMinor: saleTaxMinor, promotionLabel: salePromotion.trim() || undefined, receiptReference, currency: saleCurrency, createdAt: now, syncStatus: "local", customerId: customer?.id, productId: currentProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus, serialIds:soldSerialIds });
         if (currentProduct) {
           if(currentProduct.trackingMode==="batch"){
             let remaining=quantity;
@@ -419,12 +426,7 @@ function Workspace() {
             if(lots.reduce((sum,batch)=>sum+batch.quantity,0)<quantity)throw new Error("Tracked batch quantities are insufficient for this sale. Receive or reconcile batches first.");
             for(const batch of lots){if(remaining<=0)break;const used=Math.min(batch.quantity,remaining);await db.inventoryBatches.update(batch.id,{quantity:batch.quantity-used,syncStatus:"local"});remaining-=used;}
           }
-          if(currentProduct.trackingMode==="serial"){
-            if(!Number.isInteger(quantity))throw new Error("Serial-tracked products must be sold in whole units.");
-            const available=await db.inventorySerials.where("businessId").equals(businessId).filter(serial=>serial.productId===currentProduct.id&&serial.status==="available").toArray();
-            if(available.length<quantity)throw new Error("There are not enough available serial numbers for this sale.");
-            for(const serial of available.slice(0,quantity))await db.inventorySerials.update(serial.id,{status:"sold",syncStatus:"local"});
-          }
+          if(soldSerialIds?.length){for(const serialId of soldSerialIds)await db.inventorySerials.update(serialId,{status:"sold",syncStatus:"local"});}
           let toAllocate=quantity;
           const balances=await db.inventoryBalances.where("businessId").equals(businessId).filter(balance=>balance.productId===currentProduct.id&&balance.quantity>0).toArray();
           for(const balance of balances){if(toAllocate<=0)break;const used=Math.min(balance.quantity,toAllocate);await db.inventoryBalances.update(balance.id,{quantity:balance.quantity-used,updatedAt:now,syncStatus:"local"});toAllocate-=used;}
