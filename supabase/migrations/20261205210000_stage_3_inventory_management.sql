@@ -25,7 +25,7 @@ create table if not exists public.inventory_warehouses (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
-create table if not exists public.inventory_batches (
+create table if not exists public.inventory_balances (\n  id uuid primary key,\n  business_id uuid not null references public.businesses(id) on delete cascade,\n  branch_id uuid,\n  payload jsonb not null,\n  created_at timestamptz not null default now(),\n  updated_at timestamptz not null default now()\n);\ncreate table if not exists public.inventory_batches (
   id uuid primary key,
   business_id uuid not null references public.businesses(id) on delete cascade,
   branch_id uuid,
@@ -59,7 +59,7 @@ create table if not exists public.stock_counts (
 );
 
 create index if not exists inventory_warehouses_business_idx on public.inventory_warehouses(business_id);
-create index if not exists inventory_batches_business_idx on public.inventory_batches(business_id);
+create index if not exists inventory_balances_business_idx on public.inventory_balances(business_id);\ncreate index if not exists inventory_batches_business_idx on public.inventory_batches(business_id);
 create index if not exists inventory_serials_business_idx on public.inventory_serials(business_id);
 create index if not exists inventory_transfers_business_idx on public.inventory_transfers(business_id);
 create index if not exists stock_counts_business_idx on public.stock_counts(business_id);
@@ -67,7 +67,7 @@ create index if not exists stock_counts_business_idx on public.stock_counts(busi
 do $$
 declare t text;
 begin
-  foreach t in array array['inventory_warehouses','inventory_batches','inventory_serials','inventory_transfers','stock_counts']
+  foreach t in array array['inventory_warehouses','inventory_balances','inventory_batches','inventory_serials','inventory_transfers','stock_counts']
   loop
     execute format('alter table public.%I enable row level security', t);
     execute format('grant select, insert, update, delete on public.%I to authenticated', t);
