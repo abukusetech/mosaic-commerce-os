@@ -212,6 +212,17 @@ function Workspace() {
   const supplierRecords = inBranch(supplierRows ?? []);
   const purchaseOrderRecords = inBranch(purchaseOrderRows ?? []);
   const movementRecords = inBranch(movementRows ?? []);
+  useEffect(() => {
+    if (!primaryBranchId) return;
+    void db.transaction("rw", [db.entries,db.products,db.customers,db.suppliers,db.purchaseOrders,db.inventoryMovements], async () => {
+      await db.entries.filter(row=>!row.branchId).modify({branchId:primaryBranchId,syncStatus:"local"});
+      await db.products.filter(row=>!row.branchId).modify({branchId:primaryBranchId,syncStatus:"local"});
+      await db.customers.filter(row=>!row.branchId).modify({branchId:primaryBranchId,syncStatus:"local"});
+      await db.suppliers.filter(row=>!row.branchId).modify({branchId:primaryBranchId,syncStatus:"local"});
+      await db.purchaseOrders.filter(row=>!row.branchId).modify({branchId:primaryBranchId,syncStatus:"local"});
+      await db.inventoryMovements.filter(row=>!row.branchId).modify({branchId:primaryBranchId,syncStatus:"local"});
+    });
+  }, [primaryBranchId]);
 
   const lowStock = stock.filter(product => product.quantity <= (product.reorderLevel ?? 5));
   const selectedProduct = stock.find(product => product.id === saleProduct);
@@ -394,7 +405,7 @@ function Workspace() {
   }
 
   async function exportBackup() {
-    const payload = { format: "mosaic-backup", version: 1, exportedAt: new Date().toISOString(), data: { entries: records, products: stock, customers: people, suppliers: supplierRecords, purchaseOrders: purchaseOrderRecords, inventoryMovements: movementRecords } };
+    const payload = { format: "mosaic-backup", version: 1, exportedAt: new Date().toISOString(), data: { entries: entries ?? [], products: products ?? [], customers: customers ?? [], suppliers: supplierRows ?? [], purchaseOrders: purchaseOrderRows ?? [], inventoryMovements: movementRows ?? [] } };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
