@@ -129,3 +129,11 @@ test("Stage 17 business profile migration and settings editor are present", asyn
   assert.match(inventory, /Shoes and footwear/);
   assert.match(inventory, /<label>Unit<select/);
 });
+
+
+test("platform status documents Stage 17 onboarding and its unapplied migration prerequisite", async () => {
+  const app = await read("../src/App.tsx");
+  assert.match(app, /Intelligent business onboarding/);
+  assert.match(app, /20261207100000_stage_17_business_onboarding\.sql/);
+  assert.match(app, /has not been applied to Supabase/);
+});
