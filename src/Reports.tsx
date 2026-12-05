@@ -2,14 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Download, ChartNoAxesCombined, FileSpreadsheet, Printer } from "lucide-react";
 import { db } from "./lib/db";
-import { money, dateLabel } from "./lib/format";
+import { money } from "./lib/format";
 import { useBusiness } from "./AuthGate";
 import { supabase } from "./lib/supabase";
 
 type ReportKind = "financial" | "sales" | "expenses" | "customer-receipts" | "credit-sales" | "customers" | "inventory" | "procurement" | "suppliers" | "employee-activity" | "custom";
 type Period = "today" | "yesterday" | "this-week" | "last-week" | "this-month" | "last-month" | "this-year" | "all" | "custom";
 const reportNames: Record<ReportKind,string> = {financial:"Financial statement",sales:"Sales report",expenses:"Expense report","customer-receipts":"Customer receipt report","credit-sales":"Credit sales report",customers:"Customer report",inventory:"Inventory report",procurement:"Procurement report",suppliers:"Supplier report","employee-activity":"Employee activity report",custom:"Custom ledger extract"};
-const periodNames: Record<Period,string> = {today:"Today",yesterday:"Yesterday","this-week":"This week","last-week":"Last week","this-month":"This month","last-month":"Last month","this-year":"This year",all:"All dates"};
+const periodNames: Record<Period,string> = {today:"Today",yesterday:"Yesterday","this-week":"This week","last-week":"Last week","this-month":"This month","last-month":"Last month","this-year":"This year",all:"All dates",custom:"Custom dates"};
 function bounds(period:Period,from:string,to:string){
  const now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
  const monday=(date:Date)=>{const result=new Date(date);result.setDate(result.getDate()-((result.getDay()+6)%7));return result;};
@@ -60,7 +60,7 @@ export default function Reports(){
   return rows.map(row=>[row.createdAt,row.kind,row.description,row.currency,row.amountMinor/100,row.paymentMethod??"",row.paymentStatus??"",row.category??"",row.customerId??"",row.supplierId??""]);
  },[kind,customers,products,suppliers,orders,selectedEntries,sales,expenses,payments,activity,inBranch,inRange]);
  const reportHeaders=kind==="employee-activity"?["Occurred at","Actor user ID","Action","Entity","Entity ID","Metadata"]:kind==="customers"?["Customer","Phone","Email","Address","Loyalty points","Created"]:kind==="inventory"?["Product","SKU","Category","Quantity","Unit","Reorder level","Unit cost","Unit price","Currency","Stock status"]:kind==="suppliers"?["Supplier","Contact","Phone","Email","Address","Created"]:kind==="procurement"?["PO reference","Supplier ID","Status","Approval","Currency","Order value","Created","Received"]:["Date","Type","Description","Currency","Amount","Payment method","Payment status","Category","Customer ID","Supplier ID"];
- const financialSummary=[["Gross sales",total(sales)],["Customer receipts",total(payments)],["Expenses",total(expenses)],["Refunds",total(refunds)],["Supplier payments",total(supplierPayments)]];
+ const financialSummary: [string,number][]=[["Gross sales",total(sales)],["Customer receipts",total(payments)],["Expenses",total(expenses)],["Refunds",total(refunds)],["Supplier payments",total(supplierPayments)]];
  const exportReport=()=>downloadCsv("mosaic-"+kind+"-"+period+"-"+currency.toLowerCase()+".csv",reportHeaders,reportRows);
  const printReport=()=>window.print();
  const recordCount=reportRows.length;
