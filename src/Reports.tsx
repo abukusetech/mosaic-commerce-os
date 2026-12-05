@@ -28,12 +28,14 @@ function csvCell(value: string | number) {
   return '"' + text.replace(/"/g, '""') + '"';
 }
 export default function Reports() {
-  const { enabledCurrencies, defaultCurrency } = useBusiness();
+  const { businessId, enabledCurrencies, defaultCurrency, branches, activeBranchId } = useBusiness();
   const [period, setPeriod] = useState<Period>("this-week");
   const [currency, setCurrency] = useState(defaultCurrency);
-  const entries = useLiveQuery(() => db.entries.orderBy("createdAt").reverse().toArray(), [], []) ?? [];
+  const entries = useLiveQuery(() => db.entries.where("businessId").equals(businessId).reverse().sortBy("createdAt"), [businessId], []) ?? [];
+  const primaryBranchId = branches.find(branch => branch.is_primary)?.id ?? branches[0]?.id ?? "";
+  const branchEntries = useMemo(() => activeBranchId === "all" ? entries : entries.filter(entry => (entry.branchId ?? primaryBranchId) === activeBranchId), [entries, activeBranchId, primaryBranchId]);
   const range = useMemo(() => bounds(period), [period]);
-  const filtered = useMemo(() => entries.filter(entry => entry.currency === currency && new Date(entry.createdAt) >= range.from && new Date(entry.createdAt) <= range.to), [entries, currency, range]);
+  const filtered = useMemo(() => branchEntries.filter(entry => entry.currency === currency && new Date(entry.createdAt) >= range.from && new Date(entry.createdAt) <= range.to), [branchEntries, currency, range]);
   const sales = filtered.filter(entry => entry.kind === "sale");
   const expenses = filtered.filter(entry => entry.kind === "expense");
   const payments = filtered.filter(entry => entry.kind === "payment");
@@ -43,13 +45,13 @@ export default function Reports() {
     const currentStart = new Date(today); currentStart.setDate(currentStart.getDate() - 6);
     const previousStart = new Date(today); previousStart.setDate(previousStart.getDate() - 13);
     const previousEnd = new Date(today); previousEnd.setDate(previousEnd.getDate() - 7); previousEnd.setHours(23, 59, 59, 999);
-    const matchingSales = entries.filter(entry => entry.kind === "sale" && entry.currency === currency);
+    const matchingSales = branchEntries.filter(entry => entry.kind === "sale" && entry.currency === currency);
     const currentSales = matchingSales.filter(entry => new Date(entry.createdAt) >= currentStart && new Date(entry.createdAt) <= now);
     const currentTotal = currentSales.reduce((sum, entry) => sum + entry.amountMinor, 0);
     const previousTotal = matchingSales.filter(entry => new Date(entry.createdAt) >= previousStart && new Date(entry.createdAt) <= previousEnd).reduce((sum, entry) => sum + entry.amountMinor, 0);
     const activeDays = new Set(currentSales.map(entry => new Date(entry.createdAt).toDateString())).size;
     return { currentTotal, previousTotal, projectedWeek: currentTotal, activeDays, change: previousTotal > 0 ? ((currentTotal - previousTotal) / previousTotal) * 100 : null };
-  }, [entries, currency]);
+  }, [branchEntries, currency]);
   const totalSales = sales.reduce((sum, entry) => sum + entry.amountMinor, 0);
   const totalExpenses = expenses.reduce((sum, entry) => sum + entry.amountMinor, 0);
   const paidSales = sales.filter(entry => entry.paymentStatus !== "credit").reduce((sum, entry) => sum + entry.amountMinor, 0);
