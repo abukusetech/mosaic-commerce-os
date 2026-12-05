@@ -176,6 +176,9 @@ function Workspace() {
   const [saleQuantity, setSaleQuantity] = useState("1");
   const [salePayment, setSalePayment] = useState("Cash");
   const [saleStatus, setSaleStatus] = useState<"paid" | "credit">("paid");
+  const [saleDiscount, setSaleDiscount] = useState("0");
+  const [saleTaxRate, setSaleTaxRate] = useState("0");
+  const [salePromotion, setSalePromotion] = useState("");
   const [returnSaleId, setReturnSaleId] = useState("");
   const [returnAmount, setReturnAmount] = useState("");
   const [returnQuantity, setReturnQuantity] = useState("");
@@ -233,6 +236,11 @@ function Workspace() {
 
   const lowStock = stock.filter(product => product.quantity <= (product.reorderLevel ?? 5));
   const selectedProduct = stock.find(product => product.id === saleProduct);
+  const saleSubtotalMinor = Math.round(Math.max(0, Number(saleAmount) || 0) * 100);
+  const saleDiscountMinor = Math.round(Math.max(0, Number(saleDiscount) || 0) * 100);
+  const saleTaxBasisPoints = Math.round(Math.max(0, Number(saleTaxRate) || 0) * 100);
+  const saleTaxMinor = Math.round(Math.max(0, saleSubtotalMinor - saleDiscountMinor) * saleTaxBasisPoints / 10000);
+  const saleTotalMinor = Math.max(0, saleSubtotalMinor - saleDiscountMinor) + saleTaxMinor;
   const returnableSales = records.filter(entry => entry.kind === "sale").sort((a,b) => b.createdAt.localeCompare(a.createdAt));
   const selectedReturnSale = returnableSales.find(entry => entry.id === returnSaleId);
   const linkedReturns = selectedReturnSale ? records.filter(entry => entry.kind === "refund" && entry.relatedEntryId === selectedReturnSale.id) : [];
@@ -294,7 +302,7 @@ function Workspace() {
     const escape=(value:string)=>value.replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]||ch));
     const popup=window.open("","_blank","width=720,height=800");
     if(!popup){fail("Allow pop-ups to print receipts.");return;}
-    popup.document.write(`<!doctype html><html><head><title>MOSAIC receipt</title><style>body{font:14px Arial,sans-serif;color:#241a18;padding:36px;max-width:560px;margin:auto}.brand{font-size:26px;font-weight:800;letter-spacing:5px;color:#401B1B}.muted{color:#716765;font-size:12px}.rule{border:0;border-top:1px solid #ddd;margin:22px 0}.line{display:flex;justify-content:space-between;gap:20px;margin:12px 0}.total{font-size:20px;font-weight:700}.status{padding:10px;background:#f2f2eb;margin-top:20px}@media print{button{display:none}}</style></head><body><div class="brand">MOSAIC</div><p class="muted">${escape(businessName)}</p><hr class="rule"><h2>SALES RECEIPT</h2><div class="line"><span>Receipt reference</span><strong>${escape(entry.id.slice(0,8).toUpperCase())}</strong></div><div class="line"><span>Date</span><strong>${escape(new Date(entry.createdAt).toLocaleString())}</strong></div><div class="line"><span>Customer</span><strong>${escape(customer?.name||"Walk-in customer")}</strong></div><div class="line"><span>Payment method</span><strong>${escape(entry.paymentMethod||"Not specified")}</strong></div><hr class="rule"><div class="line"><span>${escape(entry.description)}</span><strong>${escape(money(entry.amountMinor,entry.currency))}</strong></div><hr class="rule"><div class="line total"><span>Total</span><strong>${escape(money(entry.amountMinor,entry.currency))}</strong></div><div class="status">${entry.paymentStatus==="credit"?"OUTSTANDING / ON CREDIT":"PAID"}</div><p class="muted" style="text-align:center;margin-top:35px">Thank you for your business.</p><button onclick="window.print()">Print receipt</button><script>window.onload=()=>window.print()</script></body></html>`);
+    popup.document.write(`<!doctype html><html><head><title>MOSAIC receipt</title><style>body{font:14px Arial,sans-serif;color:#241a18;padding:36px;max-width:560px;margin:auto}.brand{font-size:26px;font-weight:800;letter-spacing:5px;color:#401B1B}.muted{color:#716765;font-size:12px}.rule{border:0;border-top:1px solid #ddd;margin:22px 0}.line{display:flex;justify-content:space-between;gap:20px;margin:12px 0}.total{font-size:20px;font-weight:700}.status{padding:10px;background:#f2f2eb;margin-top:20px}@media print{button{display:none}}</style></head><body><div class="brand">MOSAIC</div><p class="muted">${escape(businessName)}</p><hr class="rule"><h2>SALES RECEIPT</h2><div class="line"><span>Receipt reference</span><strong>${escape(entry.receiptReference || entry.id.slice(0,8).toUpperCase())}</strong></div><div class="line"><span>Date</span><strong>${escape(new Date(entry.createdAt).toLocaleString())}</strong></div><div class="line"><span>Customer</span><strong>${escape(customer?.name||"Walk-in customer")}</strong></div><div class="line"><span>Payment method</span><strong>${escape(entry.paymentMethod||"Not specified")}</strong></div><hr class="rule"><div class="line"><span>${escape(entry.description)}</span><strong>${escape(money(entry.subtotalMinor ?? entry.amountMinor,entry.currency))}</strong></div>${entry.discountMinor ? `<div class="line"><span>Discount${entry.promotionLabel ? " · "+escape(entry.promotionLabel) : ""}</span><strong>−${escape(money(entry.discountMinor,entry.currency))}</strong></div>` : ""}${entry.taxMinor ? `<div class="line"><span>Tax${entry.taxRateBasisPoints ? " · "+(entry.taxRateBasisPoints/100).toFixed(2)+"%" : ""}</span><strong>${escape(money(entry.taxMinor,entry.currency))}</strong></div>` : ""}<hr class="rule"><div class="line total"><span>Total</span><strong>${escape(money(entry.amountMinor,entry.currency))}</strong></div><div class="status">${entry.paymentStatus==="credit"?"OUTSTANDING / ON CREDIT":"PAID"}</div><p class="muted" style="text-align:center;margin-top:35px">Thank you for your business.</p><button onclick="window.print()">Print receipt</button><script>window.onload=()=>window.print()</script></body></html>`);
     popup.document.close();
   }
 
@@ -352,8 +360,11 @@ function Workspace() {
   }
   async function recordSale(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
-    const amount = Number(saleAmount); const quantity = Number(saleQuantity);
-    if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(quantity) || quantity <= 0) return fail("Enter a valid sale amount and quantity.");
+    const amountMinor = saleTotalMinor; const quantity = Number(saleQuantity);
+    if (!Number.isFinite(Number(saleAmount)) || saleSubtotalMinor <= 0 || !Number.isFinite(quantity) || quantity <= 0) return fail("Enter a valid sale amount and quantity.");
+    if (saleDiscountMinor > saleSubtotalMinor) return fail("The discount cannot exceed the sale subtotal.");
+    if (!Number.isFinite(Number(saleTaxRate)) || Number(saleTaxRate) > 100) return fail("Enter a tax rate between 0 and 100 percent.");
+    if (!Number.isFinite(Number(saleDiscount)) || Number(saleDiscount) < 0) return fail("Enter a valid discount amount.");
     if (saleStatus === "credit" && !saleCustomer) return fail("Choose the customer who is receiving this credit sale.");
     const customer = people.find(person => person.id === saleCustomer);
     try {
@@ -364,7 +375,9 @@ function Workspace() {
         if (currentProduct && currentProduct.quantity < quantity) throw new Error("There is not enough stock for this sale. Available: " + currentProduct.quantity + " " + currentProduct.unit + ".");
         if (currentProduct && selectedBranchId !== "all" && (currentProduct.branchId ?? primaryBranchId) !== selectedBranchId) throw new Error("The selected product belongs to another branch. Change the branch or select a product from this branch.");
         const saleBranchId = currentProduct?.branchId ?? (selectedBranchId === "all" ? customer?.branchId ?? primaryBranchId : selectedBranchId);
-        await db.entries.add({ id: newId(), businessId, branchId: saleBranchId || undefined, kind: "sale", description: currentProduct ? currentProduct.name + " sale" : "Sale", amountMinor: Math.round(amount * 100), currency: saleCurrency, createdAt: now, syncStatus: "local", customerId: customer?.id, productId: currentProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus });
+        const saleId = newId();
+        const receiptReference = "MOS-" + now.slice(0,10).replace(/-/g,"") + "-" + saleId.slice(0,6).toUpperCase();
+        await db.entries.add({ id: saleId, businessId, branchId: saleBranchId || undefined, kind: "sale", description: currentProduct ? currentProduct.name + " sale" : "Sale", amountMinor, subtotalMinor: saleSubtotalMinor, discountMinor: saleDiscountMinor, taxRateBasisPoints: saleTaxBasisPoints, taxMinor: saleTaxMinor, promotionLabel: salePromotion.trim() || undefined, receiptReference, currency: saleCurrency, createdAt: now, syncStatus: "local", customerId: customer?.id, productId: currentProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus });
         if (currentProduct) {
           await db.products.update(currentProduct.id, { quantity: currentProduct.quantity - quantity, updatedAt: now, syncStatus: "local" });
           await db.inventoryMovements.add({ id: newId(), businessId, branchId: currentProduct.branchId ?? primaryBranchId, productId: currentProduct.id, productName: currentProduct.name, type: "sale", quantityDelta: -quantity, note: "Sale recorded", occurredAt: now, createdAt: now, syncStatus: "local" });
@@ -373,7 +386,7 @@ function Workspace() {
     } catch (reason) {
       return fail(reason instanceof Error ? reason.message : "The sale could not be recorded.");
     }
-    setSaleAmount(""); setSaleProduct(""); setSaleCustomer(""); setSaleQuantity("1"); setSaleStatus("paid");
+    setSaleAmount(""); setSaleProduct(""); setSaleCustomer(""); setSaleQuantity("1"); setSaleStatus("paid"); setSaleDiscount("0"); setSaleTaxRate("0"); setSalePromotion("");
     setSection("overview");
   }
   async function recordReturn(event: FormEvent<HTMLFormElement>) {
@@ -660,6 +673,9 @@ function Workspace() {
       {section === "sales" && <section className="panel form-panel"><div className="panel-title"><div><span className="eyebrow">TRANSACTION ENTRY</span><h2>New sale</h2></div><ShoppingBag/></div><form className="record-form" onSubmit={recordSale}>
         <label>Product<select value={saleProduct} onChange={event => setSaleProduct(event.target.value)}><option value="">Sale without catalogue item</option>{stock.map(product => <option key={product.id} value={product.id}>{product.name} · {product.quantity} {product.unit} available</option>)}</select></label>
         <div className="form-grid"><label>Quantity<input type="number" min="0.001" step="0.001" value={saleQuantity} onChange={event => setSaleQuantity(event.target.value)}/></label><label>Sale amount<select value={saleCurrency} onChange={event => setSaleCurrency(event.target.value)}>{enabledCurrencies.map(code => <option key={code}>{code}</option>)}</select><input type="number" min="0.01" step="0.01" required value={saleAmount} onChange={event => setSaleAmount(event.target.value)} placeholder="0.00"/></label></div>
+        <div className="form-grid"><label>Discount amount ({saleCurrency})<input type="number" min="0" max={saleAmount || undefined} step="0.01" value={saleDiscount} onChange={event=>setSaleDiscount(event.target.value)}/></label><label>Tax rate (%)<input type="number" min="0" max="100" step="0.01" value={saleTaxRate} onChange={event=>setSaleTaxRate(event.target.value)}/></label></div>
+        <label>Promotion / discount reference (optional)<input value={salePromotion} onChange={event=>setSalePromotion(event.target.value)} placeholder="e.g. Weekend offer or voucher code"/></label>
+        <div className="sale-calculation"><div><span>Subtotal</span><strong>{money(saleSubtotalMinor,saleCurrency)}</strong></div><div><span>Discount</span><strong>−{money(saleDiscountMinor,saleCurrency)}</strong></div><div><span>Tax</span><strong>{money(saleTaxMinor,saleCurrency)}</strong></div><div className="sale-calculation-total"><span>Total due</span><strong>{money(saleTotalMinor,saleCurrency)}</strong></div></div>
         <label>Customer<select value={saleCustomer} onChange={event => setSaleCustomer(event.target.value)}><option value="">Walk-in customer</option>{people.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>
         <div className="form-grid"><label>Payment method<select value={salePayment} onChange={event => setSalePayment(event.target.value)}>{["Cash","Mobile money","Card","Bank transfer","Other"].map(method => <option key={method}>{method}</option>)}</select></label><label>Payment status<select value={saleStatus} onChange={event => setSaleStatus(event.target.value as "paid" | "credit")}><option value="paid">Paid in full</option><option value="credit">On credit / unpaid</option></select></label></div>
         <p className="form-hint">When a catalogue product is selected, its stock quantity will be reduced after the sale is saved.</p><button className="button button-primary" type="submit"><Plus size={16}/> Save sale</button>
