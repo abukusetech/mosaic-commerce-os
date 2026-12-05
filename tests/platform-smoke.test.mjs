@@ -50,19 +50,10 @@ test("notification centre covers core merchant alert categories and preferences"
   assert.match(source, /Scheduled email delivery/);
 });
 
-test("client diagnostics are local, bounded and redact common secrets", async () => {
-  const source = await read("../src/lib/monitoring.ts");
-  assert.match(source, /MAX_EVENTS = 50/);
-  assert.match(source, /localStorage\.setItem/);
-  assert.match(source, /redacted token/);
-  assert.match(source, /redacted email/);
-  assert.doesNotMatch(source, /fetch\s*\(/);
-});
-
-test("workspace exposes notification and diagnostics pages", async () => {
+test("workspace exposes notifications without exposing internal diagnostics", async () => {
   const app = await read("../src/App.tsx");
   assert.match(app, /section === "notifications"/);
-  assert.match(app, /<DiagnosticsPanel\/>/);
+  assert.doesNotMatch(app, /DiagnosticsPanel/);
   assert.match(app, /notifications: "Notifications and automation"/);
 });
 
@@ -73,15 +64,19 @@ test("large workspace modules are lazy-loaded", async () => {
   assert.match(app, /<Suspense fallback=\{pageFallback\}>/);
 });
 
-test("platform status distinguishes implemented foundations from external services", async () => {
+test("platform information is client-facing and excludes internal diagnostics and engineering limitations", async () => {
   const app = await read("../src/App.tsx");
-  assert.match(app, /Progressive web app and automated checks/);
-  assert.match(app, /Notifications and automation/);
-  assert.match(app, /central error monitoring or APM/);
-  const notifications = await read("../src/Notifications.tsx");
-  assert.match(notifications, /Scheduled email delivery/);
+  assert.match(app, /label: "Platform information"/);
+  assert.match(app, /MOSAIC means Merchant Operations, Sales, Analytics & Intelligence Core/);
+  assert.match(app, /WHAT MOSAIC DOES/);
+  assert.match(app, /One connected view of your business/);
+  assert.match(app, /Made for different business models|MADE FOR DIFFERENT BUSINESS MODELS/);
+  assert.doesNotMatch(app, /CURRENT LIMITATIONS/);
+  assert.doesNotMatch(app, /DATABASE STATUS/);
+  assert.doesNotMatch(app, /LOCAL APPLICATION HEALTH/);
+  assert.doesNotMatch(app, /central error monitoring or APM/);
+  assert.doesNotMatch(app, /DiagnosticsPanel/);
 });
-
 test("browser alerts wait for initial business data before notifying", async () => {
   const source = await read("../src/Notifications.tsx");
   assert.match(source, /const dataReady =/);
