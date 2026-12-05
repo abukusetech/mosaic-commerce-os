@@ -43,7 +43,7 @@ function entryToRemote(row: LocalEntry, businessId: string) {
   return {
     id: row.id, business_id: businessId, branch_id: row.branchId ?? null, kind: row.kind, description: row.description,
     amount_minor: row.amountMinor, currency: row.currency, created_at: row.createdAt,
-    customer_id: row.customerId ?? null, product_id: row.productId ?? null, ...(row.relatedEntryId ? { related_entry_id: row.relatedEntryId } : {}),
+    customer_id: row.customerId ?? null, product_id: row.productId ?? null, ...(row.relatedEntryId ? { related_entry_id: row.relatedEntryId } : {}), ...(row.supplierId ? { supplier_id: row.supplierId } : {}), ...(row.purchaseOrderId ? { purchase_order_id: row.purchaseOrderId } : {}),
     quantity: row.quantity ?? null, payment_method: row.paymentMethod ?? null,
     payment_status: row.paymentStatus ?? null,
   };
@@ -71,6 +71,8 @@ function entryFromRemote(row: RemoteRow): LocalEntry {
     syncStatus: "synced", branchId: row.branch_id ? String(row.branch_id) : undefined, customerId: row.customer_id ? String(row.customer_id) : undefined,
     productId: row.product_id ? String(row.product_id) : undefined,
     relatedEntryId: row.related_entry_id ? String(row.related_entry_id) : undefined,
+    supplierId: row.supplier_id ? String(row.supplier_id) : undefined,
+    purchaseOrderId: row.purchase_order_id ? String(row.purchase_order_id) : undefined,
     quantity: row.quantity == null ? undefined : number(row.quantity),
     paymentMethod: row.payment_method ? String(row.payment_method) : undefined,
     paymentStatus: row.payment_status as LocalEntry["paymentStatus"],
@@ -105,9 +107,9 @@ export async function synchronizeBusiness(businessId: string) {
     await db.syncQueue.delete(item.id);
   }
 
-  if (entries.some(row => row.kind === "refund" && row.syncStatus !== "synced")) {
-    const { error: returnsSchemaError } = await supabase.from("commerce_entries").select("related_entry_id").limit(1);
-    if (returnsSchemaError) throw new Error("Apply the MOSAIC sales returns migration before synchronizing refunds. Your local return records are safe.");
+  if (entries.some(row => (row.kind === "refund" || row.kind === "supplier_payment") && row.syncStatus !== "synced")) {
+    const { error: returnsSchemaError } = await supabase.from("commerce_entries").select("related_entry_id,supplier_id,purchase_order_id").limit(1);
+    if (returnsSchemaError) throw new Error("Apply the MOSAIC Stage 2 sales returns and supplier payments migration before synchronizing returns or supplier payments. Your local records are safe.");
   }
 
   const localProducts = products.filter(row => row.syncStatus !== "synced");
