@@ -733,3 +733,19 @@ button{font:inherit}
   .intelligence-page>.panel:first-child>.metric-grid.report-metrics{grid-template-columns:minmax(0,1fr)}
 }
 
+/* Business intelligence expense category pie */
+.expense-intelligence-panel{min-width:0;overflow:hidden}
+.expense-pie-layout{display:grid;grid-template-columns:minmax(170px,220px) minmax(0,1fr);align-items:center;gap:26px;min-width:0;padding:20px 4px 8px}
+.expense-pie{width:min(100%,210px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;margin:0 auto;box-shadow:inset 0 0 0 1px rgba(64,27,27,.08)}
+.expense-pie-centre{width:58%;aspect-ratio:1;border-radius:50%;background:#fffdfa;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center;padding:8px;box-shadow:0 1px 8px rgba(64,27,27,.08)}
+.expense-pie-centre small{font-size:10px;color:#776b66}
+.expense-pie-centre strong{font-size:clamp(13px,1.4vw,18px);line-height:1.2;color:#401B1B;overflow-wrap:anywhere}
+.expense-pie-legend{display:grid;gap:0;min-width:0}
+.expense-legend-row{display:grid;grid-template-columns:10px minmax(70px,1fr) auto auto;align-items:center;gap:9px;padding:10px 0;border-bottom:1px solid #eee8e3;min-width:0}
+.expense-legend-row:last-child{border-bottom:0}
+.expense-legend-swatch{width:9px;height:9px;border-radius:2px}
+.expense-legend-name{font-size:12px;color:#554541;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.expense-legend-row strong{font-size:12px;color:#401B1B;white-space:nowrap}
+.expense-legend-row small{font-size:11px;color:#887a73;text-align:right;min-width:42px}
+@media(max-width:560px){.expense-pie-layout{grid-template-columns:minmax(0,1fr);gap:18px}.expense-pie{width:190px}.expense-legend-row{grid-template-columns:10px minmax(60px,1fr) auto auto}}
+
