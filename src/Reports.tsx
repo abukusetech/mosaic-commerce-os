@@ -1,113 +1,83 @@
 import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Download, ChartNoAxesCombined, FileSpreadsheet } from "lucide-react";
+import { Download, ChartNoAxesCombined, FileSpreadsheet, Printer } from "lucide-react";
 import { db } from "./lib/db";
 import { money, dateLabel } from "./lib/format";
 import { useBusiness } from "./AuthGate";
 
-type Period = "today" | "yesterday" | "this-week" | "last-week" | "this-month" | "last-month";
-const periodNames: Record<Period, string> = {
-  today: "Today", yesterday: "Yesterday", "this-week": "This week",
-  "last-week": "Last week", "this-month": "This month", "last-month": "Last month"
-};
-function bounds(period: Period) {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const monday = (date: Date) => { const result = new Date(date); result.setDate(result.getDate() - ((result.getDay() + 6) % 7)); return result; };
-  let from = new Date(today), to = new Date(today);
-  if (period === "yesterday") { from.setDate(from.getDate() - 1); to = new Date(from); }
-  if (period === "this-week") from = monday(today);
-  if (period === "last-week") { to = monday(today); to.setDate(to.getDate() - 1); from = monday(to); }
-  if (period === "this-month") from = new Date(today.getFullYear(), today.getMonth(), 1);
-  if (period === "last-month") { from = new Date(today.getFullYear(), today.getMonth() - 1, 1); to = new Date(today.getFullYear(), today.getMonth(), 0); }
-  to.setHours(23, 59, 59, 999);
-  return { from, to };
+type ReportKind = "financial" | "sales" | "expenses" | "customers" | "inventory" | "procurement" | "suppliers";
+type Period = "today" | "yesterday" | "this-week" | "last-week" | "this-month" | "last-month" | "this-year" | "all";
+const reportNames: Record<ReportKind,string> = {financial:"Financial statement",sales:"Sales report",expenses:"Expense report",customers:"Customer report",inventory:"Inventory report",procurement:"Procurement report",suppliers:"Supplier report"};
+const periodNames: Record<Period,string> = {today:"Today",yesterday:"Yesterday","this-week":"This week","last-week":"Last week","this-month":"This month","last-month":"Last month","this-year":"This year",all:"All dates"};
+function bounds(period:Period,from:string,to:string){
+ const now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+ const monday=(date:Date)=>{const result=new Date(date);result.setDate(result.getDate()-((result.getDay()+6)%7));return result;};
+ let start=new Date(0),end=new Date(8640000000000000);
+ if(period!=="all"){start=new Date(today);end=new Date(today);}
+ if(period==="yesterday"){start.setDate(start.getDate()-1);end=new Date(start);}
+ if(period==="this-week")start=monday(today);
+ if(period==="last-week"){end=monday(today);end.setDate(end.getDate()-1);start=monday(end);}
+ if(period==="this-month")start=new Date(today.getFullYear(),today.getMonth(),1);
+ if(period==="last-month"){start=new Date(today.getFullYear(),today.getMonth()-1,1);end=new Date(today.getFullYear(),today.getMonth(),0);}
+ if(period==="this-year")start=new Date(today.getFullYear(),0,1);
+ if(period==="custom"){start=new Date(from+"T00:00:00");end=new Date(to+"T23:59:59.999");}
+ if(period!=="all"&&period!=="custom")end.setHours(23,59,59,999);
+ return {from:start,to:end};
 }
-function csvCell(value: string | number) {
-  const text = String(value);
-  return '"' + text.replace(/"/g, '""') + '"';
+function safeCsv(value:unknown){let text=String(value??"");if(/^[=+@\\-\\t\\r]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"';}
+function downloadCsv(name:string,headers:string[],rows:(string|number)[][]){
+ const csv=[headers,...rows].map(row=>row.map(safeCsv).join(",")).join("\r\n");
+ const url=URL.createObjectURL(new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"}));
+ const anchor=document.createElement("a");anchor.href=url;anchor.download=name;anchor.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-export default function Reports() {
-  const { businessId, enabledCurrencies, defaultCurrency, branches, activeBranchId } = useBusiness();
-  const [period, setPeriod] = useState<Period>("this-week");
-  const [currency, setCurrency] = useState(defaultCurrency);
-  const entries = useLiveQuery(() => db.entries.where("businessId").equals(businessId).toArray().then(rows => rows.sort((a,b) => b.createdAt.localeCompare(a.createdAt))), [businessId], []) ?? [];
-  const primaryBranchId = branches.find(branch => branch.is_primary)?.id ?? branches[0]?.id ?? "";
-  const branchEntries = useMemo(() => activeBranchId === "all" ? entries : entries.filter(entry => (entry.branchId ?? primaryBranchId) === activeBranchId), [entries, activeBranchId, primaryBranchId]);
-  const range = useMemo(() => bounds(period), [period]);
-  const filtered = useMemo(() => branchEntries.filter(entry => entry.currency === currency && new Date(entry.createdAt) >= range.from && new Date(entry.createdAt) <= range.to), [branchEntries, currency, range]);
-  const sales = filtered.filter(entry => entry.kind === "sale");
-  const expenses = filtered.filter(entry => entry.kind === "expense");
-  const payments = filtered.filter(entry => entry.kind === "payment");
-  const refunds = filtered.filter(entry => entry.kind === "refund");
-  const supplierPayments = filtered.filter(entry => entry.kind === "supplier_payment");
-  const totalSales = sales.reduce((sum, entry) => sum + entry.amountMinor, 0);
-  const totalExpenses = expenses.reduce((sum, entry) => sum + entry.amountMinor, 0);
-  const paidSales = sales.filter(entry => entry.paymentStatus !== "credit").reduce((sum, entry) => sum + entry.amountMinor, 0);
-  const creditSales = sales.filter(entry => entry.paymentStatus === "credit").reduce((sum, entry) => sum + entry.amountMinor, 0);
-  const customerPayments = payments.reduce((sum, entry) => sum + entry.amountMinor, 0);
-  const totalRefunds = refunds.reduce((sum, entry) => sum + entry.amountMinor, 0);
-  const totalSupplierPayments = supplierPayments.reduce((sum, entry) => sum + entry.amountMinor, 0);
-  const netMovement = totalSales - totalExpenses - totalRefunds - totalSupplierPayments;
-  const days = useMemo(() => {
-    const output: { key: string; label: string; amount: number }[] = [];
-    for (let day = new Date(range.from); day <= range.to; day.setDate(day.getDate() + 1)) {
-      const date = new Date(day);
-      const key = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
-      const amount = sales.filter(entry => new Date(entry.createdAt).toDateString() === date.toDateString()).reduce((sum, entry) => sum + entry.amountMinor, 0);
-      output.push({ key, label: new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric" }).format(date), amount });
-    }
-    return output;
-  }, [range, sales]);
-  const max = Math.max(1, ...days.map(day => day.amount));
-
-  function exportCsv() {
-    const rows = [
-      ["MOSAIC business report", periodNames[period], currency],
-      ["From", range.from.toISOString(), "To", range.to.toISOString()],
-      [],
-      ["Date", "Record type", "Description", "Currency", "Amount", "Payment method", "Payment status"],
-      ...filtered.map(entry => [new Date(entry.createdAt).toISOString(), entry.kind, entry.description, entry.currency, (entry.amountMinor / 100).toFixed(2), entry.paymentMethod ?? "", entry.paymentStatus ?? ""])
-    ];
-    const content = rows.map(row => row.map(value => csvCell(value ?? "")).join(",")).join(String.fromCharCode(13, 10));
-    const blob = new Blob([content], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = "mosaic-report-" + period + "-" + currency.toLowerCase() + ".csv";
-    anchor.click();
-    URL.revokeObjectURL(url);
-  }
-
-  return <div className="reports-page">
-    <section className="panel">
-      <div className="panel-title"><div><span className="eyebrow">MANAGEMENT INFORMATION</span><h2>Financial performance</h2></div><ChartNoAxesCombined/></div>
-      <p className="muted">A period-based view of recorded sales, expenses and customer receipts. Figures are calculated from saved ledger entries, not estimates.</p>
-      <div className="report-controls">
-        <label className="reports-period-filter">Reporting period<select value={period} onChange={event => setPeriod(event.target.value as Period)}>{(Object.keys(periodNames) as Period[]).map(key => <option key={key} value={key}>{periodNames[key]}</option>)}</select></label>
-        <label>Currency<select value={currency} onChange={event => setCurrency(event.target.value)}>{[...new Set([...enabledCurrencies, ...entries.map(entry => entry.currency)])].map(code => <option key={code}>{code}</option>)}</select></label>
-      </div>
-      <div className="report-period"><span>{range.from.toLocaleDateString()} – {range.to.toLocaleDateString()}</span><button className="button button-outline" type="button" onClick={exportCsv}><Download size={15}/> Export CSV</button></div>
-    </section>
-    <div className="metric-grid report-metrics">
-      <div className="metric"><span>Gross recorded sales</span><strong>{money(totalSales, currency)}</strong><small>{sales.length} sales</small></div>
-      <div className="metric"><span>Recorded expenses</span><strong>{money(totalExpenses, currency)}</strong><small>{expenses.length} expenses</small></div>
-      <div className="metric"><span>Sales returns / refunds</span><strong>{money(totalRefunds, currency)}</strong><small>{refunds.length} returned transactions</small></div>
-      <div className="metric"><span>Supplier payments</span><strong>{money(totalSupplierPayments, currency)}</strong><small>{supplierPayments.length} payable settlements</small></div>
-      <div className="metric"><span>Customer payments received</span><strong>{money(customerPayments, currency)}</strong><small>{payments.length} payment records</small></div>
-      <div className="metric"><span>Sales less expenses, refunds and supplier payments</span><strong>{money(netMovement, currency)}</strong><small>Before cost of goods and other adjustments</small></div>
-    </div>
-    <section className="panel">
-      <div className="panel-title"><div><span className="eyebrow">DAILY SALES</span><h2>{periodNames[period]}</h2></div><span className="chart-unit">{currency}</span></div>
-      {totalSales > 0 ? <div className="bar-chart report-chart" role="img" aria-label={periodNames[period] + " daily sales"}>{days.map(day => <div className="bar-column" key={day.key}><span className="bar-value">{day.amount ? money(day.amount, currency) : "—"}</span><div className="bar-track"><div className="bar-fill" style={{ height: (day.amount / max * 100) + "%" }}/></div><small>{day.label}</small></div>)}</div> : <div className="chart-empty"><FileSpreadsheet/><p>No sales recorded in this period.</p></div>}
-    </section>
-    <div className="metric-grid report-metrics report-metrics-secondary">
-      <div className="metric"><span>Paid sales</span><strong>{money(paidSales, currency)}</strong><small>Sales marked paid</small></div>
-      <div className="metric"><span>Credit sales</span><strong>{money(creditSales, currency)}</strong><small>Sales marked outstanding</small></div>
-    </div>
-    <section className="panel">
-      <div className="panel-title"><div><span className="eyebrow">TRANSACTION DETAIL</span><h2>Report entries</h2></div><span className="chart-unit">{filtered.length} records</span></div>
-      {!filtered.length ? <div className="empty-state compact-empty"><p>No ledger records match this period and currency.</p></div> : <div className="data-list">{filtered.map(entry => <div className="data-row" key={entry.id}><div><strong>{entry.description}</strong><small>{entry.kind.toUpperCase()} · {dateLabel(entry.createdAt)}{entry.paymentMethod ? " · " + entry.paymentMethod : ""}{entry.paymentStatus === "credit" ? " · On credit" : ""}</small></div><strong className={entry.kind === "expense" ? "expense-amount" : ""}>{entry.kind === "expense" ? "−" : entry.kind === "payment" ? "+" : ""}{money(entry.amountMinor, entry.currency)}</strong></div>)}</div>}
-    </section>
-  </div>;
+export default function Reports(){
+ const {businessId,enabledCurrencies,defaultCurrency,branches,activeBranchId}=useBusiness();
+ const [kind,setKind]=useState<ReportKind>("financial"),[period,setPeriod]=useState<Period>("this-week"),[currency,setCurrency]=useState(defaultCurrency);
+ const [from,setFrom]=useState(new Date(Date.now()-6*86400000).toISOString().slice(0,10)),[to,setTo]=useState(new Date().toISOString().slice(0,10));
+ const entries=useLiveQuery(()=>db.entries.where("businessId").equals(businessId).toArray(),[businessId],[])??[];
+ const products=useLiveQuery(()=>db.products.where("businessId").equals(businessId).toArray(),[businessId],[])??[];
+ const customers=useLiveQuery(()=>db.customers.where("businessId").equals(businessId).toArray(),[businessId],[])??[];
+ const suppliers=useLiveQuery(()=>db.suppliers.where("businessId").equals(businessId).toArray(),[businessId],[])??[];
+ const orders=useLiveQuery(()=>db.purchaseOrders.where("businessId").equals(businessId).toArray(),[businessId],[])??[];
+ const range=useMemo(()=>bounds(period,from,to),[period,from,to]);
+ const primaryBranch=branches.find(item=>item.is_primary)?.id??branches[0]?.id??"";
+ const inBranch=(row:{branchId?:string})=>activeBranchId==="all"||(row.branchId??primaryBranch)===activeBranchId;
+ const inRange=(date:string)=>{const value=new Date(date);return value>=range.from&&value<=range.to;};
+ const selectedEntries=entries.filter(row=>inBranch(row)&&row.currency===currency&&inRange(row.createdAt));
+ const sales=selectedEntries.filter(row=>row.kind==="sale"),expenses=selectedEntries.filter(row=>row.kind==="expense"),payments=selectedEntries.filter(row=>row.kind==="payment"),refunds=selectedEntries.filter(row=>row.kind==="refund"),supplierPayments=selectedEntries.filter(row=>row.kind==="supplier_payment");
+ const total=(rows:typeof entries)=>rows.reduce((sum,row)=>sum+row.amountMinor,0);
+ const reportRows=useMemo(()=>{
+  if(kind==="customers")return customers.filter(inBranch).map(row=>[row.name,row.phone,row.email??"",row.address??"",row.loyaltyPoints??0,row.createdAt]);
+  if(kind==="inventory")return products.filter(inBranch).map(row=>[row.name,row.sku,row.category??"",row.quantity,row.unit,row.reorderLevel??5,row.costMinor/100,row.priceMinor/100,row.currency,row.quantity<=(row.reorderLevel??5)?"Reorder":"In stock"]);
+  if(kind==="suppliers")return suppliers.filter(inBranch).map(row=>[row.name,row.contactName,row.phone,row.email,row.address,row.createdAt]);
+  if(kind==="procurement")return orders.filter(inBranch).filter(row=>inRange(row.createdAt)).map(row=>[row.reference,row.supplierId,row.status,row.approvalStatus??"pending",row.currency,row.lines.reduce((sum,line)=>sum+line.quantity*line.unitCostMinor,0)/100,row.createdAt,row.receivedAt??""]);
+  const rows=kind==="sales"?sales:kind==="expenses"?expenses:kind==="financial"?selectedEntries:[];
+  return rows.map(row=>[row.createdAt,row.kind,row.description,row.currency,row.amountMinor/100,row.paymentMethod??"",row.paymentStatus??"",row.category??"",row.customerId??"",row.supplierId??""]);
+ },[kind,customers,products,suppliers,orders,selectedEntries,sales,expenses,inBranch,inRange]);
+ const reportHeaders=kind==="customers"?["Customer","Phone","Email","Address","Loyalty points","Created"]:kind==="inventory"?["Product","SKU","Category","Quantity","Unit","Reorder level","Unit cost","Unit price","Currency","Stock status"]:kind==="suppliers"?["Supplier","Contact","Phone","Email","Address","Created"]:kind==="procurement"?["PO reference","Supplier ID","Status","Approval","Currency","Order value","Created","Received"]:["Date","Type","Description","Currency","Amount","Payment method","Payment status","Category","Customer ID","Supplier ID"];
+ const financialSummary=[["Gross sales",total(sales)],["Customer receipts",total(payments)],["Expenses",total(expenses)],["Refunds",total(refunds)],["Supplier payments",total(supplierPayments)]];
+ const exportReport=()=>downloadCsv("mosaic-"+kind+"-"+period+"-"+currency.toLowerCase()+".csv",reportHeaders,reportRows);
+ const printReport=()=>window.print();
+ const recordCount=reportRows.length;
+ return <div className="reports-page report-builder">
+  <section className="panel report-builder-controls">
+   <div className="panel-title"><div><span className="eyebrow">MANAGEMENT INFORMATION</span><h2>Reports and exports</h2></div><ChartNoAxesCombined/></div>
+   <p className="muted">Build operational reports from records saved in this business workspace. Reports respect the active branch and selected reporting period.</p>
+   <div className="report-controls report-builder-grid">
+    <label>Report type<select value={kind} onChange={e=>setKind(e.target.value as ReportKind)}>{Object.entries(reportNames).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+    <label>Reporting period<select value={period} onChange={e=>setPeriod(e.target.value as Period)}>{Object.entries(periodNames).map(([key,label])=><option key={key} value={key}>{label}</option>)}<option value="custom">Custom dates</option></select></label>
+    {["financial","sales","expenses","procurement"].includes(kind)&&<label>Currency<select value={currency} onChange={e=>setCurrency(e.target.value)}>{[...new Set([...enabledCurrencies,...entries.map(row=>row.currency)])].map(code=><option key={code}>{code}</option>)}</select></label>}
+    {period==="custom"&&<><label>From<input type="date" value={from} max={to} onChange={e=>setFrom(e.target.value)}/></label><label>To<input type="date" value={to} min={from} onChange={e=>setTo(e.target.value)}/></label></>}
+   </div>
+   <div className="report-period"><span>{range.from.getTime()===0?"All dates":range.from.toLocaleDateString()} – {range.to.getTime()>8640000000000000-1?"Present":range.to.toLocaleDateString()} · {recordCount} records</span><div className="backup-actions"><button className="button button-outline" type="button" onClick={exportReport}><Download size={15}/> Export CSV</button><button className="button button-primary" type="button" onClick={printReport}><Printer size={15}/> Print / Save PDF</button></div></div>
+  </section>
+  {kind==="financial"&&<><div className="metric-grid report-metrics">{financialSummary.map(([label,value])=><div className="metric" key={label}><span>{label}</span><strong>{money(value,currency)}</strong></div>)}</div><section className="panel"><div className="panel-title"><div><span className="eyebrow">FINANCIAL POSITION</span><h2>Recorded cash movement</h2></div><span className="chart-unit">{currency}</span></div><p className="muted">Net movement is sales less expenses, refunds and supplier payments. It is not a statutory profit figure and excludes cost of goods, opening balances and non-cash adjustments.</p><div className="metric"><span>Net recorded movement</span><strong>{money(total(sales)-total(expenses)-total(refunds)-total(supplierPayments),currency)}</strong></div></section></>}
+  {kind==="sales"&&<div className="metric-grid report-metrics"><div className="metric"><span>Recorded sales</span><strong>{money(total(sales),currency)}</strong><small>{sales.length} transactions</small></div><div className="metric"><span>Paid sales</span><strong>{money(total(sales.filter(row=>row.paymentStatus!=="credit")),currency)}</strong></div><div className="metric"><span>Credit sales</span><strong>{money(total(sales.filter(row=>row.paymentStatus==="credit")),currency)}</strong></div><div className="metric"><span>Customer receipts</span><strong>{money(total(payments),currency)}</strong></div></div>}
+  {kind==="expenses"&&<div className="metric-grid report-metrics"><div className="metric"><span>Recorded expenses</span><strong>{money(total(expenses),currency)}</strong><small>{expenses.length} records</small></div><div className="metric"><span>Average expense</span><strong>{money(expenses.length?Math.round(total(expenses)/expenses.length):0,currency)}</strong></div></div>}
+  {kind==="inventory"&&<div className="metric-grid report-metrics"><div className="metric"><span>Products</span><strong>{reportRows.length}</strong></div><div className="metric"><span>Low stock</span><strong>{products.filter(inBranch).filter(row=>row.quantity<=(row.reorderLevel??5)).length}</strong></div><div className="metric"><span>Units on hand</span><strong>{products.filter(inBranch).reduce((sum,row)=>sum+row.quantity,0).toLocaleString()}</strong></div></div>}
+  <section className="panel report-table-panel"><div className="panel-title"><div><span className="eyebrow">REPORT DETAIL</span><h2>{reportNames[kind]}</h2></div><span className="chart-unit">{recordCount} rows</span></div>
+   {!reportRows.length?<div className="chart-empty"><FileSpreadsheet/><p>No records match this report and its current filters.</p></div>:<div className="table-scroll"><table className="report-data-table"><thead><tr>{reportHeaders.map(header=><th key={header}>{header}</th>)}</tr></thead><tbody>{reportRows.map((row,index)=><tr key={index}>{row.map((cell,col)=><td key={col}>{String(cell??"")}</td>)}</tr>)}</tbody></table></div>}
+  </section>
+  <p className="muted report-disclaimer">Reports are generated from locally stored business records. Synchronize before using another device. PDF output uses your browser's print dialog. Employee activity and scheduled delivery require separate audited cloud reporting services and are not represented as available here.</p>
+ </div>;
 }
