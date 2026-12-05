@@ -837,3 +837,11 @@ button{font:inherit}
 .notification-copy .button{justify-self:start;min-height:35px;margin-top:5px}
 .notification-disclaimer{margin:15px 0 30px}
 @media(max-width:700px){.notification-preferences,.summary-periods{grid-template-columns:1fr}.notification-toolbar{align-items:flex-start;flex-direction:column}.notification-item{gap:10px}.notification-copy{overflow-wrap:anywhere}}
+
+/* Local diagnostics */
+.app-error{min-height:100vh;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:12px;padding:48px;max-width:760px;margin:auto;color:var(--wine)}
+.app-error h1{font:500 clamp(32px,5vw,48px)/1.15 var(--serif);margin:0}
+.app-error p{font-size:13px;line-height:1.8;color:var(--muted);margin:0 0 12px}
+.diagnostics-metrics{margin-top:20px}
+.diagnostics-panel .data-row small{overflow-wrap:anywhere;line-height:1.6}
+@media(max-width:600px){.app-error{padding:28px}}
