@@ -45,7 +45,7 @@ function entryToRemote(row: LocalEntry, businessId: string) {
     amount_minor: row.amountMinor, currency: row.currency, created_at: row.createdAt,
     customer_id: row.customerId ?? null, product_id: row.productId ?? null, ...(row.relatedEntryId ? { related_entry_id: row.relatedEntryId } : {}), ...(row.supplierId ? { supplier_id: row.supplierId } : {}), ...(row.purchaseOrderId ? { purchase_order_id: row.purchaseOrderId } : {}),
     quantity: row.quantity ?? null, payment_method: row.paymentMethod ?? null,
-    payment_status: row.paymentStatus ?? null,
+    payment_status: row.paymentStatus ?? null, receipt_reference: row.receiptReference ?? null, subtotal_minor: row.subtotalMinor ?? null, discount_minor: row.discountMinor ?? null, tax_rate_basis_points: row.taxRateBasisPoints ?? null, tax_minor: row.taxMinor ?? null, promotion_label: row.promotionLabel ?? null,
   };
 }
 function productFromRemote(row: RemoteRow): Product {
@@ -75,7 +75,7 @@ function entryFromRemote(row: RemoteRow): LocalEntry {
     purchaseOrderId: row.purchase_order_id ? String(row.purchase_order_id) : undefined,
     quantity: row.quantity == null ? undefined : number(row.quantity),
     paymentMethod: row.payment_method ? String(row.payment_method) : undefined,
-    paymentStatus: row.payment_status as LocalEntry["paymentStatus"],
+    paymentStatus: row.payment_status as LocalEntry["paymentStatus"], receiptReference: row.receipt_reference ? String(row.receipt_reference) : undefined, subtotalMinor: row.subtotal_minor == null ? undefined : number(row.subtotal_minor), discountMinor: row.discount_minor == null ? undefined : number(row.discount_minor), taxRateBasisPoints: row.tax_rate_basis_points == null ? undefined : number(row.tax_rate_basis_points), taxMinor: row.tax_minor == null ? undefined : number(row.tax_minor), promotionLabel: row.promotion_label ? String(row.promotion_label) : undefined,
   };
 }
 
@@ -105,6 +105,11 @@ export async function synchronizeBusiness(businessId: string) {
     const { error } = await supabase.from(item.table).delete().eq("id", item.recordId).eq("business_id", businessId);
     if (error) throw error;
     await db.syncQueue.delete(item.id);
+  }
+
+  if (entries.some(row => row.kind === "sale" && row.syncStatus !== "synced" && !!row.receiptReference)) {
+    const { error: pricingSchemaError } = await supabase.from("commerce_entries").select("receipt_reference,subtotal_minor,discount_minor,tax_rate_basis_points,tax_minor,promotion_label").limit(1);
+    if (pricingSchemaError) throw new Error("Apply the MOSAIC sales pricing and receipt reference migration before synchronizing new sales. Your local records are safe.");
   }
 
   if (entries.some(row => (row.kind === "refund" || row.kind === "supplier_payment") && row.syncStatus !== "synced")) {
