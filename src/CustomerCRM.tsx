@@ -90,12 +90,16 @@ export default function CustomerCRM({ businessId, branchId, primaryBranchId, cur
       </section>
       <section className="panel crm-section-switcher">
         <div className="customer-workspace-heading">
-          <span className="eyebrow">CUSTOMER WORKSPACE</span>
+          <label htmlFor="customer-section-select">CUSTOMER WORKSPACE</label>
           <p>Choose the customer area you want to manage.</p>
         </div>
-        <nav className="customer-workspace-tabs" aria-label="Customer workspace">
-          {([{value:"directory",label:"Directory & analytics"},{value:"groups",label:"Groups"},{value:"loyalty",label:"Loyalty"},{value:"pricing",label:"Customer pricing"},{value:"communications",label:"Communications"}] as const).map(item=><button key={item.value} type="button" className={tab===item.value?"active":""} aria-current={tab===item.value?"page":undefined} onClick={()=>{setTab(item.value);clear();}}>{item.label}</button>)}
-        </nav>
+        <select id="customer-section-select" aria-label="Customer workspace section" value={tab} onChange={event=>{setTab(event.target.value as typeof tab);clear();}}>
+          <option value="directory">Directory & analytics</option>
+          <option value="groups">Groups</option>
+          <option value="loyalty">Loyalty</option>
+          <option value="pricing">Customer pricing</option>
+          <option value="communications">Communications</option>
+        </select>
       </section>
     </div>
     {error&&<p className="form-error" role="alert">{error}</p>}{message&&<p className="sync-message" role="status">{message}</p>}
