@@ -10,7 +10,7 @@ function productToRemote(row: Product, businessId: string) {
   return {
     id: row.id, business_id: businessId, branch_id: row.branchId ?? null, name: row.name, sku: row.sku,
     quantity: row.quantity, reorder_level: row.reorderLevel ?? 5, unit: row.unit, cost_minor: row.costMinor,
-    price_minor: row.priceMinor, currency: row.currency,
+    price_minor: row.priceMinor, currency: row.currency, barcode: row.barcode ?? null, category: row.category ?? null, brand: row.brand ?? null, specifications: row.specifications ?? null, variations: row.variations ?? [], tracking_mode: row.trackingMode ?? "none",
     created_at: row.createdAt, updated_at: row.updatedAt,
   };
 }
@@ -54,7 +54,7 @@ function productFromRemote(row: RemoteRow): Product {
     quantity: number(row.quantity), reorderLevel: number(row.reorder_level ?? 5), unit: String(row.unit ?? "units"),
     costMinor: number(row.cost_minor), priceMinor: number(row.price_minor),
     currency: String(row.currency ?? "USD"), createdAt: iso(row.created_at),
-    updatedAt: iso(row.updated_at), branchId: row.branch_id ? String(row.branch_id) : undefined, syncStatus: "synced",
+    updatedAt: iso(row.updated_at), branchId: row.branch_id ? String(row.branch_id) : undefined, barcode: row.barcode ? String(row.barcode) : undefined, category: row.category ? String(row.category) : undefined, brand: row.brand ? String(row.brand) : undefined, specifications: row.specifications ? String(row.specifications) : undefined, variations: Array.isArray(row.variations) ? row.variations as string[] : [], trackingMode: (row.tracking_mode as Product["trackingMode"]) ?? "none", syncStatus: "synced",
   };
 }
 function customerFromRemote(row: RemoteRow): Customer {
