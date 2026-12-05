@@ -200,12 +200,12 @@ function Workspace() {
   const importRef = useRef<HTMLInputElement>(null);
   useEffect(() => { setSaleCurrency(defaultCurrency); setExpenseCurrency(defaultCurrency); setProductCurrency(defaultCurrency); setPaymentCurrency(defaultCurrency); setCurrencyDraft(enabledCurrencies); setDefaultCurrencyDraft(defaultCurrency); }, [defaultCurrency, enabledCurrencies]);
 
-  const entries = useLiveQuery(() => db.entries.orderBy("createdAt").reverse().toArray(), [], []);
-  const products = useLiveQuery(() => db.products.orderBy("name").toArray(), [], []);
-  const customers = useLiveQuery(() => db.customers.orderBy("name").toArray(), [], []);
-  const supplierRows = useLiveQuery(() => db.suppliers.orderBy("name").toArray(), [], []);
-  const purchaseOrderRows = useLiveQuery(() => db.purchaseOrders.orderBy("createdAt").reverse().toArray(), [], []);
-  const movementRows = useLiveQuery(() => db.inventoryMovements.orderBy("occurredAt").reverse().toArray(), [], []);
+  const entries = useLiveQuery(() => db.entries.where("businessId").equals(businessId).reverse().sortBy("createdAt"), [businessId], []);
+  const products = useLiveQuery(() => db.products.where("businessId").equals(businessId).sortBy("name"), [businessId], []);
+  const customers = useLiveQuery(() => db.customers.where("businessId").equals(businessId).sortBy("name"), [businessId], []);
+  const supplierRows = useLiveQuery(() => db.suppliers.where("businessId").equals(businessId).sortBy("name"), [businessId], []);
+  const purchaseOrderRows = useLiveQuery(() => db.purchaseOrders.where("businessId").equals(businessId).reverse().sortBy("createdAt"), [businessId], []);
+  const movementRows = useLiveQuery(() => db.inventoryMovements.where("businessId").equals(businessId).reverse().sortBy("occurredAt"), [businessId], []);
   const primaryBranchId = branches.find(branch=>branch.is_primary)?.id ?? branches[0]?.id ?? "";
   const branchScope = selectedBranchId === "all" ? "" : selectedBranchId;
   const inBranch = <T extends {branchId?:string}>(rows:T[]) => branchScope ? rows.filter(row=>(row.branchId ?? primaryBranchId)===branchScope) : rows;
@@ -216,7 +216,7 @@ function Workspace() {
   useEffect(() => {
     if (!primaryBranchId) return;
     void db.transaction("rw", [db.entries,db.products,db.customers,db.suppliers,db.purchaseOrders,db.inventoryMovements], async () => {
-      await db.entries.filter(row=>!row.branchId).modify({branchId:primaryBranchId,syncStatus:"local"});
+      await db.entries.filter(row=>row.businessId===businessId&&!row.branchId).modify({branchId:primaryBranchId,syncStatus:"local"});
       await db.products.filter(row=>!row.branchId).modify({branchId:primaryBranchId,syncStatus:"local"});
       await db.customers.filter(row=>!row.branchId).modify({branchId:primaryBranchId,syncStatus:"local"});
       await db.suppliers.filter(row=>!row.branchId).modify({branchId:primaryBranchId,syncStatus:"local"});
@@ -313,12 +313,12 @@ function Workspace() {
         if (product) {
           const now = new Date().toISOString();
           await db.products.update(product.id, { quantity: product.quantity + entry.quantity, updatedAt: now, syncStatus: "local" });
-          await db.inventoryMovements.add({ id: newId(), branchId: (product.branchId ?? primaryBranchId) || undefined, productId: product.id, productName: product.name, type: "return", quantityDelta: entry.quantity, note: "Reversal of deleted sale " + entry.id.slice(0, 8), occurredAt: now, createdAt: now, syncStatus: "local" });
+          await db.inventoryMovements.add({ id: newId(), businessId, branchId: (product.branchId ?? primaryBranchId) || undefined, productId: product.id, productName: product.name, type: "return", quantityDelta: entry.quantity, note: "Reversal of deleted sale " + entry.id.slice(0, 8), occurredAt: now, createdAt: now, syncStatus: "local" });
         }
       }
       await db.entries.delete(entry.id);
     });
-    await queueRemoteDelete("commerce_entries", entry.id);
+    await queueRemoteDelete("commerce_entries", entry.id, businessId);
   }
   async function saveCurrencyPreferences() {
     if (!currencyDraft.length) return fail("Enable at least one currency.");
@@ -357,7 +357,7 @@ function Workspace() {
     event.preventDefault(); setError(""); const qty = Number(productQty); const reorder = Number(productReorderLevel); const cost = Number(productCost || 0); const price = Number(productPrice);
     if (!productName.trim() || !Number.isFinite(qty) || qty < 0 || !Number.isFinite(reorder) || reorder < 0 || !Number.isFinite(price) || price < 0 || !Number.isFinite(cost) || cost < 0) return fail("Enter a product name, valid stock quantity, cost and selling price.");
     const now = new Date().toISOString();
-    const product: Product = { id: newId(), branchId: (selectedBranchId === "all" ? primaryBranchId : selectedBranchId) || undefined, name: productName.trim(), sku: productSku.trim(), quantity: qty, reorderLevel: reorder, unit: productUnit.trim() || "units", costMinor: Math.round(cost * 100), priceMinor: Math.round(price * 100), currency: productCurrency, createdAt: now, updatedAt: now, syncStatus: "local" };
+    const product: Product = { id: newId(), businessId, branchId: (selectedBranchId === "all" ? primaryBranchId : selectedBranchId) || undefined, name: productName.trim(), sku: productSku.trim(), quantity: qty, reorderLevel: reorder, unit: productUnit.trim() || "units", costMinor: Math.round(cost * 100), priceMinor: Math.round(price * 100), currency: productCurrency, createdAt: now, updatedAt: now, syncStatus: "local" };
     await db.transaction("rw", db.products, db.inventoryMovements, async () => {
       await db.products.add(product);
       if (qty > 0) await db.inventoryMovements.add({ id: newId(), branchId: product.branchId, productId: product.id, productName: product.name, type: "opening", quantityDelta: qty, note: "Opening stock", occurredAt: now, createdAt: now, syncStatus: "local" });
@@ -399,7 +399,7 @@ function Workspace() {
       await db.inventoryMovements.where("productId").equals(product.id).modify({ productId: undefined, syncStatus: "local" });
       await db.products.delete(product.id);
     });
-    await queueRemoteDelete("products", product.id);
+    await queueRemoteDelete("products", product.id, businessId);
   }
   async function removeCustomer(customer: Customer) {
     if (!window.confirm("Delete " + customer.name + "? Existing transactions will remain in the ledger.")) return;
@@ -407,7 +407,7 @@ function Workspace() {
       await db.entries.where("customerId").equals(customer.id).modify({ customerId: undefined, syncStatus: "local" });
       await db.customers.delete(customer.id);
     });
-    await queueRemoteDelete("customers", customer.id);
+    await queueRemoteDelete("customers", customer.id, businessId);
   }
 
   async function exportBackup() {
@@ -434,12 +434,12 @@ function Workspace() {
       if (!window.confirm("Restore this backup? Current local records will be replaced.")) { event.target.value = ""; return; }
       await db.transaction("rw", [db.entries, db.products, db.customers, db.suppliers, db.purchaseOrders, db.inventoryMovements], async () => {
         await db.entries.clear(); await db.products.clear(); await db.customers.clear(); await db.suppliers.clear(); await db.purchaseOrders.clear(); await db.inventoryMovements.clear();
-        await db.entries.bulkAdd((data.entries as LocalEntry[]).map(row => ({ ...row, syncStatus: "local" as const })));
-        await db.products.bulkAdd((data.products as Product[]).map(row => ({ ...row, syncStatus: "local" as const })));
-        await db.customers.bulkAdd((data.customers as Customer[]).map(row => ({ ...row, syncStatus: "local" as const })));
-        await db.suppliers.bulkAdd((supplierData as Supplier[]).map(row => ({ ...row, syncStatus: "local" as const })));
-        await db.purchaseOrders.bulkAdd((orderData as PurchaseOrder[]).map(row => ({ ...row, syncStatus: "local" as const })));
-        await db.inventoryMovements.bulkAdd((movementData as InventoryMovement[]).map(row => ({ ...row, syncStatus: "local" as const })));
+        await db.entries.bulkAdd((data.entries as LocalEntry[]).map(row => ({ ...row, businessId, syncStatus: "local" as const })));
+        await db.products.bulkAdd((data.products as Product[]).map(row => ({ ...row, businessId, syncStatus: "local" as const })));
+        await db.customers.bulkAdd((data.customers as Customer[]).map(row => ({ ...row, businessId, syncStatus: "local" as const })));
+        await db.suppliers.bulkAdd((supplierData as Supplier[]).map(row => ({ ...row, businessId, syncStatus: "local" as const })));
+        await db.purchaseOrders.bulkAdd((orderData as PurchaseOrder[]).map(row => ({ ...row, businessId, syncStatus: "local" as const })));
+        await db.inventoryMovements.bulkAdd((movementData as InventoryMovement[]).map(row => ({ ...row, businessId, syncStatus: "local" as const })));
       });
       window.alert("Backup restored successfully.");
     } catch (reason) {
