@@ -50,13 +50,21 @@ export default function Notifications() {
   const [permission, setPermission] = useState<NotificationPermission>(() => "Notification" in window ? Notification.permission : "denied");
   const seenNoticeIdsRef = useRef<Set<string> | null>(null);
 
-  const entries = useLiveQuery(() => db.entries.where("businessId").equals(businessId).toArray(), [businessId], []) ?? [];
-  const products = useLiveQuery(() => db.products.where("businessId").equals(businessId).toArray(), [businessId], []) ?? [];
-  const customers = useLiveQuery(() => db.customers.where("businessId").equals(businessId).toArray(), [businessId], []) ?? [];
-  const suppliers = useLiveQuery(() => db.suppliers.where("businessId").equals(businessId).toArray(), [businessId], []) ?? [];
-  const orders = useLiveQuery(() => db.purchaseOrders.where("businessId").equals(businessId).toArray(), [businessId], []) ?? [];
-  const invoices = useLiveQuery(() => db.supplierInvoices.where("businessId").equals(businessId).toArray(), [businessId], []) ?? [];
-  const batches = useLiveQuery(() => db.inventoryBatches.where("businessId").equals(businessId).toArray(), [businessId], []) ?? [];
+  const entriesQuery = useLiveQuery(() => db.entries.where("businessId").equals(businessId).toArray(), [businessId]);
+  const productsQuery = useLiveQuery(() => db.products.where("businessId").equals(businessId).toArray(), [businessId]);
+  const customersQuery = useLiveQuery(() => db.customers.where("businessId").equals(businessId).toArray(), [businessId]);
+  const suppliersQuery = useLiveQuery(() => db.suppliers.where("businessId").equals(businessId).toArray(), [businessId]);
+  const ordersQuery = useLiveQuery(() => db.purchaseOrders.where("businessId").equals(businessId).toArray(), [businessId]);
+  const invoicesQuery = useLiveQuery(() => db.supplierInvoices.where("businessId").equals(businessId).toArray(), [businessId]);
+  const batchesQuery = useLiveQuery(() => db.inventoryBatches.where("businessId").equals(businessId).toArray(), [businessId]);
+  const entries = entriesQuery ?? [];
+  const products = productsQuery ?? [];
+  const customers = customersQuery ?? [];
+  const suppliers = suppliersQuery ?? [];
+  const orders = ordersQuery ?? [];
+  const invoices = invoicesQuery ?? [];
+  const batches = batchesQuery ?? [];
+  const dataReady = [entriesQuery, productsQuery, customersQuery, suppliersQuery, ordersQuery, invoicesQuery, batchesQuery].every(value => value !== undefined);
 
   useEffect(() => {
     setPreferencesLoaded(false);
@@ -196,6 +204,7 @@ export default function Notifications() {
   }, [entries, activeBranchId, primaryBranch]);
 
   useEffect(() => {
+    if (!dataReady) return;
     const currentIds = new Set(notices.map(item => item.id));
     if (seenNoticeIdsRef.current === null) {
       seenNoticeIdsRef.current = currentIds;
@@ -208,7 +217,7 @@ export default function Notifications() {
       }
     }
     seenNoticeIdsRef.current = currentIds;
-  }, [notices, permission]);
+  }, [notices, permission, dataReady]);
 
   async function enableBrowserAlerts() {
     if (!("Notification" in window)) return;
