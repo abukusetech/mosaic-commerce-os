@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { CheckCircle2, ShieldCheck, KeyRound, Mail, Monitor, RefreshCw, Smartphone, Trash2 } from "lucide-react";
 import { supabase } from "./lib/supabase";
 import { useBusiness } from "./AuthGate";
@@ -41,7 +41,7 @@ export default function SecuritySettings(){
   if(!supabase||!email)return;
   await perform(async()=>{const {error}=await supabase!.auth.resend({type:"signup",email,options:{emailRedirectTo:window.location.origin+"/app"}});if(error)throw error;setMessage("A new verification email has been requested. Check your inbox and spam folder.");});
  }
- async function changePassword(event:React.FormEvent){
+ async function changePassword(event:FormEvent){
   event.preventDefault();if(!supabase)return;
   await perform(async()=>{if(password.length<12)throw new Error("Use at least 12 characters for a new password.");const {error}=await supabase!.auth.updateUser({password});if(error)throw error;setPassword("");setMessage("Password updated. Your other signed-in sessions should be reviewed.");});
  }
