@@ -600,6 +600,24 @@ function Workspace() {
         <div className="form-grid"><label>Payment method<select value={salePayment} onChange={event => setSalePayment(event.target.value)}>{["Cash","Mobile money","Card","Bank transfer","Other"].map(method => <option key={method}>{method}</option>)}</select></label><label>Payment status<select value={saleStatus} onChange={event => setSaleStatus(event.target.value as "paid" | "credit")}><option value="paid">Paid in full</option><option value="credit">On credit / unpaid</option></select></label></div>
         <p className="form-hint">When a catalogue product is selected, its stock quantity will be reduced after the sale is saved.</p><button className="button button-primary" type="submit"><Plus size={16}/> Save sale</button>
       </form></section>}
+      {section === "returns" && <section className="panel form-panel">
+        <div className="panel-title"><div><span className="eyebrow">SALES ADJUSTMENT</span><h2>Record a return or refund</h2></div><Undo2/></div>
+        <p className="muted">Returns are linked to the original sale, cannot exceed the remaining sale value or quantity, and restore returned stock to inventory.</p>
+        {!returnableSales.length ? <Empty text="There are no sales available to return in the selected branch."/> : <form className="record-form" onSubmit={recordReturn}>
+          <label>Original sale<select required value={returnSaleId} onChange={event => { setReturnSaleId(event.target.value); setReturnAmount(""); setReturnQuantity(""); }}>
+            <option value="">Choose the original sale</option>
+            {returnableSales.map(sale => <option key={sale.id} value={sale.id}>{dateLabel(sale.createdAt)} · {sale.description} · {money(sale.amountMinor,sale.currency)}</option>)}
+          </select></label>
+          {selectedReturnSale && <>
+            <div className="backup-summary"><div><span>Original sale</span><strong>{money(selectedReturnSale.amountMinor,selectedReturnSale.currency)}</strong></div><div><span>Remaining refundable</span><strong>{money(remainingReturnAmount,selectedReturnSale.currency)}</strong></div>{selectedReturnSale.quantity !== undefined && <div><span>Remaining quantity</span><strong>{remainingReturnQuantity} {stock.find(item=>item.id===selectedReturnSale.productId)?.unit ?? "units"}</strong></div>}</div>
+            <label>Refund amount ({selectedReturnSale.currency})<input required type="number" min="0.01" max={(remainingReturnAmount/100).toFixed(2)} step="0.01" value={returnAmount} onChange={event=>setReturnAmount(event.target.value)} placeholder="0.00"/></label>
+            {selectedReturnSale.productId && <label>Quantity returned<input required type="number" min="0.001" max={remainingReturnQuantity} step="0.001" value={returnQuantity} onChange={event=>setReturnQuantity(event.target.value)} placeholder="Quantity returned"/></label>}
+            <label>Reason for return<textarea required rows={2} value={returnReason} onChange={event=>setReturnReason(event.target.value)} placeholder="Damaged goods, incorrect item, customer cancellation…"/></label>
+            {selectedReturnSale.paymentStatus === "credit" ? <p className="form-hint">This return will reduce the customer's outstanding credit balance. No cash refund will be recorded.</p> : <label>Refund method<select value={returnMethod} onChange={event=>setReturnMethod(event.target.value)}>{["Cash","Mobile money","Card","Bank transfer","Other"].map(method=><option key={method}>{method}</option>)}</select></label>}
+          </>}
+          <button className="button button-primary" type="submit" disabled={!selectedReturnSale || remainingReturnAmount <= 0}>Record return</button>
+        </form>}
+      </section>}
       {section === "procurement" && <Procurement/>}
       {section === "reports" && <Reports/>}
       {section === "team" && <TeamManagement/>}
