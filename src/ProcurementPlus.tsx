@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type SupplierInvoice, type PurchaseReturn, type SupplierPriceQuote } from "./lib/db";
-import { money, dateLabel } from "./lib/format";
+import { money } from "./lib/format";
 import { ClipboardList, PackageCheck, Truck } from "lucide-react";
 
 const makeId=()=>crypto.randomUUID();
