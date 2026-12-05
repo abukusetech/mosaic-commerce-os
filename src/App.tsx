@@ -147,7 +147,8 @@ function SalesChart({ entries, currency }: { entries: LocalEntry[]; currency: st
     }));
   }, [period, entries, currency]);
   const total = points.reduce((sum, point) => sum + point.amount, 0);
-  const average = points.length ? Math.round(total / points.length) : 0;  const max = Math.max(1, ...points.map(point => point.amount));
+  const average = points.length ? Math.round(total / points.length) : 0;
+  const max = Math.max(1, ...points.map(point => point.amount));
   const coordinates = points.map((point, index) => {
     const x = points.length === 1 ? 380 : 42 + index * (676 / (points.length - 1));
     const y = 190 - (point.amount / max) * 145;
@@ -296,7 +297,8 @@ function Workspace() {
       if (end.getTime() <= start.getTime()) { end = new Date(start); end.setDate(end.getDate()+1); }
     }
     return { start, end };
-  }, [dashboardRange,customStart,customEnd]);  const dashboardRecords = useMemo(() => records.filter(entry => { const time = new Date(entry.createdAt).getTime(); return time >= dashboardBounds.start.getTime() && time < dashboardBounds.end.getTime(); }), [records,dashboardBounds]);
+  }, [dashboardRange,customStart,customEnd]);
+  const dashboardRecords = useMemo(() => records.filter(entry => { const time = new Date(entry.createdAt).getTime(); return time >= dashboardBounds.start.getTime() && time < dashboardBounds.end.getTime(); }), [records,dashboardBounds]);
   const dashboardSales = dashboardRecords.filter(entry => entry.kind === "sale");
   const dashboardRefunds = dashboardRecords.filter(entry => entry.kind === "refund");
   const dashboardSupplierPayments = dashboardRecords.filter(entry => entry.kind === "supplier_payment");
@@ -445,7 +447,8 @@ function Workspace() {
           const available=await db.inventorySerials.where("businessId").equals(businessId).filter(serial=>serial.productId===currentProduct.id&&serial.status==="available").toArray();
           if(available.length<quantity)throw new Error("There are not enough available serial numbers for this sale.");
           soldSerialIds=available.slice(0,quantity).map(serial=>serial.id);
-        }        await db.entries.add({ id: saleId, businessId, branchId: saleBranchId || undefined, shiftId: openShift?.id, kind: "sale", description: currentProduct ? currentProduct.name + " sale" : "Sale", category: currentProduct?.category || "Sales revenue", amountMinor, subtotalMinor: saleSubtotalMinor, discountMinor: saleDiscountMinor, taxRateBasisPoints: saleTaxBasisPoints, taxMinor: saleTaxMinor, promotionLabel: salePromotion.trim() || undefined, receiptReference, currency: saleCurrency, createdAt: now, syncStatus: "local", customerId: customer?.id, productId: currentProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus, serialIds:soldSerialIds });
+        }
+        await db.entries.add({ id: saleId, businessId, branchId: saleBranchId || undefined, shiftId: openShift?.id, kind: "sale", description: currentProduct ? currentProduct.name + " sale" : "Sale", category: currentProduct?.category || "Sales revenue", amountMinor, subtotalMinor: saleSubtotalMinor, discountMinor: saleDiscountMinor, taxRateBasisPoints: saleTaxBasisPoints, taxMinor: saleTaxMinor, promotionLabel: salePromotion.trim() || undefined, receiptReference, currency: saleCurrency, createdAt: now, syncStatus: "local", customerId: customer?.id, productId: currentProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus, serialIds:soldSerialIds });
         if (currentProduct) {
           if(currentProduct.trackingMode==="batch"){
             let remaining=quantity;
@@ -594,7 +597,8 @@ function Workspace() {
     const customerEntries = (entries ?? []).filter(entry => entry.customerId === customer.id).sort((a,b) => a.createdAt.localeCompare(b.createdAt));
     const balances = new Map<string, number>();
     const rows: (string | number)[][] = [
-      ["MOSAIC customer statement", customer.name],      ["Phone", customer.phone || "Not provided"],
+      ["MOSAIC customer statement", customer.name],
+      ["Phone", customer.phone || "Not provided"],
       ["Generated", new Date().toLocaleString()],
       [],
       ["Date", "Reference", "Description", "Currency", "Charges", "Payments received", "Credit adjustments", "Cash refunds", "Running balance"]
@@ -750,7 +754,7 @@ function Workspace() {
         <section className="panel platform-status-notice">
           <span className="eyebrow">DATABASE STATUS</span>
           <h2>Database and platform foundations</h2>
-          <p>The Stage 17 business-profile migration was successfully applied to the connected MOSAIC Supabase production project. The migration history should be checked after any future schema update. The required inventory, procurement, finance, team, administration, multi-currency and audit-log tables are present. Stage 11–16 application changes add local report, notification and diagnostic capabilities; no new Supabase schema migration has been applied. The local database currently uses IndexedDB schema v13.</p>
+          <p>All 17 pending migrations have been applied to the connected MOSAIC Supabase production project and verified in migration history. The required inventory, procurement, finance, team, administration, multi-currency and audit-log tables are present. Stage 11–16 application changes add local report, notification and diagnostic capabilities; no new Supabase schema migration has been applied. The local database currently uses IndexedDB schema v13.</p>
           <p>Separate-account permission tests, invitation acceptance, MFA recovery, and end-to-end multi-device synchronization still require functional verification. The Supabase Security Advisor reports leaked-password protection disabled and a privileged invitation-acceptance function that needs continued review. Local browser diagnostics do not replace central error monitoring or APM. Supabase backup retention, restore testing, API rate-limit configuration and provider security settings must be verified in the project dashboard before production launch.</p>
         </section>
         <Suspense fallback={pageFallback}><DiagnosticsPanel/></Suspense>
@@ -899,3 +903,6 @@ function ThankYou() { return <><Seo title="Thank you | MOSAIC" description="Than
 
 export default function App() {
   const location = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [location.pathname]);
+  return <Routes><Route path="/" element={<Landing/>}/><Route path="/app/*" element={<AuthGate><Workspace/></AuthGate>}/><Route path="/terms" element={<Legal/>}/><Route path="/privacy" element={<Legal privacy/>}/><Route path="/thank-you" element={<ThankYou/>}/><Route path="*" element={<NotFound/>}/></Routes>;
+}
