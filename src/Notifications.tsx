@@ -251,7 +251,7 @@ export default function Notifications() {
       <p className="muted">Preferences are saved on this device for this business. They do not yet synchronize between devices.</p>
     </section>
 
-    <section className="panel">
+    {preferences.summaries && <section className="panel">
       <div className="panel-title"><div><span className="eyebrow">CURRENT BUSINESS POSITION</span><h2>Daily and weekly summaries</h2></div><CalendarClock /></div>
       <div className="summary-periods">
         <div><h3>Today</h3>{daily.length ? daily.map(row => <p key={row.currency}><strong>{row.currency}</strong> · Sales {money(row.sales, row.currency)} · Expenses {money(row.expenses, row.currency)} · {row.count} records</p>) : <p>No business activity recorded today.</p>}</div>
@@ -262,7 +262,7 @@ export default function Notifications() {
         <button className="button button-outline" type="button" onClick={() => downloadSummary("mosaic-weekly-summary.csv", [["Currency", "Sales", "Expenses", "Records"], ...weekly.map(row => [row.currency, row.sales / 100, row.expenses / 100, row.count])])}><Download size={15}/> Export weekly summary</button>
       </div>
       <p className="muted">These summaries are generated when the workspace is opened. Scheduled email delivery and cross-device push delivery require a configured server-side scheduler and messaging provider.</p>
-    </section>
+    </section>}
 
     <section className="panel">
       <div className="panel-title"><div><span className="eyebrow">ACTION REQUIRED</span><h2>Business notifications</h2></div><AlertTriangle /></div>
