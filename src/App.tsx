@@ -210,7 +210,7 @@ function Workspace() {
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [error, setError] = useState("");
   const importRef = useRef<HTMLInputElement>(null);
-  useEffect(() => { setSaleCurrency(defaultCurrency); setExpenseCurrency(defaultCurrency); setProductCurrency(defaultCurrency); setPaymentCurrency(defaultCurrency); setCurrencyDraft(enabledCurrencies); setDefaultCurrencyDraft(defaultCurrency); }, [defaultCurrency, enabledCurrencies]);
+  useEffect(() => { setSaleCurrency(defaultCurrency); setExpenseCurrency(defaultCurrency); setProductCurrency(defaultCurrency); setPaymentCurrency(defaultCurrency); }, [defaultCurrency]);
 
   const entries = useLiveQuery(() => db.entries.where("businessId").equals(businessId).toArray().then(rows => rows.sort((a,b) => b.createdAt.localeCompare(a.createdAt))), [businessId], []);
   const products = useLiveQuery(() => db.products.where("businessId").equals(businessId).sortBy("name"), [businessId], []);
