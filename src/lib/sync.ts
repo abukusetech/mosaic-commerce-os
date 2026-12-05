@@ -24,7 +24,7 @@ function productToRemote(row: Product, businessId: string) {
 function customerToRemote(row: Customer, businessId: string) {
   return {
     id: row.id, business_id: businessId, branch_id: row.branchId ?? null, name: row.name, phone: row.phone,
-    notes: row.notes, created_at: row.createdAt,
+    notes: row.notes, email: row.email ?? "", address: row.address ?? "", group_id: row.groupId ?? null, birthday: row.birthday ?? null, loyalty_points: row.loyaltyPoints ?? 0, pricing_tier: row.pricingTier ?? null, created_at: row.createdAt, updated_at: row.updatedAt ?? row.createdAt,
   };
 }
 function movementToRemote(row: InventoryMovement, businessId: string) {
@@ -37,14 +37,14 @@ function supplierToRemote(row: Supplier, businessId: string) {
   return { id: row.id, business_id: businessId, branch_id: row.branchId ?? null, name: row.name, contact_name: row.contactName, phone: row.phone, email: row.email, address: row.address, notes: row.notes, created_at: row.createdAt, updated_at: row.updatedAt };
 }
 function orderToRemote(row: PurchaseOrder, businessId: string) {
-  return { id: row.id, business_id: businessId, branch_id: row.branchId ?? null, supplier_id: row.supplierId, reference: row.reference, status: row.status, currency: row.currency, notes: row.notes, items: row.lines, ordered_at: row.orderedAt ?? null, received_at: row.receivedAt ?? null, created_at: row.createdAt, updated_at: row.updatedAt };
+  return { id: row.id, business_id: businessId, branch_id: row.branchId ?? null, supplier_id: row.supplierId, reference: row.reference, status: row.status, currency: row.currency, notes: row.notes, items: row.lines, approval_status: row.approvalStatus ?? "pending", approved_by: row.approvedBy ?? null, approved_at: row.approvedAt ?? null, ordered_at: row.orderedAt ?? null, received_at: row.receivedAt ?? null, created_at: row.createdAt, updated_at: row.updatedAt };
 }
 function supplierFromRemote(row: RemoteRow): Supplier {
   return { id: String(row.id), businessId: String(row.business_id), name: String(row.name), contactName: String(row.contact_name ?? ""), phone: String(row.phone ?? ""), email: String(row.email ?? ""), address: String(row.address ?? ""), notes: String(row.notes ?? ""), createdAt: iso(row.created_at), updatedAt: iso(row.updated_at), branchId: row.branch_id ? String(row.branch_id) : undefined, syncStatus: "synced" };
 }
 function orderFromRemote(row: RemoteRow): PurchaseOrder {
   const items = Array.isArray(row.items) ? row.items as PurchaseOrder["lines"] : [];
-  return { id: String(row.id), businessId: String(row.business_id), reference: String(row.reference), supplierId: String(row.supplier_id ?? ""), status: row.status as PurchaseOrder["status"], currency: String(row.currency ?? "USD"), notes: String(row.notes ?? ""), lines: items, orderedAt: row.ordered_at ? iso(row.ordered_at) : undefined, receivedAt: row.received_at ? iso(row.received_at) : undefined, createdAt: iso(row.created_at), updatedAt: iso(row.updated_at), branchId: row.branch_id ? String(row.branch_id) : undefined, syncStatus: "synced" };
+  return { id: String(row.id), businessId: String(row.business_id), reference: String(row.reference), supplierId: String(row.supplier_id ?? ""), status: row.status as PurchaseOrder["status"], currency: String(row.currency ?? "USD"), notes: String(row.notes ?? ""), lines: items, approvalStatus: (row.approval_status as PurchaseOrder["approvalStatus"]) ?? "pending", approvedBy: row.approved_by ? String(row.approved_by) : undefined, approvedAt: row.approved_at ? iso(row.approved_at) : undefined, orderedAt: row.ordered_at ? iso(row.ordered_at) : undefined, receivedAt: row.received_at ? iso(row.received_at) : undefined, createdAt: iso(row.created_at), updatedAt: iso(row.updated_at), branchId: row.branch_id ? String(row.branch_id) : undefined, syncStatus: "synced" };
 }
 function entryToRemote(row: LocalEntry, businessId: string) {
   return {
@@ -67,7 +67,7 @@ function productFromRemote(row: RemoteRow): Product {
 function customerFromRemote(row: RemoteRow): Customer {
   return {
     id: String(row.id), businessId: String(row.business_id), name: String(row.name), phone: String(row.phone ?? ""),
-    notes: String(row.notes ?? ""), createdAt: iso(row.created_at), branchId: row.branch_id ? String(row.branch_id) : undefined, syncStatus: "synced",
+    notes: String(row.notes ?? ""), email: String(row.email ?? ""), address: String(row.address ?? ""), groupId: row.group_id ? String(row.group_id) : undefined, birthday: row.birthday ? String(row.birthday) : undefined, loyaltyPoints: number(row.loyalty_points), pricingTier: row.pricing_tier ? String(row.pricing_tier) : undefined, createdAt: iso(row.created_at), updatedAt: iso(row.updated_at ?? row.created_at), branchId: row.branch_id ? String(row.branch_id) : undefined, syncStatus: "synced",
   };
 }
 function entryFromRemote(row: RemoteRow): LocalEntry {
@@ -287,9 +287,42 @@ export async function synchronizeBusiness(businessId: string) {
     });
   }
 
+
+  const operationalTables=[
+    {type:"customer_group",table:db.customerGroups},
+    {type:"customer_interaction",table:db.customerInteractions},
+    {type:"loyalty_transaction",table:db.loyaltyTransactions},
+    {type:"customer_price",table:db.customerPrices},
+    {type:"supplier_invoice",table:db.supplierInvoices},
+    {type:"purchase_return",table:db.purchaseReturns},
+    {type:"supplier_price_quote",table:db.supplierPriceQuotes},
+  ];
+  let operationalUploaded=0,operationalDownloaded=0;
+  for(const item of operationalTables){
+    const localRows=await item.table.where("businessId").equals(businessId).toArray() as {id:string;businessId:string;branchId?:string;createdAt?:string;syncStatus?:"local"|"synced"}[];
+    const pending=localRows.filter(row=>row.syncStatus!=="synced");
+    if(pending.length){
+      const payload=pending.map(row=>({id:row.id,business_id:businessId,branch_id:row.branchId??null,record_type:item.type,payload:row,created_at:row.createdAt??new Date().toISOString(),updated_at:new Date().toISOString()}));
+      const {error}=await supabase.from("business_operational_records").upsert(payload);
+      if(error)throw new Error("Apply the Stage 4 and 5 MOSAIC migration before synchronizing "+item.type+" records. Local records are safe. "+error.message);
+      await item.table.bulkPut(pending.map(row=>({...row,syncStatus:"synced" as const})));
+      operationalUploaded+=pending.length;
+    }
+    const remote=await supabase.from("business_operational_records").select("*").eq("business_id",businessId).eq("record_type",item.type);
+    if(remote.error)throw remote.error;
+    const pendingIds=new Set(pending.map(row=>row.id));
+    const remoteIds=new Set((remote.data??[]).map(row=>String(row.id)));
+    for(const row of remote.data??[])if(!pendingIds.has(String(row.id))){
+      const payload=(row.payload&&typeof row.payload==="object"?row.payload:{}) as Record<string,unknown>;
+      await item.table.put({...payload,id:String(row.id),businessId:String(row.business_id),branchId:row.branch_id?String(row.branch_id):undefined,syncStatus:"synced"} as never);
+      operationalDownloaded++;
+    }
+    await item.table.where("businessId").equals(businessId).filter((row:{syncStatus?:string;id:string})=>row.syncStatus==="synced"&&!remoteIds.has(row.id)).delete();
+  }
+
   return {
-    uploaded: localProducts.length + localCustomers.length + localEntries.length + localSuppliers.length + localOrders.length + localMovements.length + localDocuments.length + localShifts.length + inventoryExtrasUploaded,
-    downloaded: (remoteProducts.data?.length ?? 0) + (remoteCustomers.data?.length ?? 0) + (remoteEntries.data?.length ?? 0) + (remoteSuppliers.data?.length ?? 0) + (remoteOrders.data?.length ?? 0) + (remoteMovements.data?.length ?? 0) + (remoteDocuments.data?.length ?? 0) + (remoteShifts.data?.length ?? 0) + inventoryExtrasDownloaded,
+    uploaded: localProducts.length + localCustomers.length + localEntries.length + localSuppliers.length + localOrders.length + localMovements.length + localDocuments.length + localShifts.length + inventoryExtrasUploaded + operationalUploaded,
+    downloaded: (remoteProducts.data?.length ?? 0) + (remoteCustomers.data?.length ?? 0) + (remoteEntries.data?.length ?? 0) + (remoteSuppliers.data?.length ?? 0) + (remoteOrders.data?.length ?? 0) + (remoteMovements.data?.length ?? 0) + (remoteDocuments.data?.length ?? 0) + (remoteShifts.data?.length ?? 0) + inventoryExtrasDownloaded + operationalDownloaded,
     pendingDeletes: queue.length,
   };
 }
