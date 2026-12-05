@@ -14,7 +14,7 @@ const emptyProfile:BusinessProfile={name:"",address:"",contact_email:"",contact_
 const inputDate=()=>new Date().toISOString().slice(0,16);
 
 export default function BusinessAdministration(){
- const {businessId,businessName,defaultCurrency,enabledCurrencies,saveCurrencySettings,branches,createBranch,role}=useBusiness();
+ const {businessId,businessName,defaultCurrency,enabledCurrencies,saveCurrencySettings,branches,createBranch,role,updateBusinessName}=useBusiness();
  const [profile,setProfile]=useState<BusinessProfile>({...emptyProfile,name:businessName});
  const [currencyDraft,setCurrencyDraft]=useState(enabledCurrencies);
  const [defaultDraft,setDefaultDraft]=useState(defaultCurrency);
@@ -61,7 +61,7 @@ export default function BusinessAdministration(){
    locale:profile.locale,timezone:profile.timezone,date_format:profile.date_format,number_format:profile.number_format,
    default_tax_rate_basis_points:Math.round(Number(profile.default_tax_rate_basis_points)||0)
   }).eq("id",businessId);
-  if(saveError)setError(saveError.message);else setMessage("Business profile and document settings saved.");
+  if(saveError)setError(saveError.message);else{updateBusinessName(profile.name.trim());setMessage("Business profile and document settings saved.");}
   setBusy(false);
  }
  async function saveCurrencies(){
