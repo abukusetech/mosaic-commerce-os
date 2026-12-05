@@ -469,6 +469,49 @@ function Workspace() {
     })));
     setPaymentAmount(""); setSection("customers");
   }
+  function downloadCustomerStatement(customer: Customer) {
+    const customerEntries = (entries ?? []).filter(entry => entry.customerId === customer.id).sort((a,b) => a.createdAt.localeCompare(b.createdAt));
+    const balances = new Map<string, number>();
+    const rows: (string | number)[][] = [
+      ["MOSAIC customer statement", customer.name],
+      ["Phone", customer.phone || "Not provided"],
+      ["Generated", new Date().toLocaleString()],
+      [],
+      ["Date", "Reference", "Description", "Currency", "Charges", "Payments received", "Credit adjustments", "Cash refunds", "Running balance"]
+    ];
+    for (const entry of customerEntries) {
+      let charge = 0, payment = 0, creditAdjustment = 0, cashRefund = 0;
+      if (entry.kind === "sale") {
+        charge = entry.amountMinor;
+        if (entry.paymentStatus !== "credit") payment = entry.amountMinor;
+      } else if (entry.kind === "payment") payment = entry.amountMinor;
+      else if (entry.kind === "refund") {
+        if (entry.paymentStatus === "credit") creditAdjustment = entry.amountMinor;
+        else cashRefund = entry.amountMinor;
+      } else continue;
+      const balance = (balances.get(entry.currency) ?? 0) + charge - payment - creditAdjustment;
+      balances.set(entry.currency, balance);
+      rows.push([new Date(entry.createdAt).toLocaleString(), entry.id.slice(0,8).toUpperCase(), entry.description, entry.currency, (charge/100).toFixed(2), (payment/100).toFixed(2), (creditAdjustment/100).toFixed(2), (cashRefund/100).toFixed(2), (balance/100).toFixed(2)]);
+    }
+    const csv = rows.map(row => row.map(value => '"' + String(value ?? "").replace(/"/g,'""') + '"').join(",")).join(String.fromCharCode(13,10));
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "mosaic-customer-statement-" + customer.name.toLowerCase().replace(/[^a-z0-9]+/g,"-") + ".csv";
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function prepareCustomerReminder(customer: Customer) {
+    const due = customerBalances(entries ?? [], customer.id);
+    const amounts = [...due].filter(([,amount]) => amount > 0).map(([code,amount]) => money(amount,code));
+    if (!amounts.length) return fail("This customer has no outstanding balance.");
+    const digits = customer.phone.replace(/\\D/g,"");
+    if (!/^[1-9]\\d{7,14}$/.test(digits)) return fail("Add the customer's full international phone number before preparing a WhatsApp reminder.");
+    const message = "Hello " + customer.name + ", our records show an outstanding balance of " + amounts.join(" and ") + ". Please let us know when payment can be arranged. Thank you.";
+    window.open("https://wa.me/" + digits + "?text=" + encodeURIComponent(message), "_blank", "noopener,noreferrer");
+  }
+
   async function removeProduct(product: Product) {
     if ((entries ?? []).some(entry => entry.productId === product.id) || (movementRows ?? []).some(movement => movement.productId === product.id)) return fail("This product has transaction or stock movement history. Keep it in the catalogue to preserve the audit trail.");
     if (!window.confirm("Delete " + product.name + "?")) return;
