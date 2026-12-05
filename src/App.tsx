@@ -87,30 +87,55 @@ function Legal({ privacy = false }: { privacy?: boolean }) {
 }
 
 function SalesChart({ entries, currency }: { entries: LocalEntry[]; currency: string }) {
-  const [period,setPeriod] = useState<"today"|"yesterday"|"this-week"|"last-week">("this-week");
-  const dates = useMemo(() => {
-    const now=new Date(); const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
-    const monday=(d:Date)=>{const x=new Date(d);x.setDate(x.getDate()-((x.getDay()+6)%7));return x;};
-    let from=new Date(today),to=new Date(today);
-    if(period==="yesterday"){from.setDate(from.getDate()-1);to=new Date(from);}
-    if(period==="this-week"){from=monday(today);}
-    if(period==="last-week"){to=monday(today);to.setDate(to.getDate()-1);from=monday(to);}
-    const days:Date[]=[];for(let d=new Date(from);d<=to;d.setDate(d.getDate()+1))days.push(new Date(d));
-    return days;
-  },[period]);
-  const points=useMemo(()=>dates.map(date=>{
-    const key=[date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
-    const amount=entries.filter(e=>e.kind==="sale"&&e.currency===currency&&new Date(e.createdAt).toDateString()===date.toDateString()).reduce((s,e)=>s+e.amountMinor,0);
-    return {key,label:new Intl.DateTimeFormat(undefined,{weekday:"short",day:"numeric"}).format(date),amount};
-  }),[dates,entries,currency]);
-  const max=Math.max(1,...points.map(p=>p.amount));
-  const total=points.reduce((s,p)=>s+p.amount,0);
-  const average=points.length?Math.round(total/points.length):0;
-  const names={today:"Today",yesterday:"Yesterday","this-week":"This week","last-week":"Last week"};
-  return <section className="panel sales-chart-panel"><div className="panel-title"><div><span className="eyebrow">SALES PERFORMANCE</span><h2>{names[period]}</h2></div><span className="chart-unit">Recorded sales · {currency}</span></div>
-    <div className="analytics-controls">{(["today","yesterday","this-week","last-week"] as const).map(key=><button type="button" key={key} className={period===key?"period-button active":"period-button"} onClick={()=>setPeriod(key)}>{names[key]}</button>)}</div>
-    <div className="analytics-summary"><div><small>Period sales</small><strong>{money(total,currency)}</strong></div><div><small>Daily average</small><strong>{money(average,currency)}</strong></div><div><small>Transactions</small><strong>{entries.filter(e=>e.kind==="sale"&&e.currency===currency&&dates.some(d=>new Date(e.createdAt).toDateString()===d.toDateString())).length}</strong></div></div>
-    {total>0?<div className="bar-chart" role="img" aria-label={names[period]+" sales bar chart"}>{points.map(p=><div className="bar-column" key={p.key}><span className="bar-value">{p.amount?money(p.amount,currency):"—"}</span><div className="bar-track"><div className="bar-fill" style={{height:Math.max(p.amount?3:0,p.amount/max*100)+"%"}}/></div><small>{p.label}</small></div>)}</div>:<div className="chart-empty"><ChartLine/><p>No sales recorded for {names[period].toLowerCase()}.</p></div>}
+  const [period, setPeriod] = useState<"daily" | "weekly" | "monthly" | "yearly">("weekly");
+  const points = useMemo(() => {
+    const now = new Date();
+    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const buckets: { start: Date; end: Date; label: string }[] = [];
+    if (period === "daily") {
+      buckets.push({ start: startOfDay, end: new Date(startOfDay.getTime() + 86400000), label: "Today" });
+    } else if (period === "weekly") {
+      for (let offset = 6; offset >= 0; offset--) {
+        const start = new Date(startOfDay); start.setDate(start.getDate() - offset);
+        buckets.push({ start, end: new Date(start.getTime() + 86400000), label: new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(start) });
+      }
+    } else if (period === "monthly") {
+      const first = new Date(now.getFullYear(), now.getMonth(), 1);
+      for (let day = 0; day <= now.getDate() - 1; day++) {
+        const start = new Date(first); start.setDate(day + 1);
+        buckets.push({ start, end: new Date(start.getTime() + 86400000), label: String(day + 1) });
+      }
+    } else {
+      for (let month = 0; month < 12; month++) {
+        const start = new Date(now.getFullYear(), month, 1);
+        const end = new Date(now.getFullYear(), month + 1, 1);
+        buckets.push({ start, end, label: new Intl.DateTimeFormat(undefined, { month: "short" }).format(start) });
+      }
+    }
+    return buckets.map(bucket => ({
+      ...bucket,
+      amount: entries.filter(entry => entry.kind === "sale" && entry.currency === currency && new Date(entry.createdAt) >= bucket.start && new Date(entry.createdAt) < bucket.end).reduce((sum, entry) => sum + entry.amountMinor, 0)
+    }));
+  }, [period, entries, currency]);
+  const total = points.reduce((sum, point) => sum + point.amount, 0);
+  const average = points.length ? Math.round(total / points.length) : 0;
+  const max = Math.max(1, ...points.map(point => point.amount));
+  const coordinates = points.map((point, index) => {
+    const x = points.length === 1 ? 380 : 42 + index * (676 / (points.length - 1));
+    const y = 190 - (point.amount / max) * 145;
+    return { x, y, ...point };
+  });
+  const polyline = coordinates.map(point => point.x + "," + point.y).join(" ");
+  const transactionCount = entries.filter(entry => entry.kind === "sale" && entry.currency === currency && coordinates.some(point => new Date(entry.createdAt) >= point.start && new Date(entry.createdAt) < point.end)).length;
+  const periodLabel = { daily: "Today", weekly: "Last 7 days", monthly: "This month", yearly: "This year" }[period];
+  return <section className="panel sales-chart-panel">
+    <div className="panel-title"><div><span className="eyebrow">PERFORMANCE</span><h2>Sales overview</h2></div><label className="performance-filter"><span>Period</span><select value={period} onChange={event => setPeriod(event.target.value as typeof period)}><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></label></div>
+    <div className="performance-summary"><div><small>{periodLabel} sales</small><strong>{money(total, currency)}</strong></div><div><small>Average per period</small><strong>{money(average, currency)}</strong></div><div><small>Transactions</small><strong>{transactionCount}</strong></div></div>
+    {total > 0 ? <div className="performance-chart-wrap"><svg className="performance-chart" viewBox="0 0 760 235" role="img" aria-label={periodLabel + " sales trend in " + currency}>
+      {[45, 92, 139, 190].map(y => <line key={y} x1="42" x2="718" y1={y} y2={y} className="performance-gridline" />)}
+      <polyline points={polyline} className="performance-line" />
+      {coordinates.map((point, index) => <circle key={index} cx={point.x} cy={point.y} r="4" className="performance-point"><title>{point.label}: {money(point.amount, currency)}</title></circle>)}
+    </svg><div className="performance-labels">{coordinates.map((point,index)=><span key={index}>{point.label}</span>)}</div></div> : <div className="chart-empty"><ChartLine/><p>No sales recorded for {periodLabel.toLowerCase()}.</p></div>}
   </section>;
 }
 
