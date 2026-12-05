@@ -22,9 +22,11 @@ function productToRemote(row: Product, businessId: string) {
   };
 }
 function customerToRemote(row: Customer, businessId: string) {
+  const hasProfileExtension=!!(row.email||row.address||row.groupId||row.birthday||row.pricingTier||row.loyaltyPoints||(row.updatedAt&&row.updatedAt!==row.createdAt));
   return {
     id: row.id, business_id: businessId, branch_id: row.branchId ?? null, name: row.name, phone: row.phone,
-    notes: row.notes, email: row.email ?? "", address: row.address ?? "", group_id: row.groupId ?? null, birthday: row.birthday ?? null, loyalty_points: row.loyaltyPoints ?? 0, pricing_tier: row.pricingTier ?? null, created_at: row.createdAt, updated_at: row.updatedAt ?? row.createdAt,
+    notes: row.notes, created_at: row.createdAt,
+    ...(hasProfileExtension?{email:row.email??"",address:row.address??"",group_id:row.groupId??null,birthday:row.birthday??null,loyalty_points:row.loyaltyPoints??0,pricing_tier:row.pricingTier??null,updated_at:row.updatedAt??row.createdAt}:{})
   };
 }
 function movementToRemote(row: InventoryMovement, businessId: string) {
@@ -37,7 +39,7 @@ function supplierToRemote(row: Supplier, businessId: string) {
   return { id: row.id, business_id: businessId, branch_id: row.branchId ?? null, name: row.name, contact_name: row.contactName, phone: row.phone, email: row.email, address: row.address, notes: row.notes, created_at: row.createdAt, updated_at: row.updatedAt };
 }
 function orderToRemote(row: PurchaseOrder, businessId: string) {
-  return { id: row.id, business_id: businessId, branch_id: row.branchId ?? null, supplier_id: row.supplierId, reference: row.reference, status: row.status, currency: row.currency, notes: row.notes, items: row.lines, approval_status: row.approvalStatus ?? "pending", approved_by: row.approvedBy ?? null, approved_at: row.approvedAt ?? null, ordered_at: row.orderedAt ?? null, received_at: row.receivedAt ?? null, created_at: row.createdAt, updated_at: row.updatedAt };
+  return { id: row.id, business_id: businessId, branch_id: row.branchId ?? null, supplier_id: row.supplierId, reference: row.reference, status: row.status, currency: row.currency, notes: row.notes, items: row.lines, ...((row.approvalStatus && row.approvalStatus !== "pending") || row.approvedBy || row.approvedAt ? {approval_status:row.approvalStatus??"pending",approved_by:row.approvedBy??null,approved_at:row.approvedAt??null} : {}), ordered_at: row.orderedAt ?? null, received_at: row.receivedAt ?? null, created_at: row.createdAt, updated_at: row.updatedAt };
 }
 function supplierFromRemote(row: RemoteRow): Supplier {
   return { id: String(row.id), businessId: String(row.business_id), name: String(row.name), contactName: String(row.contact_name ?? ""), phone: String(row.phone ?? ""), email: String(row.email ?? ""), address: String(row.address ?? ""), notes: String(row.notes ?? ""), createdAt: iso(row.created_at), updatedAt: iso(row.updated_at), branchId: row.branch_id ? String(row.branch_id) : undefined, syncStatus: "synced" };
@@ -298,10 +300,13 @@ export async function synchronizeBusiness(businessId: string) {
     {type:"supplier_price_quote",table:db.supplierPriceQuotes},
   ];
   let operationalUploaded=0,operationalDownloaded=0;
+  const operationalProbe=await supabase.from("business_operational_records").select("id").limit(1);
+  const operationalSchemaReady=!operationalProbe.error;
   for(const item of operationalTables){
     const table:any=item.table;
     const localRows=await table.where("businessId").equals(businessId).toArray() as {id:string;businessId:string;branchId?:string;createdAt?:string;syncStatus?:"local"|"synced"}[];
     const pending=localRows.filter(row=>row.syncStatus!=="synced");
+    if(!operationalSchemaReady){if(pending.length)throw new Error("Apply the Stage 4 and 5 MOSAIC migration before synchronizing "+item.type+" records. Local records are safe.");continue;}
     if(pending.length){
       const payload=pending.map(row=>({id:row.id,business_id:businessId,branch_id:row.branchId??null,record_type:item.type,payload:row,created_at:row.createdAt??new Date().toISOString(),updated_at:new Date().toISOString()}));
       const {error}=await supabase.from("business_operational_records").upsert(payload);
