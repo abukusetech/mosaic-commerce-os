@@ -69,6 +69,7 @@ export default function CustomerCRM({ businessId, branchId, primaryBranchId, cur
   async function savePrice(event:FormEvent){
     event.preventDefault();clear();const value=Number(priceAmount);
     if(!priceCustomer||!priceProduct)return setError("Choose a customer and product.");
+    const pricedProduct=products?.find(row=>row.id===priceProduct);if(pricedProduct&&pricedProduct.currency!==priceCurrency)return setError("Customer-specific price must use the product currency ("+pricedProduct.currency+").");
     if(!Number.isFinite(value)||value<0)return setError("Enter a valid customer price.");
     const existing=scopedPrices.find(row=>row.customerId===priceCustomer&&row.productId===priceProduct);
     const row:CustomerPrice={id:existing?.id??makeId(),businessId,branchId:branchId==="all"?(primaryBranchId||undefined):(branchId||undefined),customerId:priceCustomer,productId:priceProduct,currency:priceCurrency,unitPriceMinor:Math.round(value*100),createdAt:existing?.createdAt??new Date().toISOString(),updatedAt:new Date().toISOString(),syncStatus:"local"};
