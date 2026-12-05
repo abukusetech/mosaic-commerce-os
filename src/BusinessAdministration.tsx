@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useBusiness } from "./AuthGate";
 import { supabase } from "./lib/supabase";
-import { Building2, Coins, GitBranch, Save, Plus, Trash2, Pencil, RefreshCw } from "lucide-react";
+import { Building2, Coins, GitBranch, Save, Plus, Trash2, Pencil, RefreshCw, AlertTriangle } from "lucide-react";
+import { db } from "./lib/db";
 
 type BusinessProfile = {
   name:string; address:string; contact_email:string; contact_phone:string; tax_identifier:string;
@@ -46,9 +47,24 @@ export default function BusinessAdministration(){
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState("");
  const [error,setError]=useState("");
+ const [showDeleteAccount,setShowDeleteAccount]=useState(false);
+ const [deleteConfirmation,setDeleteConfirmation]=useState("");
+ const [deletingAccount,setDeletingAccount]=useState(false);
  const canManage=role==="owner"||role==="admin";
  const setField=<K extends keyof BusinessProfile>(key:K,value:BusinessProfile[K])=>setProfile(current=>({...current,[key]:value}));
 
+ async function deleteBusinessAccount(event:FormEvent){
+  event.preventDefault();
+  if(!supabase||role!=="owner"||deleteConfirmation!==businessName)return;
+  setDeletingAccount(true);setError("");setMessage("");
+  try{
+   const {error:deleteError}=await supabase.functions.invoke("delete-business-account",{body:{business_id:businessId,confirmation:businessName}});
+   if(deleteError)throw deleteError;
+   await Promise.all(db.tables.map(table=>table.filter((row:any)=>row?.businessId===businessId).delete()));
+   await supabase.auth.signOut({scope:"local"});
+   window.location.assign("/");
+  }catch(e){setError(e instanceof Error?e.message:"Business account deletion failed. No success was confirmed.");setDeletingAccount(false);}
+ }
  async function load(){
   if(!supabase)return;
   setError("");
@@ -219,5 +235,13 @@ export default function BusinessAdministration(){
   </section>
   {message&&<p className="auth-message" role="status">{message}</p>}{error&&<p className="form-error" role="alert">{error}</p>}
   <aside className="backup-notice"><strong>Important data handling</strong><p>Changing the default currency never converts historical records. Exchange-rate history is retained separately. Branch deletion detaches existing records instead of deleting them. Subscription billing and direct logo-file uploads require separate provider setup and are not activated by these settings.</p></aside>
+  {role==="owner"&&<section className="business-danger-zone" aria-labelledby="business-danger-title">
+   <div className="business-danger-copy"><span className="eyebrow">DANGER ZONE</span><h2 id="business-danger-title">Delete business account</h2><p>Permanently remove this business, its sales, inventory, customers, suppliers, finance records, branches, operational history and staff access. The owner login account will also be deleted. This cannot be undone.</p></div>
+   {!showDeleteAccount?<button className="business-danger-button" type="button" onClick={()=>{setShowDeleteAccount(true);setDeleteConfirmation("");setError("");}}><Trash2 size={16}/> Delete business account</button>:
+   <form className="business-delete-confirmation" onSubmit={deleteBusinessAccount}>
+    <label>Type <strong>{businessName}</strong> to confirm permanent deletion<input autoComplete="off" value={deleteConfirmation} onChange={e=>setDeleteConfirmation(e.target.value)} placeholder="Enter the exact business name"/></label>
+    <div className="business-delete-actions"><button className="button button-outline" type="button" disabled={deletingAccount} onClick={()=>{setShowDeleteAccount(false);setDeleteConfirmation("");}}>Cancel</button><button className="business-danger-button" type="submit" disabled={deletingAccount||deleteConfirmation!==businessName}>{deletingAccount?"Deleting business…":"Permanently delete everything"}</button></div>
+   </form>}
+  </section>}
  </div>;
 }
