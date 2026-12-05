@@ -78,7 +78,8 @@ test("platform status distinguishes implemented foundations from external servic
   assert.match(app, /Progressive web app and automated checks/);
   assert.match(app, /Notifications and automation/);
   assert.match(app, /central error monitoring or APM/);
-  assert.match(app, /Scheduled email delivery/);
+  const notifications = await read("../src/Notifications.tsx");
+  assert.match(notifications, /Scheduled email delivery/);
 });
 
 test("browser alerts wait for initial business data before notifying", async () => {
