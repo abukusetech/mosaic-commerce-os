@@ -109,7 +109,7 @@ export interface LocalEntry {
   taxMinor?: number;
   promotionLabel?: string;
   shiftId?: string;
-  saleLines?: { productId: string; productName: string; quantity: number }[];
+  saleLines?: { productId: string; productName: string; quantity: number; unitPriceMinor: number }[];
 }
 
 class MosaicDatabase extends Dexie {
