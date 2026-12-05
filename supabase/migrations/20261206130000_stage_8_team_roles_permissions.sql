@@ -136,7 +136,7 @@ begin
   action_name := lower(tg_op);
   insert into public.business_activity_logs(business_id,actor_id,action,entity,entity_id,metadata)
   values(target_business,(select auth.uid()),action_name,tg_table_name,target_id,
-    jsonb_build_object('recorded_at',now()));
+    jsonb_build_object('recorded_at',now(),'record_kind',row_data->>'kind'));
   if tg_op='DELETE' then return old; else return new; end if;
 end;
 $$;
