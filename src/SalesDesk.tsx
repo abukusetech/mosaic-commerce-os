@@ -17,6 +17,20 @@ export default function SalesDesk() {
   const docs = useLiveQuery(()=>db.salesDocuments.where("businessId").equals(businessId).reverse().sortBy("createdAt"),[businessId],[]) ?? [];
   const shifts = useLiveQuery(()=>db.cashShifts.where("businessId").equals(businessId).reverse().sortBy("openedAt"),[businessId],[]) ?? [];
   const openShift = shifts.find(s=>s.status==="open" && (s.branchId ?? "")===(branchId ?? ""));
+  const [posProduct,setPosProduct]=useState("");
+  const [posQuantity,setPosQuantity]=useState("1");
+  const [posCart,setPosCart]=useState<{productId:string;productName:string;quantity:number;unitPriceMinor:number;currency:string}[]>([]);
+  const [posCustomer,setPosCustomer]=useState("");
+  const [posPayment,setPosPayment]=useState("Cash");
+  const [posStatus,setPosStatus]=useState<"paid"|"credit">("paid");
+  const [posDiscount,setPosDiscount]=useState("0");
+  const [posTax,setPosTax]=useState("0");
+  const posCurrency=posCart[0]?.currency ?? defaultCurrency;
+  const posSubtotal=posCart.reduce((n,l)=>n+Math.round(l.quantity*l.unitPriceMinor),0);
+  const posDiscountMinor=Math.round(Math.max(0,Number(posDiscount)||0)*100);
+  const posTaxBasis=Math.round(Math.max(0,Number(posTax)||0)*100);
+  const posTaxMinor=Math.round(Math.max(0,posSubtotal-posDiscountMinor)*posTaxBasis/10000);
+  const posTotal=Math.max(0,posSubtotal-posDiscountMinor)+posTaxMinor;
   const [docType,setDocType]=useState<SalesDocument["type"]>("quotation");
   const [docCustomer,setDocCustomer]=useState("");
   const [docProduct,setDocProduct]=useState("");
@@ -41,6 +55,41 @@ export default function SalesDesk() {
   const total=Math.max(0,subtotal-discount)+tax;
   const shiftEntries=useMemo(()=>openShift ? entries.filter(e=>e.shiftId===openShift.id) : [],[entries,openShift]);
   const expectedCash=(openShift?.openingFloatMinor ?? 0)+shiftEntries.filter(e=>e.paymentStatus!=="credit" && e.paymentMethod==="Cash" && e.kind==="sale").reduce((n,e)=>n+e.amountMinor,0)-shiftEntries.filter(e=>(e.kind==="refund" || e.kind==="expense") && e.paymentMethod==="Cash").reduce((n,e)=>n+e.amountMinor,0);
+  function addPosItem(){
+    const product=products.find(p=>p.id===posProduct);const quantity=Number(posQuantity);
+    if(!product||!Number.isFinite(quantity)||quantity<=0){setError("Choose a product and enter a valid quantity.");return;}
+    if(posCart.length&&posCart[0].currency!==product.currency){setError("A POS sale must use one currency. Remove the other items or choose matching currency products.");return;}
+    setPosCart(current=>{const existing=current.find(l=>l.productId===product.id);return existing?current.map(l=>l.productId===product.id?{...l,quantity:l.quantity+quantity}:l):[...current,{productId:product.id,productName:product.name,quantity,unitPriceMinor:product.priceMinor,currency:product.currency}];});
+    setPosProduct("");setPosQuantity("1");setError("");
+  }
+  async function completePosSale(event:FormEvent){
+    event.preventDefault();setError("");setMessage("");
+    if(!posCart.length){setError("Add at least one product to the sale.");return;}
+    if(posDiscountMinor>posSubtotal){setError("Discount cannot exceed the sale subtotal.");return;}
+    if(Number(posTax)<0||Number(posTax)>100){setError("Tax must be between 0 and 100 percent.");return;}
+    if(posStatus==="credit"&&!posCustomer){setError("Select a customer for a credit sale.");return;}
+    if(posPayment==="Cash"&&!openShift){setError("Open the cash register before recording a cash sale.");return;}
+    const now=new Date().toISOString();const saleId=id();const receiptReference=ref("MOS");
+    try{
+      await db.transaction("rw",[db.entries,db.products,db.inventoryMovements,db.cashShifts],async()=>{
+        const currentProducts=await Promise.all(posCart.map(line=>db.products.get(line.productId)));
+        for(let i=0;i<posCart.length;i++){
+          const product=currentProducts[i];const line=posCart[i];
+          if(!product||product.businessId!==businessId)throw new Error("A product in this cart is no longer available.");
+          if(product.quantity<line.quantity)throw new Error("Insufficient stock for "+product.name+". Available: "+product.quantity+" "+product.unit+".");
+          if((product.branchId??branchId)!==branchId)throw new Error(product.name+" belongs to another branch.");
+        }
+        for(let i=0;i<posCart.length;i++){
+          const product=currentProducts[i]!;const line=posCart[i];
+          await db.products.update(product.id,{quantity:product.quantity-line.quantity,updatedAt:now,syncStatus:"local"});
+          await db.inventoryMovements.add({id:id(),businessId,branchId:product.branchId??branchId,productId:product.id,productName:product.name,type:"sale",quantityDelta:-line.quantity,note:"POS sale "+receiptReference,occurredAt:now,createdAt:now,syncStatus:"local"});
+        }
+        await db.entries.add({id:saleId,businessId,branchId,shiftId:openShift?.id,kind:"sale",description:"POS sale · "+posCart.map(l=>l.productName).join(", "),amountMinor:posTotal,subtotalMinor:posSubtotal,discountMinor:posDiscountMinor,taxRateBasisPoints:posTaxBasis,taxMinor:posTaxMinor,receiptReference,currency:posCurrency,createdAt:now,syncStatus:"local",customerId:posCustomer||undefined,paymentMethod:posPayment,paymentStatus:posStatus,saleLines:posCart.map(l=>({productId:l.productId,productName:l.productName,quantity:l.quantity}))});
+      });
+      setMessage("Sale "+receiptReference+" recorded. Receipt is available in the business ledger.");
+      setPosCart([]);setPosCustomer("");setPosDiscount("0");setPosTax("0");
+    }catch(reason){setError(reason instanceof Error?reason.message:"The POS sale could not be completed.");}
+  }
   function addLine(){
     const p=products.find(x=>x.id===docProduct);const q=Number(docQty);const price=Math.round(Number(docPrice)*100);
     if(!p||!Number.isFinite(q)||q<=0||!Number.isFinite(price)||price<0){setError("Choose a product and enter a valid quantity and unit price.");return;}
@@ -74,6 +123,18 @@ export default function SalesDesk() {
     popup.document.write("<!doctype html><html><head><title>"+esc(doc.reference)+"</title><style>body{font:14px Arial;color:#401B1B;max-width:760px;margin:40px auto}h1{letter-spacing:4px}table{width:100%;border-collapse:collapse;margin:28px 0}td,th{text-align:left;padding:12px;border-bottom:1px solid #ddd}.total{text-align:right;font-size:22px;font-weight:bold}.muted{color:#777}</style></head><body><h1>MOSAIC</h1><p class='muted'>"+esc(doc.type.toUpperCase())+" · "+esc(doc.reference)+"</p><h2>"+esc(customer?.name||"Customer")+"</h2><table><thead><tr><th>Item</th><th>Qty</th><th>Unit price</th><th>Total</th></tr></thead><tbody>"+rows+"</tbody></table><p>Subtotal: "+esc(money(doc.subtotalMinor,doc.currency))+"</p><p>Discount: "+esc(money(doc.discountMinor,doc.currency))+"</p><p>Tax: "+esc(money(doc.taxMinor,doc.currency))+"</p><p class='total'>Total: "+esc(money(doc.totalMinor,doc.currency))+"</p><p>"+esc(doc.notes)+"</p><script>window.onload=()=>window.print()</script></body></html>");popup.document.close();
   }
   return <div className="sales-desk">
+    <section className="panel form-panel"><div className="panel-title"><div><span className="eyebrow">POINT OF SALE</span><h2>Quick checkout</h2></div><ClipboardList/></div>
+      <form className="record-form" onSubmit={completePosSale}>
+        <div className="form-grid"><label>Product<select value={posProduct} onChange={e=>setPosProduct(e.target.value)}><option value="">Scan or select product</option>{products.map(p=><option key={p.id} value={p.id}>{p.name} · {p.quantity} available · {money(p.priceMinor,p.currency)}</option>)}</select></label><label>Quantity<input type="number" min="0.001" step="0.001" value={posQuantity} onChange={e=>setPosQuantity(e.target.value)}/></label></div>
+        <button className="button button-outline" type="button" onClick={addPosItem} disabled={!posProduct}><Plus size={15}/> Add to cart</button>
+        {posCart.map((line,index)=><div className="entry-row" key={line.productId}><div className="entry-main"><strong>{line.productName}</strong><small>{line.quantity} × {money(line.unitPriceMinor,line.currency)}</small></div><strong>{money(Math.round(line.quantity*line.unitPriceMinor),line.currency)}</strong><button type="button" className="icon-action" aria-label="Remove item" onClick={()=>setPosCart(current=>current.filter((_,i)=>i!==index)}>×</button></div>)}
+        <div className="form-grid"><label>Customer<select value={posCustomer} onChange={e=>setPosCustomer(e.target.value)}><option value="">Walk-in customer</option>{customers.map(customer=><option key={customer.id} value={customer.id}>{customer.name}</option>)}</select></label><label>Payment method<select value={posPayment} onChange={e=>setPosPayment(e.target.value)}>{["Cash","Mobile money","Card","Bank transfer","Other"].map(x=><option key={x}>{x}</option>)}</select></label></div>
+        <div className="form-grid"><label>Payment status<select value={posStatus} onChange={e=>setPosStatus(e.target.value as "paid"|"credit")}><option value="paid">Paid</option><option value="credit">On credit</option></select></label><label>Discount amount<input type="number" min="0" step="0.01" value={posDiscount} onChange={e=>setPosDiscount(e.target.value)}/></label></div>
+        <label>Tax rate (%)<input type="number" min="0" max="100" step="0.01" value={posTax} onChange={e=>setPosTax(e.target.value)}/></label>
+        <div className="sale-calculation"><div><span>Subtotal</span><strong>{money(posSubtotal,posCurrency)}</strong></div><div><span>Discount</span><strong>−{money(posDiscountMinor,posCurrency)}</strong></div><div><span>Tax</span><strong>{money(posTaxMinor,posCurrency)}</strong></div><div className="sale-calculation-total"><span>Total due</span><strong>{money(posTotal,posCurrency)}</strong></div></div>
+        <button className="button button-primary" type="submit" disabled={!posCart.length}>Complete sale</button>
+      </form>
+    </section>
     <section className="panel form-panel"><div className="panel-title"><div><span className="eyebrow">CASH CONTROL</span><h2>Register and shift reconciliation</h2></div><Wallet/></div>
       {openShift ? <><div className="backup-summary"><div><span>Shift reference</span><strong>{openShift.reference}</strong></div><div><span>Opened</span><strong>{dateLabel(openShift.openedAt)}</strong></div><div><span>Opening float</span><strong>{money(openShift.openingFloatMinor,defaultCurrency)}</strong></div><div><span>Expected cash</span><strong>{money(expectedCash,defaultCurrency)}</strong></div></div><form className="record-form" onSubmit={closeRegister}><label>Physical cash counted<input required type="number" min="0" step="0.01" value={countedCash} onChange={e=>setCountedCash(e.target.value)} placeholder="0.00"/></label><label>Closing notes<textarea rows={2} value={closingNote} onChange={e=>setClosingNote(e.target.value)}/></label><button className="button button-primary" type="submit">Close shift and reconcile</button></form></> :
       <form className="record-form" onSubmit={openRegister}><div className="form-grid"><label>Opening cash float<input required type="number" min="0" step="0.01" value={openingFloat} onChange={e=>setOpeningFloat(e.target.value)}/></label><label>Opening note<input value={openingNote} onChange={e=>setOpeningNote(e.target.value)} placeholder="Till handover or opening count"/></label></div><button className="button button-primary" type="submit">Open cash register</button></form>}
