@@ -506,8 +506,8 @@ function Workspace() {
     const due = customerBalances(entries ?? [], customer.id);
     const amounts = [...due].filter(([,amount]) => amount > 0).map(([code,amount]) => money(amount,code));
     if (!amounts.length) return fail("This customer has no outstanding balance.");
-    const digits = customer.phone.replace(/\\D/g,"");
-    if (!/^[1-9]\\d{7,14}$/.test(digits)) return fail("Add the customer's full international phone number before preparing a WhatsApp reminder.");
+    const digits = customer.phone.replace(/\D/g,"");
+    if (!/^[1-9]\d{7,14}$/.test(digits)) return fail("Add the customer's full international phone number before preparing a WhatsApp reminder.");
     const message = "Hello " + customer.name + ", our records show an outstanding balance of " + amounts.join(" and ") + ". Please let us know when payment can be arranged. Thank you.";
     window.open("https://wa.me/" + digits + "?text=" + encodeURIComponent(message), "_blank", "noopener,noreferrer");
   }
