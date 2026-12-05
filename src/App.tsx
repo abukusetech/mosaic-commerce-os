@@ -685,7 +685,7 @@ function Workspace() {
   const heading: Record<Section, string> = { overview: "Business overview", status: "Platform status", sales: "Record a sale", salesdesk: "Sales desk & register", returns: "Sales returns", inventory: "Inventory", procurement: "Procurement & suppliers", reports: "Financial reports", intelligence: "Business intelligence", finance: "Financial management", team: "Team access & permissions", customers: "Customer accounts", records: "Business record management", expenses: "Record an expense", ledger: "Business ledger", data: "Data & backup", settings: "Business settings" };
 
   return <><Seo title={heading[section] + " | MOSAIC"} description="MOSAIC merchant operations and sales workspace."/><div className="app-shell">
-    <aside className="sidebar"><Brand/><span className="side-label">MANAGEMENT</span>{nav.map(item => <button type="button" key={item.id} className={section === item.id ? "workspace-nav active" : "workspace-nav"} onClick={() => { setSection(item.id); setError(""); }}><item.icon/> {item.label}</button>)}<div className="sidebar-bottom"><Link to="/"><CircleHelp/> Platform information</Link><span className="sidebar-caption">MOSAIC / {FULL_NAME}</span></div></aside>
+    <aside className="sidebar"><Brand/><span className="side-label">MANAGEMENT</span>{nav.map(item => <button type="button" key={item.id} className={section === item.id ? "workspace-nav active" : "workspace-nav"} onClick={() => { setSection(item.id); setError(""); }}><item.icon/> {item.label}</button>)}<div className="sidebar-bottom"><button type="button" className="sidebar-info-button" onClick={() => { setSection("status"); setError(""); }}><CircleHelp/> Platform information</button><span className="sidebar-caption">MOSAIC / {FULL_NAME}</span></div></aside>
     <main className="workspace">
       <header className="workspace-header"><div><span className="eyebrow">{businessName.toUpperCase()} / MERCHANT OPERATIONS</span><h1>{heading[section]}</h1><p>{section === "overview" ? "A live view of the records entered in this business." : section === "status" ? "A clear view of workspace capabilities, ongoing development and cloud requirements." : "Manage your business records in one place."}</p></div><div className="workspace-header-actions">{section !== "status" && <button className="button button-outline" type="button" onClick={() => void runSync()} disabled={syncing}><RefreshCw size={15}/>{syncing ? "Syncing…" : "Sync records"}</button>}{section !== "overview" && section !== "status" && <button className="button button-outline" onClick={() => setSection("overview")}>Overview</button>}</div></header>{syncMessage && <p className="sync-message" role="status">{syncMessage}</p>}
       {error && <div className="form-error" role="alert">{error}</div>}
@@ -709,7 +709,7 @@ function Workspace() {
         <section className="panel platform-status-section">
           <div className="panel-title"><div><span className="eyebrow">DEVELOPMENT ROADMAP</span><h2>In progress</h2></div></div>
           <div className="platform-roadmap">
-            <div><h3>Database rollout and verification</h3><p>Stage 8–10 migrations are committed for team invitations, permission enforcement, audit history, business settings, exchange-rate history and FX conversion records. They still need to be applied to the connected Supabase project and tested with separate employee accounts.</p></div>
+            <div><h3>Database rollout and verification</h3><p>The Stage 1–10 database migrations have been applied to the connected Supabase production project. Team invitations, permission enforcement, audit history, business settings, exchange-rate history and FX conversion records are ready for functional testing with separate employee accounts.</p></div>
             <div><h3>Payment provider integrations</h3><p>Direct payment collection and provider connections are not yet available.</p></div>
             <div><h3>Automatic synchronization</h3><p>Background synchronization and reliable conflict resolution across devices remain under development.</p></div>
             <div><h3>External service integrations</h3><p>Automatic email delivery, payment-provider connections and subscription billing require external provider configuration and are not active.</p></div>
@@ -717,10 +717,10 @@ function Workspace() {
           </div>
         </section>
         <section className="panel platform-status-notice">
-          <span className="eyebrow">CLOUD SETUP REQUIREMENT</span>
-          <h2>Database migrations are pending</h2>
-          <p>The latest Supabase migration files are committed to the repository but have not yet been applied to the live database. Cloud synchronization for the new procurement, inventory and team records depends on applying the required migrations to the correct Supabase project first.</p>
-          <p>Until then, continue using local records and backups. Use manual synchronization only where the existing cloud schema supports the records being transferred.</p>
+          <span className="eyebrow">DATABASE STATUS</span>
+          <h2>Production schema updated</h2>
+          <p>All 17 pending migrations have been applied to the connected MOSAIC Supabase production project and verified in migration history. The required inventory, procurement, finance, team, administration and multi-currency tables are present.</p>
+          <p>Separate-account permission tests, invitation acceptance and end-to-end cloud synchronization still require functional verification.</p>
         </section>
       </div>}
       {section === "overview" && <div className={"dashboard-grid " + (dashboardColumns === "wide" ? "dashboard-grid-wide" : "")}>
