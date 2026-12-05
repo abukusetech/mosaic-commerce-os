@@ -12,7 +12,8 @@ import Reports from "./Reports";
 import TeamManagement from "./TeamManagement";
 import SalesDesk from "./SalesDesk";
 import Inventory from "./Inventory";
-import CustomerCRM from "./CustomerCRM";\nimport Finance from "./Finance";\nimport Intelligence from "./Intelligence";
+import CustomerCRM from "./CustomerCRM";
+import Finance from "./Finance";\nimport Intelligence from "./Intelligence";
 
 const FULL_NAME = "Merchant Operations, Sales, Analytics & Intelligence Core";
 const newId = () => crypto.randomUUID();
@@ -779,7 +780,8 @@ function Workspace() {
         </form>}
       </section>}
       {section === "procurement" && <><Procurement/><ProcurementPlus businessId={businessId} branchId={selectedBranchId} primaryBranchId={primaryBranchId} role={role} currencies={enabledCurrencies}/></>}
-      {section === "reports" && <Reports/>}\n      {section === "finance" && <Finance/>}\n      {section === "intelligence" && <Intelligence/>}
+      {section === "reports" && <Reports/>}
+      {section === "finance" && <Finance/>}\n      {section === "intelligence" && <Intelligence/>}
       {section === "team" && <TeamManagement/>}
       {section === "inventory" && <Inventory businessId={businessId} branchId={selectedBranchId} primaryBranchId={primaryBranchId} defaultCurrency={defaultCurrency} role={role}/>}{section === "customers" && <><CustomerCRM businessId={businessId} branchId={selectedBranchId} primaryBranchId={primaryBranchId} currencies={enabledCurrencies}/>
 <section className="panel"><div className="panel-title"><div><span className="eyebrow">OUTSTANDING CREDIT</span><h2>Customers who owe you</h2><p className="muted">Credit purchases less payments received, grouped by currency.</p></div><span className="chart-unit">{people.filter(p=>[...customerBalances(records,p.id).values()].some(v=>v>0)).length} accounts owing</span></div>
