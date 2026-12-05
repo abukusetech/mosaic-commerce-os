@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useBusiness } from "./AuthGate";
 import { supabase } from "./lib/supabase";
-import { Building2, Coins, GitBranch, Save, Plus, Trash2, Pencil, RefreshCw, AlertTriangle } from "lucide-react";
+import { Building2, Coins, GitBranch, Save, Plus, Trash2, Pencil, RefreshCw } from "lucide-react";
 import { db } from "./lib/db";
 
 type BusinessProfile = {
