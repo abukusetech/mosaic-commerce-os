@@ -70,7 +70,7 @@ export default function Reports(){
    <p className="muted">Build reports from records saved in this business workspace. Branch filters apply to branch-aware records; date ranges apply to transaction, procurement and activity reports. Inventory and directory reports show the current register.</p>
    <div className="report-controls report-builder-grid">
     <label>Report type<select value={kind} onChange={e=>setKind(e.target.value as ReportKind)}>{Object.entries(reportNames).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
-    <label>Reporting period<select value={period} onChange={e=>setPeriod(e.target.value as Period)}>{Object.entries(periodNames).map(([key,label])=><option key={key} value={key}>{label}</option>)}<option value="custom">Custom dates</option></select></label>
+    <label>Reporting period<select value={period} onChange={e=>setPeriod(e.target.value as Period)}>{Object.entries(periodNames).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
     {["financial","sales","expenses","customer-receipts","credit-sales","procurement","custom"].includes(kind)&&<label>Currency<select value={currency} onChange={e=>setCurrency(e.target.value)}>{[...new Set([...enabledCurrencies,...entries.map(row=>row.currency)])].map(code=><option key={code}>{code}</option>)}</select></label>}
     {period==="custom"&&<><label>From<input type="date" value={from} max={to} onChange={e=>setFrom(e.target.value)}/></label><label>To<input type="date" value={to} min={from} onChange={e=>setTo(e.target.value)}/></label></>}
    </div>
