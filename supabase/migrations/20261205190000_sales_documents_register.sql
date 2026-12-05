@@ -65,6 +65,16 @@ create index if not exists cash_register_shifts_business_opened_idx
 create index if not exists commerce_entries_shift_idx
   on public.commerce_entries(business_id,shift_id) where shift_id is not null;
 
+drop trigger if exists sales_documents_validate_branch_business on public.sales_documents;
+create trigger sales_documents_validate_branch_business
+before insert or update of business_id, branch_id on public.sales_documents
+for each row execute function public.validate_record_branch_business();
+
+drop trigger if exists cash_register_shifts_validate_branch_business on public.cash_register_shifts;
+create trigger cash_register_shifts_validate_branch_business
+before insert or update of business_id, branch_id on public.cash_register_shifts
+for each row execute function public.validate_record_branch_business();
+
 alter table public.sales_documents enable row level security;
 alter table public.cash_register_shifts enable row level security;
 
