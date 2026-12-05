@@ -760,8 +760,6 @@ function Workspace() {
             <div className="metric"><span>Sales returns · {dashboardPeriodLabel}</span><strong>{formatCurrencyTotals(dashboardRefunds)}</strong><small>{dashboardRefunds.length} refunds recorded</small></div>
             <div className="metric"><span>Supplier payments · {dashboardPeriodLabel}</span><strong>{formatCurrencyTotals(dashboardSupplierPayments)}</strong><small>{dashboardSupplierPayments.length} payments made</small></div>
             <div className="metric"><span>Customer balances due</span><strong>{people.length ? [...new Set(people.flatMap(person => [...customerBalances(records, person.id).keys()]))].map(code => money(people.reduce((sum, person) => sum + Math.max(0, customerBalances(records, person.id).get(code) ?? 0), 0), code)).join(" · ") || money(0, defaultCurrency) : money(0, defaultCurrency)}</strong><small>Current outstanding credit by currency</small></div>
-          </div>
-          <div className="metric-grid metric-grid-secondary">
             <div className="metric"><span>Products in catalogue</span><strong>{stock.length}</strong><small>{lowStock.length} at or below reorder level</small></div>
             <div className="metric"><span>Customer records</span><strong>{people.length}</strong><small>Saved customer profiles</small></div>
             <div className="metric"><span>Net movement · {dashboardPeriodLabel}</span><strong>{formatNetTotals(dashboardSales, dashboardExpenses, dashboardRefunds, dashboardSupplierPayments)}</strong><small>Sales less expenses in selected period</small></div>
