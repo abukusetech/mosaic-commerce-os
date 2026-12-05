@@ -43,7 +43,7 @@ function entryToRemote(row: LocalEntry, businessId: string) {
   return {
     id: row.id, business_id: businessId, branch_id: row.branchId ?? null, kind: row.kind, description: row.description,
     amount_minor: row.amountMinor, currency: row.currency, created_at: row.createdAt,
-    customer_id: row.customerId ?? null, product_id: row.productId ?? null,
+    customer_id: row.customerId ?? null, product_id: row.productId ?? null, related_entry_id: row.relatedEntryId ?? null,
     quantity: row.quantity ?? null, payment_method: row.paymentMethod ?? null,
     payment_status: row.paymentStatus ?? null,
   };
@@ -70,6 +70,7 @@ function entryFromRemote(row: RemoteRow): LocalEntry {
     currency: String(row.currency ?? "USD"), createdAt: iso(row.created_at),
     syncStatus: "synced", branchId: row.branch_id ? String(row.branch_id) : undefined, customerId: row.customer_id ? String(row.customer_id) : undefined,
     productId: row.product_id ? String(row.product_id) : undefined,
+    relatedEntryId: row.related_entry_id ? String(row.related_entry_id) : undefined,
     quantity: row.quantity == null ? undefined : number(row.quantity),
     paymentMethod: row.payment_method ? String(row.payment_method) : undefined,
     paymentStatus: row.payment_status as LocalEntry["paymentStatus"],
