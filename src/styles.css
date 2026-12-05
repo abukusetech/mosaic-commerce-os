@@ -857,7 +857,7 @@ button{font:inherit}
 .onboarding-section{border-top:1px solid var(--line);padding-top:20px;display:grid;gap:16px}
 .onboarding-section h2{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--clay);margin:0}
 .onboarding-form label{display:grid;gap:7px;font-size:12px;font-weight:600;color:var(--wine)}
-.onboarding-form input,.onboarding-form select{width:100%;min-height:44px;border:1px solid #cfc6bd;border-radius:2px;padding:10px 12px;background:#fff;color:var(--wine);font:inherit;font-size:13px}
+.onboarding-form input,.onboarding-form select,.onboarding-form textarea{width:100%;min-height:44px;border:1px solid #cfc6bd;border-radius:2px;padding:10px 12px;background:#fff;color:var(--wine);font:inherit;font-size:13px}
 .onboarding-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
 .onboarding-counts{grid-template-columns:repeat(4,minmax(0,1fr))}
 .onboarding-options{display:flex;flex-wrap:wrap;gap:10px 18px}
