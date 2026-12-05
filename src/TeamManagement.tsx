@@ -35,6 +35,8 @@ export default function TeamManagement(){
  const [invitations,setInvitations]=useState<Invitation[]>([]);
  const [activity,setActivity]=useState<Activity[]>([]);
  const [currentUserId,setCurrentUserId]=useState("");
+ const [myFullName,setMyFullName]=useState("");
+ const [myPhone,setMyPhone]=useState("");
  const [email,setEmail]=useState("");
  const [inviteRole,setInviteRole]=useState<Role>("cashier");
  const [accountId,setAccountId]=useState("");
@@ -60,6 +62,7 @@ export default function TeamManagement(){
   if(userError||memberError||inviteError||activityError||profileError)setError((userError??memberError??inviteError??activityError??profileError)?.message??"Could not load team records.");
   else{
    setCurrentUserId(userData.user?.id??"");
+   const ownProfile=(profileRows??[]).find(row=>row.id===userData.user?.id);setMyFullName(ownProfile?.full_name??"");setMyPhone(ownProfile?.phone??"");
    setMembers((memberRows??[]) as Member[]);
    setProfiles(Object.fromEntries((profileRows??[]).map(row=>[row.id,{full_name:row.full_name??"",phone:row.phone??""]])));
    setInvitations((inviteRows??[]) as Invitation[]);
@@ -70,6 +73,13 @@ export default function TeamManagement(){
  useEffect(()=>{void load();},[businessId]);
  useEffect(()=>{const member=members.find(row=>row.user_id===selectedMember);setPermissionDraft(member?.permissions??{});},[selectedMember,members]);
 
+ async function saveOwnProfile(event:FormEvent){
+  event.preventDefault();if(!supabase||!currentUserId)return;
+  setBusy(true);setError("");setMessage("");
+  const {error:profileError}=await supabase.from("profiles").upsert({id:currentUserId,full_name:myFullName.trim(),phone:myPhone.trim(),updated_at:new Date().toISOString()},{onConflict:"id"});
+  if(profileError)setError(profileError.message);else setMessage("Your employee profile was updated.");
+  setBusy(false);
+ }
  async function createInvitation(event:FormEvent){
   event.preventDefault();if(!supabase||!canManage)return;
   if(!email.trim())return setError("Enter the employee's email address.");
@@ -138,6 +148,7 @@ export default function TeamManagement(){
    <p className="muted">Invite employees, assign operating roles and control access to business information.</p>
    <div className="team-account-id"><div><span className="eyebrow">YOUR MOSAIC ACCOUNT ID</span><strong>{currentUserId||"Loading account ID…"}</strong></div><button type="button" className="button button-outline" onClick={()=>void copyAccountId()} disabled={!currentUserId}><Copy size={15}/> Copy ID</button></div>
   </section>
+  <section className="panel"><div className="panel-title"><div><span className="eyebrow">EMPLOYEE PROFILE</span><h2>Your profile details</h2></div><UserCheck/></div><form className="record-form" onSubmit={saveOwnProfile}><div className="form-grid"><label>Full name<input required maxLength={120} value={myFullName} onChange={e=>setMyFullName(e.target.value)}/></label><label>Phone number<input value={myPhone} onChange={e=>setMyPhone(e.target.value)}/></label></div><button className="button button-outline" disabled={busy}><Save size={15}/> Save my profile</button></form></section>
   {canManage&&<section className="panel"><div className="panel-title"><div><span className="eyebrow">EMPLOYEE INVITATIONS</span><h2>Invite by email</h2></div><Mail/></div>
    <form className="record-form" onSubmit={createInvitation}><div className="form-grid"><label>Employee email<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="employee@example.com"/></label><label>Role<select value={inviteRole} onChange={e=>setInviteRole(e.target.value as Role)}>{roles.map(value=><option key={value} value={value}>{roleLabel(value)}</option>)}</select></label></div><button className="button button-primary" disabled={busy}><UserPlus size={15}/> {busy?"Creating…":"Create invitation link"}</button></form>
    <p className="muted">MOSAIC creates a secure, expiring invitation link and copies it for you to send. Email delivery is not automatic until an email provider is connected.</p>
