@@ -379,7 +379,7 @@ function Workspace() {
     const now = new Date().toISOString();
     await db.transaction("rw", [db.entries, db.products, db.inventoryMovements], async () => {
       await db.entries.add({
-        id: newId(), businessId, branchId: sale.branchId ?? primaryBranchId, kind: "refund",
+        id: newId(), businessId, branchId: (sale.branchId ?? primaryBranchId) || undefined, kind: "refund",
         description: "Return: " + sale.description + " · " + returnReason.trim(),
         amountMinor, currency: sale.currency, createdAt: now, syncStatus: "local",
         customerId: sale.customerId, productId: sale.productId, relatedEntryId: sale.id,
@@ -391,7 +391,7 @@ function Workspace() {
         if (product && product.businessId === businessId) {
           await db.products.update(product.id, { quantity: product.quantity + quantity, updatedAt: now, syncStatus: "local" });
           await db.inventoryMovements.add({
-            id: newId(), businessId, branchId: sale.branchId ?? primaryBranchId, productId: product.id,
+            id: newId(), businessId, branchId: (sale.branchId ?? primaryBranchId) || undefined, productId: product.id,
             productName: product.name, type: "return", quantityDelta: quantity,
             note: "Customer return against sale " + sale.id.slice(0, 8) + ": " + returnReason.trim(),
             occurredAt: now, createdAt: now, syncStatus: "local"
