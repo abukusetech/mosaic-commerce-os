@@ -428,6 +428,7 @@ function Workspace() {
     const productId = sale?.productId ?? returnProductId;
     const quantity = productId ? Number(returnQuantity) : undefined;
     if (!sale) return fail("Choose the original sale being returned.");
+    if (sale.saleLines?.length && !productId) return fail("Choose the specific item being returned.");
     if (!returnReason.trim()) return fail("Enter the reason for this return.");
     if (!Number.isFinite(amount) || amount <= 0 || amountMinor > remainingReturnAmount) return fail("Enter a refund amount within the remaining refundable value of " + money(remainingReturnAmount, sale.currency) + ".");
     if (productId && (!Number.isFinite(quantity) || !quantity || quantity <= 0 || quantity > remainingReturnQuantity)) return fail("Enter a return quantity within the remaining sold quantity.");
