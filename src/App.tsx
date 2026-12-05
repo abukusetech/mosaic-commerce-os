@@ -662,9 +662,16 @@ function Workspace() {
   }
 
   const filteredEntries = useMemo(() => records.filter(entry => (entry.description + " " + (entry.paymentMethod ?? "")).toLowerCase().includes(query.toLowerCase())), [records, query]);
-  const nav: { id: Section; label: string; icon: typeof LayoutDashboard }[] = [
+  const navAll: { id: Section; label: string; icon: typeof LayoutDashboard }[] = [
     { id: "overview", label: "Overview", icon: LayoutDashboard }, { id: "status", label: "Platform status", icon: ShieldCheck }, { id: "sales", label: "Sales", icon: ShoppingBag }, { id: "salesdesk", label: "Sales desk & register", icon: ReceiptText }, { id: "returns", label: "Sales returns", icon: Undo2 }, { id: "inventory", label: "Inventory", icon: Boxes }, { id: "procurement", label: "Procurement", icon: Truck }, { id: "reports", label: "Financial reports", icon: ChartNoAxesCombined }, { id: "intelligence", label: "Business intelligence", icon: ChartLine }, { id: "team", label: "Team access", icon: Users }, { id: "customers", label: "Customers", icon: Users }, { id: "records", label: "Record management", icon: Database }, { id: "finance", label: "Financial management", icon: Wallet }, { id: "ledger", label: "Ledger", icon: ReceiptText }, { id: "data", label: "Data & backup", icon: ShieldCheck }, ...(role === "owner" ? [{ id: "settings" as Section, label: "Business settings", icon: Wallet }] : [])
   ];
+  const nav = navAll.filter(item => {
+    if (role === "owner" || role === "admin") return true;
+    if (role === "manager") return !["records","data","settings"].includes(item.id);
+    if (role === "cashier") return ["overview","status","sales","salesdesk","returns","customers"].includes(item.id);
+    if (role === "stock_controller") return ["overview","status","inventory","procurement"].includes(item.id);
+    return ["overview","status","sales","inventory","customers"].includes(item.id);
+  });
   const heading: Record<Section, string> = { overview: "Business overview", status: "Platform status", sales: "Record a sale", salesdesk: "Sales desk & register", returns: "Sales returns", inventory: "Inventory", procurement: "Procurement & suppliers", reports: "Financial reports", intelligence: "Business intelligence", finance: "Financial management", team: "Team access & permissions", customers: "Customer accounts", records: "Business record management", expenses: "Record an expense", ledger: "Business ledger", data: "Data & backup", settings: "Business settings" };
 
   return <><Seo title={heading[section] + " | MOSAIC"} description="MOSAIC merchant operations and sales workspace."/><div className="app-shell">
