@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useRef, type FormEvent, type ChangeEvent } from "react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
-import { Activity, Boxes, CircleHelp, CreditCard, LayoutDashboard, Plus, ShoppingBag, Wallet, ChartLine, Users, ReceiptText, Search, Trash2, Package, Download, Upload, ShieldCheck, Pencil, RefreshCw, Printer, Truck, ChartNoAxesCombined, Undo2 } from "lucide-react";
+import { Activity, Boxes, CircleHelp, CreditCard, LayoutDashboard, Plus, ShoppingBag, Wallet, ChartLine, Users, ReceiptText, Search, Trash2, Package, Download, Upload, ShieldCheck, Pencil, RefreshCw, Printer, Truck, ChartNoAxesCombined, Undo2, Database } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type LocalEntry, type Product, type Customer, type Supplier, type PurchaseOrder, type InventoryMovement, type InventoryWarehouse, type InventoryBalance, type InventoryBatch, type InventorySerial, type InventoryTransfer, type StockCount } from "./lib/db";
 import { money, dateLabel } from "./lib/format";
