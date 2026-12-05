@@ -585,3 +585,23 @@ button{font:inherit}
 .sale-calculation strong{font-size:11px;color:#401B1B;font-weight:650}
 .sale-calculation .sale-calculation-total{border-top:1px solid #D7D0C8;padding-top:12px;margin-top:2px;color:#401B1B;font-weight:700}
 .sale-calculation .sale-calculation-total strong{font-size:18px}
+
+
+/* Stage 3 inventory workspace */
+.inventory-module{display:grid;gap:18px}
+.inventory-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.inventory-stat{padding:18px;display:grid;gap:7px}
+.inventory-stat span,.inventory-stat small{color:var(--muted,#716765);font-size:12px}
+.inventory-stat strong{font-size:24px;line-height:1.2;color:#401B1B;overflow-wrap:anywhere}
+.inventory-tabs{display:flex;gap:7px;flex-wrap:wrap;border-bottom:1px solid #ded8d2;padding-bottom:10px}
+.inventory-tabs button{border:1px solid #d7ceca;background:#f2f2eb;color:#401B1B;padding:9px 13px;border-radius:3px;font:inherit;font-size:13px;cursor:pointer}
+.inventory-tabs button.active{background:#401B1B;color:#f2f2eb;border-color:#401B1B}
+.inventory-message{padding:12px 15px;border:1px solid #d8d0c9;background:#f2f2eb;color:#401B1B}
+.inventory-message.error{border-color:#ab644b;color:#72383d}
+.inventory-message.success{border-color:#9bafa0;color:#345b45}
+.inventory-module .record-form textarea{width:100%;resize:vertical}
+.inventory-module .data-row{gap:18px}
+.inventory-module .data-row small{display:block;margin-top:5px;overflow-wrap:anywhere}
+.inventory-module .data-row-end{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+@media(max-width:850px){.inventory-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.inventory-summary-grid{grid-template-columns:1fr 1fr}.inventory-stat{padding:13px}.inventory-stat strong{font-size:19px}.inventory-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.inventory-tabs button{width:100%}.inventory-module .data-row{align-items:flex-start;flex-direction:column}}
