@@ -88,3 +88,11 @@ test("browser alerts wait for initial business data before notifying", async () 
   assert.match(source, /if \(!dataReady\) return/);
   assert.match(source, /new Notification\("MOSAIC · " \+ item.title/);
 });
+
+test("notification visibility respects the signed-in workspace role", async () => {
+  const source = await read("../src/Notifications.tsx");
+  assert.match(source, /role === "owner" \|\| role === "admin" \|\| role === "manager"/);
+  assert.match(source, /canAccessCategory\(item\.category\)/);
+  assert.match(source, /filter\(canAccessCategory\)/);
+  assert.match(source, /canManageBusiness && preferences\.summaries/);
+});
