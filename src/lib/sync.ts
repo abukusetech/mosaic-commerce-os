@@ -297,7 +297,11 @@ export async function synchronizeBusiness(businessId: string) {
     {type:"customer_price",table:db.customerPrices},
     {type:"supplier_invoice",table:db.supplierInvoices},
     {type:"purchase_return",table:db.purchaseReturns},
-    {type:"supplier_price_quote",table:db.supplierPriceQuotes},\n    {type:"financial_account",table:db.financialAccounts},\n    {type:"finance_budget",table:db.financeBudgets},\n    {type:"bank_reconciliation",table:db.bankReconciliations},\n    {type:"financial_period_close",table:db.financialPeriodCloses},
+    {type:"supplier_price_quote",table:db.supplierPriceQuotes},
+    {type:"financial_account",table:db.financialAccounts},
+    {type:"finance_budget",table:db.financeBudgets},
+    {type:"bank_reconciliation",table:db.bankReconciliations},
+    {type:"financial_period_close",table:db.financialPeriodCloses},
   ];
   let operationalUploaded=0,operationalDownloaded=0;
   const operationalProbe=await supabase.from("business_operational_records").select("id").limit(1);
