@@ -387,3 +387,19 @@ button{font:inherit}
 .purchase-order-foot>div{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .purchase-order-foot .button{min-height:35px;padding:0 12px;font-size:10px}
 @media(max-width:600px){.purchase-order-head,.purchase-order-foot{align-items:flex-start;flex-direction:column}.purchase-order-foot>div{width:100%}.purchase-order-foot .button{flex:1}.purchase-order-line{font-size:10px}}
+
+
+/* Financial reporting */
+.reports-page{display:grid;gap:17px}
+.reports-page>.panel{margin-top:0}
+.report-controls{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-top:20px}
+.report-controls .analytics-controls{margin:0;flex:1}
+.report-controls label{display:grid;gap:7px;min-width:130px;font-size:10px;font-weight:650;color:#655956}
+.report-controls select{height:38px;border:1px solid #D7D0C8;background:#fffefa;padding:0 10px;color:#401B1B;font:400 11px 'IBM Plex Sans',sans-serif}
+.report-period{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:17px;padding-top:15px;border-top:1px solid #EAE6DF;color:#81736F;font-size:10px}
+.report-period .button{min-height:36px;padding:0 13px;font-size:10px;display:inline-flex;align-items:center;gap:7px}
+.report-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+.report-metrics-secondary{grid-template-columns:repeat(2,minmax(0,1fr))}
+.report-chart{min-height:220px}
+@media(max-width:800px){.report-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.report-controls{align-items:stretch;flex-direction:column}.report-controls label{width:100%}.report-period{align-items:flex-start;flex-direction:column}.report-period .button{width:100%;justify-content:center}.report-metrics,.report-metrics-secondary{grid-template-columns:1fr}}
