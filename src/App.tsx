@@ -359,6 +359,42 @@ function Workspace() {
     setSaleAmount(""); setSaleProduct(""); setSaleCustomer(""); setSaleQuantity("1"); setSaleStatus("paid");
     setSection("overview");
   }
+  async function recordReturn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError("");
+    const sale = selectedReturnSale;
+    const amount = Number(returnAmount);
+    const amountMinor = Math.round(amount * 100);
+    const quantity = sale?.productId ? Number(returnQuantity) : undefined;
+    if (!sale) return fail("Choose the original sale being returned.");
+    if (!returnReason.trim()) return fail("Enter the reason for this return.");
+    if (!Number.isFinite(amount) || amount <= 0 || amountMinor > remainingReturnAmount) return fail("Enter a refund amount within the remaining refundable value of " + money(remainingReturnAmount, sale.currency) + ".");
+    if (sale.productId && (!Number.isFinite(quantity) || !quantity || quantity <= 0 || quantity > remainingReturnQuantity)) return fail("Enter a return quantity within the remaining sold quantity.");
+    const now = new Date().toISOString();
+    await db.transaction("rw", [db.entries, db.products, db.inventoryMovements], async () => {
+      await db.entries.add({
+        id: newId(), businessId, branchId: sale.branchId ?? primaryBranchId, kind: "refund",
+        description: "Return: " + sale.description + " · " + returnReason.trim(),
+        amountMinor, currency: sale.currency, createdAt: now, syncStatus: "local",
+        customerId: sale.customerId, productId: sale.productId, relatedEntryId: sale.id,
+        quantity, paymentMethod: sale.paymentStatus === "credit" ? "Account credit" : returnMethod,
+        paymentStatus: sale.paymentStatus
+      });
+      if (sale.productId && quantity) {
+        const product = await db.products.get(sale.productId);
+        if (product && product.businessId === businessId) {
+          await db.products.update(product.id, { quantity: product.quantity + quantity, updatedAt: now, syncStatus: "local" });
+          await db.inventoryMovements.add({
+            id: newId(), businessId, branchId: sale.branchId ?? primaryBranchId, productId: product.id,
+            productName: product.name, type: "return", quantityDelta: quantity,
+            note: "Customer return against sale " + sale.id.slice(0, 8) + ": " + returnReason.trim(),
+            occurredAt: now, createdAt: now, syncStatus: "local"
+          });
+        }
+      }
+    });
+    setReturnSaleId(""); setReturnAmount(""); setReturnQuantity(""); setReturnReason(""); setSection("ledger");
+  }
+
   async function recordExpense(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); const amount = Number(expenseAmount);
     if (!expenseName.trim() || !Number.isFinite(amount) || amount <= 0) return fail("Enter an expense description and a valid amount.");
