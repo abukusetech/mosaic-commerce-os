@@ -103,7 +103,7 @@ function SalesChart({ entries, currency }: { entries: LocalEntry[]; currency: st
       const first = new Date(now.getFullYear(), now.getMonth(), 1);
       for (let day = 0; day <= now.getDate() - 1; day++) {
         const start = new Date(first); start.setDate(day + 1);
-        buckets.push({ start, end: new Date(start.getTime() + 86400000), label: String(day + 1) });
+        const end = new Date(start); end.setDate(end.getDate() + 1); buckets.push({ start, end, label: String(day + 1) });
       }
     } else {
       for (let month = 0; month < 12; month++) {
@@ -243,8 +243,8 @@ function Workspace() {
       const parsedStart = new Date(customStart + "T00:00:00");
       const parsedEnd = new Date(customEnd + "T00:00:00");
       if (Number.isFinite(parsedStart.getTime())) start = parsedStart;
-      if (Number.isFinite(parsedEnd.getTime())) end = new Date(parsedEnd); end.setDate(end.getDate()+1);
-      if (end.getTime() <= start.getTime()) end = new Date(start.getTime()+86400000);
+      if (Number.isFinite(parsedEnd.getTime())) { end = new Date(parsedEnd); end.setDate(end.getDate()+1); }
+      if (end.getTime() <= start.getTime()) { end = new Date(start); end.setDate(end.getDate()+1); }
     }
     return { start, end };
   }, [dashboardRange,customStart,customEnd]);
