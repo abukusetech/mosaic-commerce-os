@@ -209,8 +209,6 @@ function Workspace() {
   const records = inBranch(entries ?? []);
   const stock = inBranch(products ?? []);
   const people = inBranch(customers ?? []);
-  const supplierRecords = inBranch(supplierRows ?? []);
-  const purchaseOrderRecords = inBranch(purchaseOrderRows ?? []);
   const movementRecords = inBranch(movementRows ?? []);
   useEffect(() => {
     if (!primaryBranchId) return;
