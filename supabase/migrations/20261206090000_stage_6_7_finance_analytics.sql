@@ -1,0 +1,1 @@
+alter table public.commerce_entries add column if not exists category text;
