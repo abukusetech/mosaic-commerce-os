@@ -189,9 +189,13 @@ create policy "Permission creates commerce entries" on public.commerce_entries f
   or (kind='note' and private.is_business_member(business_id))
 );
 create policy "Permission updates commerce entries" on public.commerce_entries for update to authenticated using (
-  private.has_business_permission(business_id,'sales.write') or private.has_business_permission(business_id,'finance.write')
+  (kind in ('sale','payment','refund') and private.has_business_permission(business_id,'sales.write'))
+  or (kind in ('expense','supplier_payment') and private.has_business_permission(business_id,'finance.write'))
+  or (kind='note' and private.is_business_member(business_id))
 ) with check (
-  private.has_business_permission(business_id,'sales.write') or private.has_business_permission(business_id,'finance.write')
+  (kind in ('sale','payment','refund') and private.has_business_permission(business_id,'sales.write'))
+  or (kind in ('expense','supplier_payment') and private.has_business_permission(business_id,'finance.write'))
+  or (kind='note' and private.is_business_member(business_id))
 );
 create policy "Admins delete commerce entries" on public.commerce_entries for delete to authenticated using (private.is_business_admin(business_id));
 
@@ -270,9 +274,35 @@ create policy "Permissions create operational records" on public.business_operat
   end
 );
 create policy "Permissions update operational records" on public.business_operational_records for update to authenticated using (
-  private.has_business_permission(business_id,'customers.write') or private.has_business_permission(business_id,'procurement.write') or private.has_business_permission(business_id,'finance.write')
+  case record_type
+    when 'customer_group' then private.has_business_permission(business_id,'customers.write')
+    when 'customer_interaction' then private.has_business_permission(business_id,'customers.write')
+    when 'loyalty_transaction' then private.has_business_permission(business_id,'customers.write')
+    when 'customer_price' then private.has_business_permission(business_id,'customers.write')
+    when 'supplier_invoice' then private.has_business_permission(business_id,'finance.write')
+    when 'purchase_return' then private.has_business_permission(business_id,'procurement.write')
+    when 'supplier_price_quote' then private.has_business_permission(business_id,'procurement.write')
+    when 'financial_account' then private.has_business_permission(business_id,'finance.write')
+    when 'finance_budget' then private.has_business_permission(business_id,'finance.write')
+    when 'bank_reconciliation' then private.has_business_permission(business_id,'finance.write')
+    when 'financial_period_close' then private.is_business_admin(business_id)
+    else false
+  end
 ) with check (
-  private.has_business_permission(business_id,'customers.write') or private.has_business_permission(business_id,'procurement.write') or private.has_business_permission(business_id,'finance.write')
+  case record_type
+    when 'customer_group' then private.has_business_permission(business_id,'customers.write')
+    when 'customer_interaction' then private.has_business_permission(business_id,'customers.write')
+    when 'loyalty_transaction' then private.has_business_permission(business_id,'customers.write')
+    when 'customer_price' then private.has_business_permission(business_id,'customers.write')
+    when 'supplier_invoice' then private.has_business_permission(business_id,'finance.write')
+    when 'purchase_return' then private.has_business_permission(business_id,'procurement.write')
+    when 'supplier_price_quote' then private.has_business_permission(business_id,'procurement.write')
+    when 'financial_account' then private.has_business_permission(business_id,'finance.write')
+    when 'finance_budget' then private.has_business_permission(business_id,'finance.write')
+    when 'bank_reconciliation' then private.has_business_permission(business_id,'finance.write')
+    when 'financial_period_close' then private.is_business_admin(business_id)
+    else false
+  end
 );
 create policy "Admins delete operational records" on public.business_operational_records for delete to authenticated using (private.is_business_admin(business_id));
 
@@ -319,3 +349,33 @@ create trigger mosaic_activity_log after insert or update or delete on public.bu
 drop trigger if exists mosaic_activity_log on public.business_invitations;
 create trigger mosaic_activity_log after insert or update or delete on public.business_invitations
   for each row execute function private.capture_business_activity();
+
+-- Business profile edits are available to owners and administrators.
+drop policy if exists "Business owners can update their businesses" on public.businesses;
+create policy "Business administrators can update their businesses"
+  on public.businesses for update to authenticated
+  using (private.is_business_admin(id))
+  with check (private.is_business_admin(id));
+
+-- Sales documents and cash register shifts follow sales permissions.
+drop policy if exists "Business members can access sales documents" on public.sales_documents;
+create policy "Sales permission reads documents" on public.sales_documents
+  for select to authenticated using (private.has_business_permission(business_id,'sales.read'));
+create policy "Sales permission creates documents" on public.sales_documents
+  for insert to authenticated with check (private.has_business_permission(business_id,'sales.write'));
+create policy "Sales permission updates documents" on public.sales_documents
+  for update to authenticated using (private.has_business_permission(business_id,'sales.write'))
+  with check (private.has_business_permission(business_id,'sales.write'));
+create policy "Admins delete sales documents" on public.sales_documents
+  for delete to authenticated using (private.is_business_admin(business_id));
+
+drop policy if exists "Business members can access cash register shifts" on public.cash_register_shifts;
+create policy "Sales permission reads shifts" on public.cash_register_shifts
+  for select to authenticated using (private.has_business_permission(business_id,'sales.read'));
+create policy "Sales permission creates shifts" on public.cash_register_shifts
+  for insert to authenticated with check (private.has_business_permission(business_id,'sales.write'));
+create policy "Sales permission updates shifts" on public.cash_register_shifts
+  for update to authenticated using (private.has_business_permission(business_id,'sales.write'))
+  with check (private.has_business_permission(business_id,'sales.write'));
+create policy "Admins delete cash register shifts" on public.cash_register_shifts
+  for delete to authenticated using (private.is_business_admin(business_id));
