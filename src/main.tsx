@@ -10,7 +10,7 @@ const SUPABASE_STORAGE_PREFIX = "sb-axxcwcyzpukqibkxgdwh-";
 
 async function prepareFreshWorkspace() {
   if (localStorage.getItem(LOCAL_RESET_KEY) === "complete") return;
-  await db.transaction("rw", db.entries, db.products, db.customers, db.syncQueue, db.suppliers, db.purchaseOrders, db.inventoryMovements, async () => {
+  await db.transaction("rw", [db.entries, db.products, db.customers, db.syncQueue, db.suppliers, db.purchaseOrders, db.inventoryMovements], async () => {
     await Promise.all([
       db.entries.clear(), db.products.clear(), db.customers.clear(), db.syncQueue.clear(),
       db.suppliers.clear(), db.purchaseOrders.clear(), db.inventoryMovements.clear()
