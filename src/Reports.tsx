@@ -37,6 +37,19 @@ export default function Reports() {
   const sales = filtered.filter(entry => entry.kind === "sale");
   const expenses = filtered.filter(entry => entry.kind === "expense");
   const payments = filtered.filter(entry => entry.kind === "payment");
+  const recentTrend = useMemo(() => {
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const currentStart = new Date(today); currentStart.setDate(currentStart.getDate() - 6);
+    const previousStart = new Date(today); previousStart.setDate(previousStart.getDate() - 13);
+    const previousEnd = new Date(today); previousEnd.setDate(previousEnd.getDate() - 7); previousEnd.setHours(23, 59, 59, 999);
+    const matchingSales = entries.filter(entry => entry.kind === "sale" && entry.currency === currency);
+    const currentSales = matchingSales.filter(entry => new Date(entry.createdAt) >= currentStart && new Date(entry.createdAt) <= now);
+    const currentTotal = currentSales.reduce((sum, entry) => sum + entry.amountMinor, 0);
+    const previousTotal = matchingSales.filter(entry => new Date(entry.createdAt) >= previousStart && new Date(entry.createdAt) <= previousEnd).reduce((sum, entry) => sum + entry.amountMinor, 0);
+    const activeDays = new Set(currentSales.map(entry => new Date(entry.createdAt).toDateString())).size;
+    return { currentTotal, previousTotal, projectedWeek: currentTotal, activeDays, change: previousTotal > 0 ? ((currentTotal - previousTotal) / previousTotal) * 100 : null };
+  }, [entries, currency]);
   const totalSales = sales.reduce((sum, entry) => sum + entry.amountMinor, 0);
   const totalExpenses = expenses.reduce((sum, entry) => sum + entry.amountMinor, 0);
   const paidSales = sales.filter(entry => entry.paymentStatus !== "credit").reduce((sum, entry) => sum + entry.amountMinor, 0);
@@ -89,6 +102,16 @@ export default function Reports() {
       <div className="metric"><span>Customer payments received</span><strong>{money(customerPayments, currency)}</strong><small>{payments.length} payment records</small></div>
       <div className="metric"><span>Sales less expenses</span><strong>{money(netMovement, currency)}</strong><small>Before cost of goods and other adjustments</small></div>
     </div>
+    <section className="panel">
+      <div className="panel-title"><div><span className="eyebrow">BUSINESS INTELLIGENCE</span><h2>Rolling sales trend</h2></div><ChartNoAxesCombined/></div>
+      <p className="muted">A directional seven-day outlook calculated from recorded sales in the selected currency. It is a run-rate indicator, not a guaranteed forecast.</p>
+      <div className="metric-grid report-metrics">
+        <div className="metric"><span>Last 7 days</span><strong>{money(recentTrend.currentTotal, currency)}</strong><small>{recentTrend.activeDays} active sales days</small></div>
+        <div className="metric"><span>Previous 7 days</span><strong>{money(recentTrend.previousTotal, currency)}</strong><small>Comparable prior period</small></div>
+        <div className="metric"><span>Next 7-day run rate</span><strong>{money(recentTrend.projectedWeek, currency)}</strong><small>Assumes the latest week repeats</small></div>
+        <div className="metric"><span>Week-on-week movement</span><strong>{recentTrend.change === null ? "—" : (recentTrend.change > 0 ? "+" : "") + recentTrend.change.toFixed(1) + "%"}</strong><small>{recentTrend.change === null ? "Need prior-week sales for comparison" : "Compared with previous 7 days"}</small></div>
+      </div>
+    </section>
     <section className="panel">
       <div className="panel-title"><div><span className="eyebrow">DAILY SALES</span><h2>{periodNames[period]}</h2></div><span className="chart-unit">{currency}</span></div>
       {totalSales > 0 ? <div className="bar-chart report-chart" role="img" aria-label={periodNames[period] + " daily sales"}>{days.map(day => <div className="bar-column" key={day.key}><span className="bar-value">{day.amount ? money(day.amount, currency) : "—"}</span><div className="bar-track"><div className="bar-fill" style={{ height: (day.amount / max * 100) + "%" }}/></div><small>{day.label}</small></div>)}</div> : <div className="chart-empty"><FileSpreadsheet/><p>No sales recorded in this period.</p></div>}
