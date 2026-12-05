@@ -130,7 +130,7 @@ export async function synchronizeBusiness(businessId: string) {
     if (returnsSchemaError) throw new Error("Apply the MOSAIC Stage 2 sales returns and supplier payments migration before synchronizing returns or supplier payments. Your local records are safe.");
   }
 
-  if (documents.some(row=>row.syncStatus!=="synced") || shifts.some(row=>row.syncStatus!=="synced") || entries.some(row=>row.shiftId)) {
+  {
     const {error:salesOpsSchemaError}=await supabase.from("commerce_entries").select("shift_id,sale_lines").limit(1);
     if(salesOpsSchemaError) throw new Error("Apply the MOSAIC sales desk and register migration before syncing POS and shift records. Local data is safe.");
   }
