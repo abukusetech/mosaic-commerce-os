@@ -31,7 +31,7 @@ export default function CustomerCRM({ businessId, branchId, primaryBranchId, cur
   const scopedPrices=inScope(prices??[]).filter(row=>!row.archived);
   const active=people.find(person=>person.id===selectedCustomer);
   const pointsBalance=(customerId:string)=>scopedLoyalty.filter(row=>row.customerId===customerId).reduce((sum,row)=>sum+(row.type==="redeemed"?-row.points:row.points),0);
-  const spend=(customerId:string)=> (entries??[]).filter(row=>row.customerId===customerId&&row.kind==="sale").reduce((sum,row)=>sum+row.amountMinor,0);
+  const spend=(customerId:string,currency=currencies[0]??"KES")=> (entries??[]).filter(row=>row.customerId===customerId&&row.kind==="sale"&&row.currency===currency).reduce((sum,row)=>sum+row.amountMinor,0);
   const customerCount=people.length;
   const spendByCurrency=new Map<string,number>(); for(const entry of (entries??[]).filter(row=>row.kind==="sale"&&people.some(person=>person.id===row.customerId)))spendByCurrency.set(entry.currency,(spendByCurrency.get(entry.currency)??0)+entry.amountMinor); const totalSpendLabel=[...spendByCurrency].map(([code,value])=>money(value,code)).join(" · ")||"—";
   const interactionsFor=(customerId:string)=>scopedInteractions.filter(row=>row.customerId===customerId).sort((a,b)=>b.occurredAt.localeCompare(a.occurredAt));
