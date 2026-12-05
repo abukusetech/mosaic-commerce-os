@@ -431,15 +431,16 @@ function Workspace() {
       const orderData = (data.purchaseOrders ?? []) as unknown[];
       const movementData = (data.inventoryMovements ?? []) as unknown[];
       if (!validRows(data.entries, ["id","kind","description","amountMinor","currency","createdAt","syncStatus"]) || !validRows(data.products, ["id","name","quantity","unit","priceMinor"]) || !validRows(data.customers, ["id","name","createdAt"]) || !validRows(supplierData, ["id","name","createdAt"]) || !validRows(orderData, ["id","reference","supplierId","status","currency","lines"]) || !validRows(movementData, ["id","productName","type","quantityDelta","occurredAt"])) throw new Error("The backup contains invalid records.");
-      if (!window.confirm("Restore this backup? Current local records will be replaced.")) { event.target.value = ""; return; }
+      if (!window.confirm("Restore this backup? Current records for this business will be replaced.")) { event.target.value = ""; return; }
+      const restoreBranch = (branchId?: string) => branchId && branches.some(branch => branch.id === branchId) ? branchId : primaryBranchId || undefined;
       await db.transaction("rw", [db.entries, db.products, db.customers, db.suppliers, db.purchaseOrders, db.inventoryMovements], async () => {
         await db.entries.where("businessId").equals(businessId).delete(); await db.products.where("businessId").equals(businessId).delete(); await db.customers.where("businessId").equals(businessId).delete(); await db.suppliers.where("businessId").equals(businessId).delete(); await db.purchaseOrders.where("businessId").equals(businessId).delete(); await db.inventoryMovements.where("businessId").equals(businessId).delete();
-        await db.entries.bulkAdd((data.entries as LocalEntry[]).map(row => ({ ...row, businessId, syncStatus: "local" as const })));
-        await db.products.bulkAdd((data.products as Product[]).map(row => ({ ...row, businessId, syncStatus: "local" as const })));
-        await db.customers.bulkAdd((data.customers as Customer[]).map(row => ({ ...row, businessId, syncStatus: "local" as const })));
-        await db.suppliers.bulkAdd((supplierData as Supplier[]).map(row => ({ ...row, businessId, syncStatus: "local" as const })));
-        await db.purchaseOrders.bulkAdd((orderData as PurchaseOrder[]).map(row => ({ ...row, businessId, syncStatus: "local" as const })));
-        await db.inventoryMovements.bulkAdd((movementData as InventoryMovement[]).map(row => ({ ...row, businessId, syncStatus: "local" as const })));
+        await db.entries.bulkAdd((data.entries as LocalEntry[]).map(row => ({ ...row, businessId, branchId: restoreBranch(row.branchId), syncStatus: "local" as const })));
+        await db.products.bulkAdd((data.products as Product[]).map(row => ({ ...row, businessId, branchId: restoreBranch(row.branchId), syncStatus: "local" as const })));
+        await db.customers.bulkAdd((data.customers as Customer[]).map(row => ({ ...row, businessId, branchId: restoreBranch(row.branchId), syncStatus: "local" as const })));
+        await db.suppliers.bulkAdd((supplierData as Supplier[]).map(row => ({ ...row, businessId, branchId: restoreBranch(row.branchId), syncStatus: "local" as const })));
+        await db.purchaseOrders.bulkAdd((orderData as PurchaseOrder[]).map(row => ({ ...row, businessId, branchId: restoreBranch(row.branchId), syncStatus: "local" as const })));
+        await db.inventoryMovements.bulkAdd((movementData as InventoryMovement[]).map(row => ({ ...row, businessId, branchId: restoreBranch(row.branchId), syncStatus: "local" as const })));
       });
       window.alert("Backup restored successfully.");
     } catch (reason) {
