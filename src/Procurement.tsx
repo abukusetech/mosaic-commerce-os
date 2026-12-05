@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Plus, Truck, ClipboardList, PackageCheck, Trash2 } from "lucide-react";
+import { Plus, Truck, ClipboardList, PackageCheck, Trash2, CreditCard } from "lucide-react";
 import { db, type Supplier, type PurchaseOrder, type PurchaseOrderLine } from "./lib/db";
 import { money, dateLabel } from "./lib/format";
 import { queueRemoteDelete } from "./lib/sync";
