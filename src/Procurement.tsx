@@ -46,7 +46,7 @@ export default function Procurement() {
   const selectedPaymentOrder = payableOrders.find(order => order.id === paymentOrderId);
   const outstanding = purchaseOrders.filter(order => order.status === "ordered").length;
   const totalOrdered = useMemo(() => { const totals = new Map<string, number>(); for (const order of purchaseOrders) totals.set(order.currency, (totals.get(order.currency) ?? 0) + orderTotalMinor(order)); return [...totals].map(([code, amount]) => money(amount, code)).join(" · ") || "—"; }, [purchaseOrders]);
-  const totalPayables = useMemo(() => { const totals = new Map<string, number>(); for (const order of purchaseOrders) totals.set(order.currency, (totals.get(order.currency) ?? 0) + orderDueMinor(order)); return [...totals].filter(([,amount])=>amount>0).map(([code,amount])=>money(amount,code)).join(" · ") || "—"; }, [purchaseOrders, supplierPayments]);
+  const totalPayables = useMemo(() => { const totals = new Map<string, number>(); for (const order of purchaseOrders.filter(item => item.status === "received")) totals.set(order.currency, (totals.get(order.currency) ?? 0) + orderDueMinor(order)); return [...totals].filter(([,amount])=>amount>0).map(([code,amount])=>money(amount,code)).join(" · ") || "—"; }, [purchaseOrders, supplierPayments]);
 
   async function addSupplier(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -153,6 +153,7 @@ export default function Procurement() {
         <div><small>Suppliers</small><strong>{people.length}</strong></div>
         <div><small>Purchase orders</small><strong>{purchaseOrders.length}</strong></div>
         <div><small>Awaiting delivery</small><strong>{outstanding}</strong></div>
+        <div><small>Accounts payable</small><strong>{totalPayables}</strong></div>
       </div>
       <p className="muted">Create purchase orders, track supplier commitments and receive goods into inventory. Stock changes only when an order is received.</p>
     </section>
@@ -196,12 +197,14 @@ export default function Procurement() {
         <div className="panel-title"><div><span className="eyebrow">PURCHASING REGISTER</span><h2>Purchase orders</h2></div><span className="chart-unit">{purchaseOrders.length} orders</span></div>
         {!purchaseOrders.length ? <div className="empty-state compact-empty"><p>No purchase orders have been created.</p></div> : <div className="data-list">{purchaseOrders.map(order => {
           const supplier = people.find(person => person.id === order.supplierId);
-          const total = order.lines.reduce((sum, line) => sum + line.quantity * line.unitCostMinor, 0);
+          const total = orderTotalMinor(order);
+          const paid = orderPaidMinor(order);
+          const due = orderDueMinor(order);
           return <article className="purchase-order" key={order.id}>
             <div className="purchase-order-head"><div><strong>{order.reference}</strong><small>{supplier?.name ?? "Supplier record unavailable"} · {dateLabel(order.createdAt)}</small></div><span className={"purchase-status " + order.status}>{order.status}</span></div>
             <div className="purchase-order-lines">{order.lines.map((line, index) => <div className="purchase-order-line" key={index}><span>{line.description}<small>{line.receivedQuantity} of {line.quantity} {line.unit} received</small></span><strong>{line.quantity} × {money(line.unitCostMinor, order.currency)}</strong></div>)}</div>
             {order.notes && <p className="form-hint">{order.notes}</p>}
-            <div className="purchase-order-foot"><strong>{money(total, order.currency)}</strong><div>{order.status === "draft" && <button className="button button-outline" type="button" onClick={() => void setOrdered(order)}>Mark ordered</button>}{order.status === "ordered" && <button className="button button-primary" type="button" onClick={() => void receiveOrder(order)}><PackageCheck size={15}/> Receive goods</button>}{(order.status === "draft" || order.status === "ordered") && <button className="text-action" type="button" onClick={() => void cancelOrder(order)}>Cancel order</button>}</div></div>
+            <div className="purchase-order-foot"><div><strong>{money(total, order.currency)}</strong><small>Paid {money(paid, order.currency)} · Due {money(due, order.currency)}</small></div><div>{order.status === "draft" && <button className="button button-outline" type="button" onClick={() => void setOrdered(order)}>Mark ordered</button>}{order.status === "ordered" && <button className="button button-primary" type="button" onClick={() => void receiveOrder(order)}><PackageCheck size={15}/> Receive goods</button>}{(order.status === "draft" || order.status === "ordered") && <button className="text-action" type="button" onClick={() => void cancelOrder(order)}>Cancel order</button>}</div></div>
           </article>;
         })}</div>}
       </section>
