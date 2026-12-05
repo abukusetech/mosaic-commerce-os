@@ -105,7 +105,7 @@ export default function Procurement() {
     const paymentBranchId = order.branchId ?? branchId;
     const openShift = paymentMethod === "Cash" ? await db.cashShifts.where("businessId").equals(businessId).filter(shift => shift.status === "open" && (shift.branchId ?? primaryBranchId) === (paymentBranchId ?? primaryBranchId)).first() : undefined;
     if (paymentMethod === "Cash" && !openShift) return setError("Open the cash register before recording a cash supplier payment.");
-    if (paymentMethod === "Cash" && openShift.currency !== order.currency) return setError("Payment currency must match the open register currency (" + openShift.currency + ").");
+    if (paymentMethod === "Cash" && openShift && openShift.currency !== order.currency) return setError("Payment currency must match the open register currency (" + openShift.currency + ").");
     await db.entries.add({
       id: makeId(), businessId, branchId: paymentBranchId, shiftId: openShift?.id, kind: "supplier_payment",
       description: "Supplier payment · " + order.reference + (paymentNote.trim() ? " · " + paymentNote.trim() : ""),
