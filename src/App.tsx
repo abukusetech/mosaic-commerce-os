@@ -455,7 +455,7 @@ function Workspace() {
     const refundShift = sale.paymentStatus === "credit" || returnMethod !== "Cash" ? undefined : await db.cashShifts.where("businessId").equals(businessId).filter(shift => shift.status === "open" && (shift.branchId ?? primaryBranchId) === refundBranchId).first();
     if (sale.paymentStatus !== "credit" && returnMethod === "Cash" && !refundShift) return fail("Open the cash register before recording a cash refund.");
     if (sale.paymentStatus !== "credit" && returnMethod === "Cash" && refundShift?.currency !== sale.currency) return fail("Refund currency must match the open register currency (" + (refundShift?.currency ?? "") + ").");
-    await db.transaction("rw", [db.entries, db.products, db.inventoryMovements, db.cashShifts, db.inventoryBatches, db.inventoryBalances], async () => {
+    await db.transaction("rw", [db.entries, db.products, db.inventoryMovements, db.cashShifts, db.inventoryBatches, db.inventoryBalances, db.inventoryWarehouses], async () => {
       await db.entries.add({
         id: newId(), businessId, branchId: (refundBranchId) || undefined, shiftId: refundShift?.id, kind: "refund",
         description: "Return: " + sale.description + " · " + returnReason.trim(),
