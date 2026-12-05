@@ -393,3 +393,22 @@ revoke all on function private.capture_business_profile_activity() from public,a
 drop trigger if exists mosaic_business_profile_activity on public.businesses;
 create trigger mosaic_business_profile_activity after update on public.businesses
   for each row execute function private.capture_business_profile_activity();
+
+create or replace function private.enforce_operational_approval_permission()
+returns trigger language plpgsql set search_path = ''
+as $$
+begin
+  if old.record_type='purchase_return'
+    and old.payload->>'status' is distinct from new.payload->>'status'
+    and new.payload->>'status' in ('completed','rejected','approved')
+    and not private.has_business_permission(new.business_id,'transactions.approve') then
+    raise exception 'You do not have permission to approve or reject this transaction';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.enforce_operational_approval_permission() from public,anon;
+drop trigger if exists enforce_operational_approval_permission on public.business_operational_records;
+create trigger enforce_operational_approval_permission
+  before update of payload on public.business_operational_records
+  for each row execute function private.enforce_operational_approval_permission();
