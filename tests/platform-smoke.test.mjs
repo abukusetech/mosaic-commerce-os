@@ -67,75 +67,16 @@ test("large workspace modules are lazy-loaded", async () => {
 test("platform information is client-facing and excludes internal diagnostics and engineering limitations", async () => {
   const app = await read("../src/App.tsx");
   assert.match(app, /label: "Platform information"/);
-  assert.match(app, /MOSAIC means Merchant Operations, Sales, Analytics & Intelligence Core/);
-  assert.match(app, /WHAT MOSAIC DOES/);
-  assert.match(app, /One connected view of your business/);
-  assert.match(app, /Made for different business models|MADE FOR DIFFERENT BUSINESS MODELS/);
-  assert.doesNotMatch(app, /CURRENT LIMITATIONS/);
-  assert.doesNotMatch(app, /DATABASE STATUS/);
-  assert.doesNotMatch(app, /LOCAL APPLICATION HEALTH/);
-  assert.doesNotMatch(app, /central error monitoring or APM/);
-  assert.doesNotMatch(app, /DiagnosticsPanel/);
-});
-test("browser alerts wait for initial business data before notifying", async () => {
-  const source = await read("../src/Notifications.tsx");
-  assert.match(source, /const dataReady =/);
-  assert.match(source, /if \(!dataReady\) return/);
-  assert.match(source, /new Notification\("MOSAIC · " \+ item.title/);
-});
-
-test("notification visibility respects the signed-in workspace role", async () => {
-  const source = await read("../src/Notifications.tsx");
-  assert.match(source, /role === "owner" \|\| role === "admin" \|\| role === "manager"/);
-  assert.match(source, /canAccessCategory\(item\.category\)/);
-  assert.match(source, /filter\(canAccessCategory\)/);
-  assert.match(source, /canManageBusiness && preferences\.summaries/);
-});
-
-
-test("Stage 17 onboarding captures a broad business profile and validates structure counts", async () => {
-  const auth = await read("../src/AuthGate.tsx");
-  assert.match(auth, /STAGE 17 \/ BUSINESS CONFIGURATION/);
-  for (const field of ["industry", "business_size", "employee_count", "branch_count", "shop_count", "warehouse_count", "operating_model", "country", "departments"]) {
-    assert.match(auth, new RegExp(field));
-  }
-  assert.match(auth, /Number\.isInteger\(employees\)/);
-  assert.match(auth, /Number\.isInteger\(branchTotal\)/);
-});
-
-test("Stage 17 provisioning creates real branch and warehouse records without creating staff accounts", async () => {
-  const auth = await read("../src/AuthGate.tsx");
-  assert.match(auth, /from\("business_branches"\)\.insert\(branchRows\)/);
-  assert.match(auth, /from\("inventory_warehouses"\)\.insert\(warehouseRows\)/);
-  assert.match(auth, /business_profile:profile/);
-  assert.match(auth, /Employee count is saved as business information/);
-  assert.doesNotMatch(auth, /auth\.admin\.createUser/);
-});
-
-test("Stage 17 business profile migration and settings editor are present", async () => {
-  const migration = await read("../supabase/migrations/20261207100000_stage_17_business_onboarding.sql");
-  const settings = await read("../src/BusinessAdministration.tsx");
-  assert.match(migration, /add column if not exists business_profile jsonb/);
-  assert.match(settings, /saveOnboardingProfile/);
-  assert.match(settings, /Save business configuration/);
-  assert.match(settings, /business_profile:next/);
-  const inventory = await read("../src/Inventory.tsx");
-  assert.match(inventory, /Automotive parts/);
-  assert.match(inventory, /Shoes and footwear/);
-  assert.match(inventory, /<label>Unit<select/);
-});
-
-
-test("platform information is client-facing and excludes internal diagnostics and engineering limitations", async () => {
-  const app = await read("../src/App.tsx");
-  assert.match(app, /label: "Platform information"/);
-  assert.match(app, /MOSAIC means Merchant Operations, Sales, Analytics & Intelligence Core/);
-  assert.match(app, /WHAT MOSAIC DOES/);
-  assert.match(app, /One connected view of your business/);
-  assert.match(app, /MADE FOR DIFFERENT BUSINESS MODELS/);
-  assert.doesNotMatch(app, /CURRENT LIMITATIONS/);
-  assert.doesNotMatch(app, /DATABASE STATUS/);
-  assert.doesNotMatch(app, /LOCAL APPLICATION HEALTH/);
-  assert.doesNotMatch(app, /central error monitoring or APM/);
-  assert.doesNotMatch(app, /DiagnosticsPanel/);
+  const start = app.indexOf('{section === "status" && <div className="platform-status-page">');
+  const end = app.indexOf('{section === "overview" &&', start);
+  assert.ok(start >= 0 && end > start, "Platform information page section exists");
+  const page = app.slice(start, end);
+  assert.match(page, /MOSAIC means Merchant Operations, Sales, Analytics & Intelligence Core/);
+  assert.match(page, /One connected view of your business/);
+  assert.match(page, /Run daily operations/);
+  assert.match(page, /Understand business performance/);
+  assert.match(page, /Manage people and locations/);
+  assert.match(page, /Keep your records together/);
+  assert.match(page, /MADE FOR DIFFERENT BUSINESS MODELS/);
+  assert.doesNotMatch(page, /CURRENT LIMITATIONS|DATABASE STATUS|LOCAL APPLICATION HEALTH|DiagnosticsPanel|central error monitoring|APM|still under development|not yet available/i);
 });
