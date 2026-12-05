@@ -45,7 +45,8 @@ class MosaicDatabase extends Dexie {
   inventoryWarehouses!: EntityTable<InventoryWarehouse, "id">; inventoryBatches!: EntityTable<InventoryBatch, "id">;
   inventorySerials!: EntityTable<InventorySerial, "id">; inventoryBalances!: EntityTable<InventoryBalance, "id">; inventoryTransfers!: EntityTable<InventoryTransfer, "id">; stockCounts!: EntityTable<StockCount, "id">;
   customerGroups!: EntityTable<CustomerGroup, "id">; customerInteractions!: EntityTable<CustomerInteraction, "id">; loyaltyTransactions!: EntityTable<LoyaltyTransaction, "id">; customerPrices!: EntityTable<CustomerPrice, "id">;
-  supplierInvoices!: EntityTable<SupplierInvoice, "id">; purchaseReturns!: EntityTable<PurchaseReturn, "id">; supplierPriceQuotes!: EntityTable<SupplierPriceQuote, "id">;\n  financialAccounts!: EntityTable<FinancialAccount, "id">; financeBudgets!: EntityTable<FinanceBudget, "id">; bankReconciliations!: EntityTable<BankReconciliation, "id">; financialPeriodCloses!: EntityTable<FinancialPeriodClose, "id">;
+  supplierInvoices!: EntityTable<SupplierInvoice, "id">; purchaseReturns!: EntityTable<PurchaseReturn, "id">; supplierPriceQuotes!: EntityTable<SupplierPriceQuote, "id">;
+  financialAccounts!: EntityTable<FinancialAccount, "id">; financeBudgets!: EntityTable<FinanceBudget, "id">; bankReconciliations!: EntityTable<BankReconciliation, "id">; financialPeriodCloses!: EntityTable<FinancialPeriodClose, "id">;
   constructor() {
     super("mosaic-local");
     this.version(1).stores({ entries: "id, kind, createdAt, syncStatus" });
@@ -63,4 +64,3 @@ n    this.version(12).stores({ entries: "id, businessId, kind, createdAt, syncSt
   }
 }
 export const db = new MosaicDatabase();
-\n
