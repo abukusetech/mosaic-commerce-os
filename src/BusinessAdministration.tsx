@@ -25,6 +25,8 @@ export default function BusinessAdministration(){
  const [rate,setRate]=useState("");
  const [effectiveAt,setEffectiveAt]=useState(inputDate());
  const [rateNote,setRateNote]=useState("");
+ const [conversionAmount,setConversionAmount]=useState("1");
+ const [conversionDate,setConversionDate]=useState(new Date().toISOString().slice(0,10));
  const [branchName,setBranchName]=useState("");
  const [branchCode,setBranchCode]=useState("");
  const [editingBranch,setEditingBranch]=useState("");
@@ -81,6 +83,11 @@ export default function BusinessAdministration(){
   if(insertError)setError(insertError.message);else{setRate("");setRateNote("");setMessage("Exchange rate added to history.");await load();}
   setBusy(false);
  }
+ const conversionRate=[...rates].filter(item=>item.base_currency.trim()===base&&item.quote_currency.trim()===quote&&new Date(item.effective_at)<=new Date(conversionDate+"T23:59:59")).sort((a,b)=>b.effective_at.localeCompare(a.effective_at))[0];
+ const pairHistory=[...rates].filter(item=>item.base_currency.trim()===base&&item.quote_currency.trim()===quote).sort((a,b)=>b.effective_at.localeCompare(a.effective_at));
+ const latestPairRate=pairHistory[0];
+ const previousPairRate=pairHistory[1];
+ const rateMovement=latestPairRate&&previousPairRate?(Number(latestPairRate.rate)/Number(previousPairRate.rate)-1)*100:null;
  async function deleteRate(item:ExchangeRate){
   if(!supabase||!canManage||!window.confirm("Delete this exchange-rate record? Historical records using this rate will not be recalculated."))return;
   setBusy(true);const {error:deleteError}=await supabase.from("business_exchange_rates").delete().eq("business_id",businessId).eq("id",item.id);
@@ -147,6 +154,7 @@ export default function BusinessAdministration(){
     <label>Source or note<input value={rateNote} onChange={e=>setRateNote(e.target.value)} placeholder="Manual rate / bank quote / provider"/></label>
     <button className="button button-primary" disabled={busy||!canManage||currencyDraft.length<2}><Plus size={15}/> Add exchange rate</button>
    </form>
+   <div className="fx-conversion-panel"><span className="eyebrow">HISTORICAL CONVERSION CHECK</span><div className="form-grid"><label>Amount<input type="number" min="0" step="any" value={conversionAmount} onChange={e=>setConversionAmount(e.target.value)}/></label><label>Conversion date<input type="date" value={conversionDate} onChange={e=>setConversionDate(e.target.value)}/></label></div><div className="fx-conversion-result"><span>Indicative converted value</span><strong>{conversionRate?Number(conversionAmount||0)*Number(conversionRate.rate):"Rate not available"} {conversionRate?quote:""}</strong><small>{conversionRate?"Using the latest stored rate effective on or before "+conversionDate+" ("+Number(conversionRate.rate).toLocaleString(undefined,{maximumFractionDigits:8})+")":"Add a historical rate for this currency pair and date."}</small></div>{latestPairRate&&<p className="muted">Latest stored rate: {Number(latestPairRate.rate).toLocaleString(undefined,{maximumFractionDigits:8})} {quote} per {base}{rateMovement!==null?" · Change from previous recorded rate: "+rateMovement.toFixed(2)+"%":""}</p>}</div>
    <div className="data-list"><strong>Rate history</strong>{rates.length?rates.map(item=><div className="data-row" key={item.id}><div><strong>1 {item.base_currency.trim()} = {Number(item.rate).toLocaleString(undefined,{maximumFractionDigits:8})} {item.quote_currency.trim()}</strong><small>{new Date(item.effective_at).toLocaleString()} · {item.note||item.source}</small></div>{canManage&&<button className="icon-action" type="button" disabled={busy} aria-label="Delete exchange rate" onClick={()=>void deleteRate(item)}><Trash2 size={15}/></button>}</div>):<p className="muted">No exchange rates have been recorded yet.</p>}</div>
   </section>
   <section className="panel">
