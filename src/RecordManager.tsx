@@ -34,7 +34,7 @@ const managedTables=[
 type TableId=typeof managedTables[number]["id"];
 type ManagedRecord={id:string;businessId:string;syncStatus?:"local"|"synced";[key:string]:unknown};
 const summary=(row:ManagedRecord)=>String(row.name??row.description??row.reference??row.invoiceNumber??row.productName??row.serialNumber??row.id);
-const safeJson=(value:unknown)=>JSON.stringify(value,null,2);
+const safeJson=(value:unknown)=>JSON.stringify(value,null,2)??"{}";
 
 export default function RecordManager(){
  const {businessId,role}=useBusiness();
