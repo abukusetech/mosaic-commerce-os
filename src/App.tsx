@@ -455,7 +455,7 @@ function Workspace() {
     const refundShift = sale.paymentStatus === "credit" || returnMethod !== "Cash" ? undefined : await db.cashShifts.where("businessId").equals(businessId).filter(shift => shift.status === "open" && (shift.branchId ?? primaryBranchId) === refundBranchId).first();
     if (sale.paymentStatus !== "credit" && returnMethod === "Cash" && !refundShift) return fail("Open the cash register before recording a cash refund.");
     if (sale.paymentStatus !== "credit" && returnMethod === "Cash" && refundShift?.currency !== sale.currency) return fail("Refund currency must match the open register currency (" + (refundShift?.currency ?? "") + ").");
-    await db.transaction("rw", [db.entries, db.products, db.inventoryMovements, db.cashShifts], async () => {
+    await db.transaction("rw", [db.entries, db.products, db.inventoryMovements, db.cashShifts, db.inventoryBatches, db.inventoryBalances], async () => {
       await db.entries.add({
         id: newId(), businessId, branchId: (refundBranchId) || undefined, shiftId: refundShift?.id, kind: "refund",
         description: "Return: " + sale.description + " · " + returnReason.trim(),
@@ -464,8 +464,8 @@ function Workspace() {
         quantity, paymentMethod: sale.paymentStatus === "credit" ? "Account credit" : returnMethod,
         paymentStatus: sale.paymentStatus
       });
-      if (sale.productId && quantity) {
-        const product = await db.products.get(sale.productId);
+      if (productId && quantity) {
+        const product = await db.products.get(productId);
         if (product && product.businessId === businessId) {
           await db.products.update(product.id, { quantity: product.quantity + quantity, updatedAt: now, syncStatus: "local" });
           const defaultWarehouse=(await db.inventoryWarehouses.where("businessId").equals(businessId).toArray()).find(w=>w.isDefault&&(!w.branchId||w.branchId===product.branchId));
