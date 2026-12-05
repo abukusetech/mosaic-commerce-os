@@ -184,6 +184,7 @@ function Workspace() {
   const [returnSaleId, setReturnSaleId] = useState("");
   const [returnAmount, setReturnAmount] = useState("");
   const [returnQuantity, setReturnQuantity] = useState("");
+  const [returnProductId, setReturnProductId] = useState("");
   const [returnReason, setReturnReason] = useState("");
   const [returnMethod, setReturnMethod] = useState("Cash");
   const [expenseName, setExpenseName] = useState("");
@@ -247,7 +248,11 @@ function Workspace() {
   const selectedReturnSale = returnableSales.find(entry => entry.id === returnSaleId);
   const linkedReturns = selectedReturnSale ? records.filter(entry => entry.kind === "refund" && entry.relatedEntryId === selectedReturnSale.id) : [];
   const remainingReturnAmount = selectedReturnSale ? Math.max(0, selectedReturnSale.amountMinor - linkedReturns.reduce((sum, entry) => sum + entry.amountMinor, 0)) : 0;
-  const remainingReturnQuantity = selectedReturnSale?.quantity ? Math.max(0, selectedReturnSale.quantity - linkedReturns.reduce((sum, entry) => sum + (entry.quantity ?? 0), 0)) : 0;
+  const returnProduct = selectedReturnSale?.productId ? stock.find(product=>product.id===selectedReturnSale.productId) : stock.find(product=>product.id===returnProductId);
+  const selectedReturnLine = selectedReturnSale?.saleLines?.find(line=>line.productId===returnProductId);
+  const returnLineQuantity = selectedReturnSale?.productId ? selectedReturnSale.quantity ?? 0 : selectedReturnLine?.quantity ?? 0;
+  const returnLineProductId = selectedReturnSale?.productId ?? selectedReturnLine?.productId;
+  const remainingReturnQuantity = returnLineProductId ? Math.max(0, returnLineQuantity - linkedReturns.filter(entry=>entry.productId===returnLineProductId).reduce((sum,entry)=>sum+(entry.quantity??0),0)) : 0;
   useEffect(() => { localStorage.setItem("mosaic-dashboard-columns:"+businessId, dashboardColumns); }, [dashboardColumns]);
   useEffect(() => { localStorage.setItem("mosaic-dashboard-widgets:"+businessId, JSON.stringify(visibleWidgets)); }, [visibleWidgets]);
   const dashboardBounds = useMemo(() => {
@@ -420,18 +425,18 @@ function Workspace() {
     const sale = selectedReturnSale;
     const amount = Number(returnAmount);
     const amountMinor = Math.round(amount * 100);
-    const quantity = sale?.productId ? Number(returnQuantity) : undefined;
+    const productId = sale?.productId ?? returnProductId;\n    const quantity = productId ? Number(returnQuantity) : undefined;
     if (!sale) return fail("Choose the original sale being returned.");
     if (!returnReason.trim()) return fail("Enter the reason for this return.");
     if (!Number.isFinite(amount) || amount <= 0 || amountMinor > remainingReturnAmount) return fail("Enter a refund amount within the remaining refundable value of " + money(remainingReturnAmount, sale.currency) + ".");
-    if (sale.productId && (!Number.isFinite(quantity) || !quantity || quantity <= 0 || quantity > remainingReturnQuantity)) return fail("Enter a return quantity within the remaining sold quantity.");
+    if (productId && (!Number.isFinite(quantity) || !quantity || quantity <= 0 || quantity > remainingReturnQuantity)) return fail("Enter a return quantity within the remaining sold quantity.");
     const now = new Date().toISOString();
     await db.transaction("rw", [db.entries, db.products, db.inventoryMovements], async () => {
       await db.entries.add({
         id: newId(), businessId, branchId: (sale.branchId ?? primaryBranchId) || undefined, kind: "refund",
         description: "Return: " + sale.description + " · " + returnReason.trim(),
         amountMinor, currency: sale.currency, createdAt: now, syncStatus: "local",
-        customerId: sale.customerId, productId: sale.productId, relatedEntryId: sale.id,
+        customerId: sale.customerId, productId, relatedEntryId: sale.id,
         quantity, paymentMethod: sale.paymentStatus === "credit" ? "Account credit" : returnMethod,
         paymentStatus: sale.paymentStatus
       });
@@ -448,7 +453,7 @@ function Workspace() {
         }
       }
     });
-    setReturnSaleId(""); setReturnAmount(""); setReturnQuantity(""); setReturnReason(""); setSection("ledger");
+    setReturnSaleId(""); setReturnProductId(""); setReturnAmount(""); setReturnQuantity(""); setReturnReason(""); setSection("ledger");
   }
 
   async function recordExpense(event: FormEvent<HTMLFormElement>) {
@@ -712,14 +717,15 @@ function Workspace() {
         <div className="panel-title"><div><span className="eyebrow">SALES ADJUSTMENT</span><h2>Record a return or refund</h2></div><Undo2/></div>
         <p className="muted">Returns are linked to the original sale, cannot exceed the remaining sale value or quantity, and restore returned stock to inventory.</p>
         {!returnableSales.length ? <Empty text="There are no sales available to return in the selected branch."/> : <form className="record-form" onSubmit={recordReturn}>
-          <label>Original sale<select required value={returnSaleId} onChange={event => { setReturnSaleId(event.target.value); setReturnAmount(""); setReturnQuantity(""); }}>
+          <label>Original sale<select required value={returnSaleId} onChange={event => { setReturnSaleId(event.target.value); setReturnProductId(""); setReturnAmount(""); setReturnQuantity(""); }}>
             <option value="">Choose the original sale</option>
             {returnableSales.map(sale => <option key={sale.id} value={sale.id}>{dateLabel(sale.createdAt)} · {sale.description} · {money(sale.amountMinor,sale.currency)}</option>)}
           </select></label>
           {selectedReturnSale && <>
             <div className="backup-summary"><div><span>Original sale</span><strong>{money(selectedReturnSale.amountMinor,selectedReturnSale.currency)}</strong></div><div><span>Remaining refundable</span><strong>{money(remainingReturnAmount,selectedReturnSale.currency)}</strong></div>{selectedReturnSale.quantity !== undefined && <div><span>Remaining quantity</span><strong>{remainingReturnQuantity} {stock.find(item=>item.id===selectedReturnSale.productId)?.unit ?? "units"}</strong></div>}</div>
             <label>Refund amount ({selectedReturnSale.currency})<input required type="number" min="0.01" max={(remainingReturnAmount/100).toFixed(2)} step="0.01" value={returnAmount} onChange={event=>setReturnAmount(event.target.value)} placeholder="0.00"/></label>
-            {selectedReturnSale.productId && <label>Quantity returned<input required type="number" min="0.001" max={remainingReturnQuantity} step="0.001" value={returnQuantity} onChange={event=>setReturnQuantity(event.target.value)} placeholder="Quantity returned"/></label>}
+            {selectedReturnSale.saleLines?.length && <label>Returned item<select required value={returnProductId} onChange={event=>{setReturnProductId(event.target.value);setReturnQuantity("");}}><option value="">Choose item to return</option>{selectedReturnSale.saleLines.map(line=><option key={line.productId} value={line.productId}>{line.productName} · {line.quantity} sold</option>)}</select></label>}
+            {(selectedReturnSale.productId || selectedReturnLine) && <label>Quantity returned<input required type="number" min="0.001" max={remainingReturnQuantity} step="0.001" value={returnQuantity} onChange={event=>setReturnQuantity(event.target.value)} placeholder="Quantity returned"/></label>}
             <label>Reason for return<textarea required rows={2} value={returnReason} onChange={event=>setReturnReason(event.target.value)} placeholder="Damaged goods, incorrect item, customer cancellation…"/></label>
             {selectedReturnSale.paymentStatus === "credit" ? <p className="form-hint">This return will reduce the customer's outstanding credit balance. No cash refund will be recorded.</p> : <label>Refund method<select value={returnMethod} onChange={event=>setReturnMethod(event.target.value)}>{["Cash","Mobile money","Card","Bank transfer","Other"].map(method=><option key={method}>{method}</option>)}</select></label>}
           </>}
