@@ -124,4 +124,8 @@ test("Stage 17 business profile migration and settings editor are present", asyn
   assert.match(settings, /saveOnboardingProfile/);
   assert.match(settings, /Save business configuration/);
   assert.match(settings, /business_profile:next/);
+  const inventory = await read("../src/Inventory.tsx");
+  assert.match(inventory, /Automotive parts/);
+  assert.match(inventory, /Shoes and footwear/);
+  assert.match(inventory, /<label>Unit<select/);
 });
