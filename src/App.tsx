@@ -142,7 +142,7 @@ function SalesChart({ entries, currency }: { entries: LocalEntry[]; currency: st
 type Section = "overview" | "status" | "sales" | "inventory" | "procurement" | "reports" | "team" | "customers" | "expenses" | "ledger" | "data" | "settings";
 
 function Workspace() {
-  const { businessId, businessName, defaultCurrency, enabledCurrencies, role, saveCurrencySettings } = useBusiness();
+  const { businessId, businessName, defaultCurrency, enabledCurrencies, role, saveCurrencySettings, branches, createBranch } = useBusiness();
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState("");
   const [saleCurrency, setSaleCurrency] = useState(defaultCurrency);
@@ -156,6 +156,7 @@ function Workspace() {
   const [editDescription, setEditDescription] = useState("");
   const [editAmount, setEditAmount] = useState("");
   const [editCurrency, setEditCurrency] = useState(defaultCurrency);
+  const [selectedBranchId, setSelectedBranchId] = useState("all");
   const [dashboardRange, setDashboardRange] = useState<"today" | "yesterday" | "7d" | "30d" | "month" | "quarter" | "year" | "custom">("7d");
   const [customStart, setCustomStart] = useState(new Date(Date.now() - 6 * 86400000).toISOString().slice(0,10));
   const [customEnd, setCustomEnd] = useState(new Date().toISOString().slice(0,10));
@@ -202,12 +203,16 @@ function Workspace() {
   const supplierRows = useLiveQuery(() => db.suppliers.orderBy("name").toArray(), [], []);
   const purchaseOrderRows = useLiveQuery(() => db.purchaseOrders.orderBy("createdAt").reverse().toArray(), [], []);
   const movementRows = useLiveQuery(() => db.inventoryMovements.orderBy("occurredAt").reverse().toArray(), [], []);
-  const records = entries ?? [];
-  const stock = products ?? [];
-  const people = customers ?? [];
-  const supplierRecords = supplierRows ?? [];
-  const purchaseOrderRecords = purchaseOrderRows ?? [];
-  const movementRecords = movementRows ?? [];
+  const primaryBranchId = branches.find(branch=>branch.is_primary)?.id ?? branches[0]?.id ?? "";
+  const branchScope = selectedBranchId === "all" ? "" : selectedBranchId;
+  const inBranch = <T extends {branchId?:string}>(rows:T[]) => branchScope ? rows.filter(row=>(row.branchId ?? primaryBranchId)===branchScope) : rows;
+  const records = inBranch(entries ?? []);
+  const stock = inBranch(products ?? []);
+  const people = inBranch(customers ?? []);
+  const supplierRecords = inBranch(supplierRows ?? []);
+  const purchaseOrderRecords = inBranch(purchaseOrderRows ?? []);
+  const movementRecords = inBranch(movementRows ?? []);
+
   const sales = records.filter(entry => entry.kind === "sale");
   const expenses = records.filter(entry => entry.kind === "expense");
   const lowStock = stock.filter(product => product.quantity <= (product.reorderLevel ?? 5));
@@ -292,7 +297,7 @@ function Workspace() {
         if (product) {
           const now = new Date().toISOString();
           await db.products.update(product.id, { quantity: product.quantity + entry.quantity, updatedAt: now, syncStatus: "local" });
-          await db.inventoryMovements.add({ id: newId(), productId: product.id, productName: product.name, type: "return", quantityDelta: entry.quantity, note: "Reversal of deleted sale " + entry.id.slice(0, 8), occurredAt: now, createdAt: now, syncStatus: "local" });
+          await db.inventoryMovements.add({ id: newId(), branchId: selectedBranchId === "all" ? primaryBranchId : selectedBranchId, productId: product.id, productName: product.name, type: "return", quantityDelta: entry.quantity, note: "Reversal of deleted sale " + entry.id.slice(0, 8), occurredAt: now, createdAt: now, syncStatus: "local" });
         }
       }
       await db.entries.delete(entry.id);
@@ -317,10 +322,10 @@ function Workspace() {
     const customer = people.find(person => person.id === saleCustomer);
     await db.transaction("rw", db.entries, db.products, db.inventoryMovements, async () => {
       const now = new Date().toISOString();
-      await db.entries.add({ id: newId(), kind: "sale", description: selectedProduct ? selectedProduct.name + " sale" : "Sale", amountMinor: Math.round(amount * 100), currency: saleCurrency, createdAt: now, syncStatus: "local", customerId: customer?.id, productId: selectedProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus });
+      await db.entries.add({ id: newId(), branchId: selectedBranchId === "all" ? primaryBranchId : selectedBranchId, kind: "sale", description: selectedProduct ? selectedProduct.name + " sale" : "Sale", amountMinor: Math.round(amount * 100), currency: saleCurrency, createdAt: now, syncStatus: "local", customerId: customer?.id, productId: selectedProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus });
       if (selectedProduct) {
         await db.products.update(selectedProduct.id, { quantity: selectedProduct.quantity - quantity, updatedAt: now, syncStatus: "local" });
-        await db.inventoryMovements.add({ id: newId(), productId: selectedProduct.id, productName: selectedProduct.name, type: "sale", quantityDelta: -quantity, note: "Sale recorded", occurredAt: now, createdAt: now, syncStatus: "local" });
+        await db.inventoryMovements.add({ id: newId(), branchId: selectedBranchId === "all" ? primaryBranchId : selectedBranchId, productId: selectedProduct.id, productName: selectedProduct.name, type: "sale", quantityDelta: -quantity, note: "Sale recorded", occurredAt: now, createdAt: now, syncStatus: "local" });
       }
     });
     setSaleAmount(""); setSaleProduct(""); setSaleCustomer(""); setSaleQuantity("1"); setSaleStatus("paid");
@@ -329,14 +334,14 @@ function Workspace() {
   async function recordExpense(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); const amount = Number(expenseAmount);
     if (!expenseName.trim() || !Number.isFinite(amount) || amount <= 0) return fail("Enter an expense description and a valid amount.");
-    await db.entries.add({ id: newId(), kind: "expense", description: expenseName.trim(), amountMinor: Math.round(amount * 100), currency: expenseCurrency, createdAt: new Date().toISOString(), syncStatus: "local", paymentMethod: expenseMethod });
+    await db.entries.add({ id: newId(), branchId: selectedBranchId === "all" ? primaryBranchId : selectedBranchId, kind: "expense", description: expenseName.trim(), amountMinor: Math.round(amount * 100), currency: expenseCurrency, createdAt: new Date().toISOString(), syncStatus: "local", paymentMethod: expenseMethod });
     setExpenseName(""); setExpenseAmount(""); setSection("overview");
   }
   async function addProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); const qty = Number(productQty); const reorder = Number(productReorderLevel); const cost = Number(productCost || 0); const price = Number(productPrice);
     if (!productName.trim() || !Number.isFinite(qty) || qty < 0 || !Number.isFinite(reorder) || reorder < 0 || !Number.isFinite(price) || price < 0 || !Number.isFinite(cost) || cost < 0) return fail("Enter a product name, valid stock quantity, cost and selling price.");
     const now = new Date().toISOString();
-    const product: Product = { id: newId(), name: productName.trim(), sku: productSku.trim(), quantity: qty, reorderLevel: reorder, unit: productUnit.trim() || "units", costMinor: Math.round(cost * 100), priceMinor: Math.round(price * 100), currency: productCurrency, createdAt: now, updatedAt: now, syncStatus: "local" };
+    const product: Product = { id: newId(), branchId: selectedBranchId === "all" ? primaryBranchId : selectedBranchId, name: productName.trim(), sku: productSku.trim(), quantity: qty, reorderLevel: reorder, unit: productUnit.trim() || "units", costMinor: Math.round(cost * 100), priceMinor: Math.round(price * 100), currency: productCurrency, createdAt: now, updatedAt: now, syncStatus: "local" };
     await db.transaction("rw", db.products, db.inventoryMovements, async () => {
       await db.products.add(product);
       if (qty > 0) await db.inventoryMovements.add({ id: newId(), productId: product.id, productName: product.name, type: "opening", quantityDelta: qty, note: "Opening stock", occurredAt: now, createdAt: now, syncStatus: "local" });
@@ -361,14 +366,14 @@ function Workspace() {
   async function addCustomer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
     if (!customerName.trim()) return fail("Enter the customer's name.");
-    await db.customers.add({ id: newId(), name: customerName.trim(), phone: customerPhone.trim(), notes: customerNotes.trim(), createdAt: new Date().toISOString(), syncStatus: "local" });
+    await db.customers.add({ id: newId(), branchId: selectedBranchId === "all" ? primaryBranchId : selectedBranchId, name: customerName.trim(), phone: customerPhone.trim(), notes: customerNotes.trim(), createdAt: new Date().toISOString(), syncStatus: "local" });
     setCustomerName(""); setCustomerPhone(""); setCustomerNotes("");
   }
   async function recordPayment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); const amount = Number(paymentAmount);
     if (!paymentCustomer || !Number.isFinite(amount) || amount <= 0) return fail("Choose a customer and enter a valid payment amount.");
     const person = people.find(customer => customer.id === paymentCustomer);
-    await db.entries.add({ id: newId(), kind: "payment", description: "Payment from " + (person?.name ?? "customer"), amountMinor: Math.round(amount * 100), currency: paymentCurrency, createdAt: new Date().toISOString(), syncStatus: "local", customerId: paymentCustomer, paymentMethod });
+    await db.entries.add({ id: newId(), branchId: selectedBranchId === "all" ? primaryBranchId : selectedBranchId, kind: "payment", description: "Payment from " + (person?.name ?? "customer"), amountMinor: Math.round(amount * 100), currency: paymentCurrency, createdAt: new Date().toISOString(), syncStatus: "local", customerId: paymentCustomer, paymentMethod });
     setPaymentAmount(""); setSection("customers");
   }
   async function removeProduct(product: Product) {
@@ -474,6 +479,8 @@ function Workspace() {
       {section === "overview" && <div className={"dashboard-grid " + (dashboardColumns === "wide" ? "dashboard-grid-wide" : "")}>
         <div className="dashboard-toolbar panel">
           <div><span className="eyebrow">DASHBOARD PERIOD</span><strong>{dashboardPeriodLabel}</strong></div>
+          <label className="performance-filter"><span>Branch</span><select value={selectedBranchId} onChange={event=>setSelectedBranchId(event.target.value)}><option value="all">All branches</option>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}{branch.is_primary?" · Main":""}</option>)}</select></label>
+          {(role==="owner"||role==="admin") && <button className="button button-outline" type="button" disabled={!branches.length} title={!branches.length?"Apply the business branches migration first":"Add a business branch"} onClick={async()=>{const name=window.prompt("New branch name");if(!name?.trim())return;const code=window.prompt("Branch code (short unique code)",name.trim().replace(/[^a-z0-9]/gi,"").slice(0,8).toUpperCase());if(!code?.trim())return;try{const branch=await createBranch(name,code);setSelectedBranchId(branch.id);}catch(reason){fail(reason instanceof Error?reason.message:"Could not create branch.");}}}>Add branch</button>}
           <label className="performance-filter"><span>Date range</span><select value={dashboardRange} onChange={event=>setDashboardRange(event.target.value as typeof dashboardRange)}><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="month">This month</option><option value="quarter">This quarter</option><option value="year">This year</option><option value="custom">Custom range</option></select></label>
           {dashboardRange==="custom" && <div className="dashboard-custom-dates"><label>From<input type="date" value={customStart} max={customEnd} onChange={event=>setCustomStart(event.target.value)}/></label><label>To<input type="date" value={customEnd} min={customStart} onChange={event=>setCustomEnd(event.target.value)}/></label></div>}
           <details className="dashboard-customize"><summary>Customize dashboard</summary><div className="dashboard-customize-menu"><label><input type="checkbox" checked={visibleWidgets.products} onChange={e=>setVisibleWidgets(v=>({...v,products:e.target.checked}))}/> Top selling products</label><label><input type="checkbox" checked={visibleWidgets.payments} onChange={e=>setVisibleWidgets(v=>({...v,payments:e.target.checked}))}/> Payment mix</label><label><input type="checkbox" checked={visibleWidgets.stock} onChange={e=>setVisibleWidgets(v=>({...v,stock:e.target.checked}))}/> Stock attention</label><label><input type="checkbox" checked={visibleWidgets.activity} onChange={e=>setVisibleWidgets(v=>({...v,activity:e.target.checked}))}/> Recent activity</label><label className="dashboard-layout-choice">Layout<select value={dashboardColumns} onChange={e=>setDashboardColumns(e.target.value as typeof dashboardColumns)}><option value="standard">Standard</option><option value="wide">Wide workspace</option></select></label></div></details>
