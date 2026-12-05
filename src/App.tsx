@@ -457,7 +457,7 @@ function Workspace() {
     const refundShift = sale.paymentStatus === "credit" || returnMethod !== "Cash" ? undefined : await db.cashShifts.where("businessId").equals(businessId).filter(shift => shift.status === "open" && (shift.branchId ?? primaryBranchId) === refundBranchId).first();
     if (sale.paymentStatus !== "credit" && returnMethod === "Cash" && !refundShift) return fail("Open the cash register before recording a cash refund.");
     if (sale.paymentStatus !== "credit" && returnMethod === "Cash" && refundShift?.currency !== sale.currency) return fail("Refund currency must match the open register currency (" + (refundShift?.currency ?? "") + ").");
-    await db.transaction("rw", [db.entries, db.products, db.inventoryMovements, db.cashShifts, db.inventoryBatches, db.inventoryBalances, db.inventoryWarehouses], async () => {
+    await db.transaction("rw", [db.entries, db.products, db.inventorySerials, db.inventoryMovements, db.cashShifts, db.inventoryBatches, db.inventoryBalances, db.inventoryWarehouses], async () => {
       await db.entries.add({
         id: newId(), businessId, branchId: (refundBranchId) || undefined, shiftId: refundShift?.id, kind: "refund",
         description: "Return: " + sale.description + " · " + returnReason.trim(),
@@ -470,6 +470,8 @@ function Workspace() {
         const product = await db.products.get(productId);
         if (product && product.businessId === businessId) {
           await db.products.update(product.id, { quantity: product.quantity + quantity, updatedAt: now, syncStatus: "local" });
+          const soldSerialIds=sale.serialIds??sale.saleLines?.find(line=>line.productId===product.id)?.serialIds??[];
+          for(const serialId of soldSerialIds.slice(0,Math.floor(quantity)))await db.inventorySerials.update(serialId,{status:"returned",syncStatus:"local"});
           const defaultWarehouse=(await db.inventoryWarehouses.where("businessId").equals(businessId).toArray()).find(w=>w.isDefault&&(!w.branchId||w.branchId===product.branchId));
           if(defaultWarehouse){const balance=(await db.inventoryBalances.where("businessId").equals(businessId).toArray()).find(b=>b.productId===product.id&&b.warehouseId===defaultWarehouse.id);if(balance)await db.inventoryBalances.update(balance.id,{quantity:balance.quantity+quantity,updatedAt:now,syncStatus:"local"});else await db.inventoryBalances.add({id:newId(),businessId,productId:product.id,warehouseId:defaultWarehouse.id,quantity,updatedAt:now,branchId:product.branchId,syncStatus:"local"});}
           if(product.trackingMode==="batch")await db.inventoryBatches.add({id:newId(),businessId,productId:product.id,batchNumber:"RETURN-"+sale.id.slice(0,8).toUpperCase()+"-"+Date.now().toString(36).toUpperCase(),quantity,receivedAt:now,unitCostMinor:product.costMinor,warehouseId:defaultWarehouse?.id,branchId:product.branchId,syncStatus:"local"});
