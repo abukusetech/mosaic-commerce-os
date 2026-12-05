@@ -78,7 +78,7 @@ export interface SalesDocument {
 }
 export interface CashRegisterShift {
   id: string; businessId: string; branchId?: string;
-  reference: string; openedAt: string; closedAt?: string;
+  reference: string; currency: string; openedAt: string; closedAt?: string;
   openingFloatMinor: number; expectedCashMinor?: number; countedCashMinor?: number;
   differenceMinor?: number; openingNote: string; closingNote?: string;
   status: "open" | "closed"; syncStatus?: "local" | "synced";
