@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useRef, type FormEvent, type ChangeEvent } from "react";
+import { useEffect, useMemo, useState, useRef, lazy, Suspense, type FormEvent, type ChangeEvent } from "react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { Activity, Boxes, CircleHelp, CreditCard, LayoutDashboard, Plus, ShoppingBag, Wallet, ChartLine, Users, ReceiptText, Search, Trash2, Package, Download, Upload, ShieldCheck, Pencil, RefreshCw, Printer, Truck, ChartNoAxesCombined, Undo2, Database, Bell } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -7,20 +7,37 @@ import { money, dateLabel } from "./lib/format";
 import { queueRemoteDelete, synchronizeBusiness } from "./lib/sync";
 import { supabase } from "./lib/supabase";
 import AuthGate, { useBusiness } from "./AuthGate";
-import Procurement from "./Procurement";
-import ProcurementPlus from "./ProcurementPlus";
-import Reports from "./Reports";
-import TeamManagement from "./TeamManagement";
-import SalesDesk from "./SalesDesk";
-import Inventory from "./Inventory";
-import CustomerCRM from "./CustomerCRM";
-import Finance from "./Finance";
-import Intelligence from "./Intelligence";
-import BusinessAdministration from "./BusinessAdministration";
-import RecordManager from "./RecordManager";
-import SecuritySettings from "./SecuritySettings";
-import Notifications from "./Notifications";
-import DiagnosticsPanel from "./DiagnosticsPanel";
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const Procurement = lazy(() => import("./Procurement"));
+const ProcurementPlus = lazy(() => import("./ProcurementPlus"));
+const Reports = lazy(() => import("./Reports"));
+const TeamManagement = lazy(() => import("./TeamManagement"));
+const SalesDesk = lazy(() => import("./SalesDesk"));
+const Inventory = lazy(() => import("./Inventory"));
+const CustomerCRM = lazy(() => import("./CustomerCRM"));
+const Finance = lazy(() => import("./Finance"));
+const Intelligence = lazy(() => import("./Intelligence"));
+const BusinessAdministration = lazy(() => import("./BusinessAdministration"));
+const RecordManager = lazy(() => import("./RecordManager"));
+const SecuritySettings = lazy(() => import("./SecuritySettings"));
+const Notifications = lazy(() => import("./Notifications"));
+const DiagnosticsPanel = lazy(() => import("./DiagnosticsPanel"));
+const pageFallback = <div className="panel page-loading" role="status">Loading workspace section…</div>;
 
 const FULL_NAME = "Merchant Operations, Sales, Analytics & Intelligence Core";
 const newId = () => crypto.randomUUID();
@@ -735,7 +752,7 @@ function Workspace() {
           <p>All 17 pending migrations have been applied to the connected MOSAIC Supabase production project and verified in migration history. The required inventory, procurement, finance, team, administration, multi-currency and audit-log tables are present. Stage 11–16 application changes add local report, notification and diagnostic capabilities; no new Supabase schema migration has been applied. The local database currently uses IndexedDB schema v13.</p>
           <p>Separate-account permission tests, invitation acceptance, MFA recovery, and end-to-end multi-device synchronization still require functional verification. The Supabase Security Advisor reports leaked-password protection disabled and a privileged invitation-acceptance function that needs continued review. Local browser diagnostics do not replace central error monitoring or APM. Supabase backup retention, restore testing, API rate-limit configuration and provider security settings must be verified in the project dashboard before production launch.</p>
         </section>
-        <DiagnosticsPanel/>
+        <Suspense fallback={pageFallback}><DiagnosticsPanel/></Suspense>
       </div>}
       {section === "overview" && <div className={"dashboard-grid " + (dashboardColumns === "wide" ? "dashboard-grid-wide" : "")}>
         <div className="dashboard-toolbar panel">
@@ -781,7 +798,7 @@ function Workspace() {
         <div className="form-grid"><label>Payment method<select value={salePayment} onChange={event => setSalePayment(event.target.value)}>{["Cash","Mobile money","Card","Bank transfer","Other"].map(method => <option key={method}>{method}</option>)}</select></label><label>Payment status<select value={saleStatus} onChange={event => setSaleStatus(event.target.value as "paid" | "credit")}><option value="paid">Paid in full</option><option value="credit">On credit / unpaid</option></select></label></div>
         <p className="form-hint">When a catalogue product is selected, its stock quantity will be reduced after the sale is saved.</p><button className="button button-primary" type="submit"><Plus size={16}/> Save sale</button>
       </form></section>}
-      {section === "salesdesk" && <SalesDesk/>}
+      {section === "salesdesk" && <Suspense fallback={pageFallback}><SalesDesk/></Suspense>}
       {section === "returns" && <section className="panel form-panel">
         <div className="panel-title"><div><span className="eyebrow">SALES ADJUSTMENT</span><h2>Record a return or refund</h2></div><Undo2/></div>
         <p className="muted">Returns are linked to the original sale, cannot exceed the remaining sale value or quantity, and restore returned stock to inventory.</p>
@@ -801,20 +818,20 @@ function Workspace() {
           <button className="button button-primary" type="submit" disabled={!selectedReturnSale || remainingReturnAmount <= 0}>Record return</button>
         </form>}
       </section>}
-      {section === "procurement" && <><Procurement/><ProcurementPlus businessId={businessId} branchId={selectedBranchId} primaryBranchId={primaryBranchId} canApproveTransactions={canApproveTransactions} currencies={enabledCurrencies}/></>}
-      {section === "reports" && <Reports/>}
-      {section === "notifications" && <Notifications/>}
-      {section === "finance" && <Finance/>}
-      {section === "intelligence" && <Intelligence/>}
-      {section === "team" && <TeamManagement/>}
-      {section === "inventory" && <Inventory businessId={businessId} branchId={selectedBranchId} primaryBranchId={primaryBranchId} defaultCurrency={defaultCurrency} role={role}/>}{section === "customers" && <><CustomerCRM businessId={businessId} branchId={selectedBranchId} primaryBranchId={primaryBranchId} currencies={enabledCurrencies}/>
+      {section === "procurement" && <Suspense fallback={pageFallback}><><Procurement/><ProcurementPlus businessId={businessId} branchId={selectedBranchId} primaryBranchId={primaryBranchId} canApproveTransactions={canApproveTransactions} currencies={enabledCurrencies}/></></Suspense>}
+      {section === "reports" && <Suspense fallback={pageFallback}><Reports/></Suspense>}
+      {section === "notifications" && <Suspense fallback={pageFallback}><Notifications/></Suspense>}
+      {section === "finance" && <Suspense fallback={pageFallback}><Finance/></Suspense>}
+      {section === "intelligence" && <Suspense fallback={pageFallback}><Intelligence/></Suspense>}
+      {section === "team" && <Suspense fallback={pageFallback}><TeamManagement/></Suspense>}
+      {section === "inventory" && <Suspense fallback={pageFallback}><Inventory businessId={businessId} branchId={selectedBranchId} primaryBranchId={primaryBranchId} defaultCurrency={defaultCurrency} role={role}/></Suspense>}{section === "customers" && <><Suspense fallback={pageFallback}><CustomerCRM businessId={businessId} branchId={selectedBranchId} primaryBranchId={primaryBranchId} currencies={enabledCurrencies}/></Suspense>
 <section className="panel"><div className="panel-title"><div><span className="eyebrow">OUTSTANDING CREDIT</span><h2>Customers who owe you</h2><p className="muted">Credit purchases less payments received, grouped by currency.</p></div><span className="chart-unit">{people.filter(p=>[...customerBalances(records,p.id).values()].some(v=>v>0)).length} accounts owing</span></div>
 {!people.some(p=>[...customerBalances(records,p.id).values()].some(v=>v>0))?<Empty text="No outstanding customer credit. Credit sales will appear here with each customer's balance."/>:<div className="data-list">{people.map(person=>{const balances=customerBalances(records,person.id);const due=[...balances].filter(([,v])=>v>0);if(!due.length)return null;const creditSales=customerCreditSales(records,person.id);return <article className="credit-customer" key={person.id}><div className="credit-customer-head"><div><strong>{person.name}</strong><small>{person.phone||"No phone number"} · {creditSales.length} credit purchase{creditSales.length===1?"":"s"}</small></div><div className="credit-due">{due.map(([code,value])=><strong key={code}>{money(value,code)} due</strong>)}</div></div><div className="credit-purchases">{creditSales.map(({sale,remainingMinor})=><div className="credit-purchase" key={sale.id}><span>{sale.description}<small>{dateLabel(sale.createdAt)}</small></span><strong>{money(remainingMinor,sale.currency)}</strong></div>)}</div><div className="credit-customer-actions"><button className="button button-outline" type="button" onClick={()=>{setPaymentCustomer(person.id);setPaymentCurrency(due[0][0]);}}>Record payment</button><button className="text-action" type="button" onClick={()=>downloadCustomerStatement(person)}>Download statement</button><button className="text-action" type="button" onClick={()=>prepareCustomerReminder(person)}>Prepare reminder</button>{role !== "staff" && <button className="icon-action" type="button" aria-label={"Delete "+person.name} onClick={()=>void removeCustomer(person)}><Trash2 size={15}/></button>}</div></article>})}</div>}</section>
 
 <section className="panel form-panel"><div className="panel-title"><div><span className="eyebrow">ACCOUNT SETTLEMENT</span><h2>Record customer payment</h2></div><CreditCard/></div><form className="record-form" onSubmit={recordPayment}><label>Customer<select required value={paymentCustomer} onChange={event=>setPaymentCustomer(event.target.value)}><option value="">Choose a customer</option>{people.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}</select></label><div className="form-grid"><label>Amount received<select value={paymentCurrency} onChange={event=>setPaymentCurrency(event.target.value)}>{enabledCurrencies.map(code=><option key={code}>{code}</option>)}</select><input required type="number" min="0.01" step="0.01" value={paymentAmount} onChange={event=>setPaymentAmount(event.target.value)} placeholder="0.00"/></label><label>Payment method<select value={paymentMethod} onChange={event=>setPaymentMethod(event.target.value)}>{["Cash","Mobile money","Card","Bank transfer","Other"].map(method=><option key={method}>{method}</option>)}</select></label></div><button className="button button-primary" type="submit" disabled={!people.length}><Plus size={16}/> Record payment</button></form></section></>}{section === "expenses" && <section className="panel form-panel"><div className="panel-title"><div><span className="eyebrow">BUSINESS COSTS</span><h2>New expense</h2></div><Wallet/></div><form className="record-form" onSubmit={recordExpense}><label>Description<input required value={expenseName} onChange={event => setExpenseName(event.target.value)} placeholder="e.g. Transport, rent, supplies"/></label><div className="form-grid"><label>Amount<select value={expenseCurrency} onChange={event => setExpenseCurrency(event.target.value)}>{enabledCurrencies.map(code => <option key={code}>{code}</option>)}</select><input required type="number" min="0.01" step="0.01" value={expenseAmount} onChange={event => setExpenseAmount(event.target.value)} placeholder="0.00"/></label><label>Payment method<select value={expenseMethod} onChange={event => setExpenseMethod(event.target.value)}>{["Cash","Mobile money","Card","Bank transfer","Other"].map(method => <option key={method}>{method}</option>)}</select></label></div><button className="button button-primary" type="submit"><Plus size={16}/> Save expense</button></form></section>}
-      {section === "settings" && <BusinessAdministration/>}
-      {section === "security" && <SecuritySettings/>}
-      {section === "records" && <RecordManager/>}
+      {section === "settings" && <Suspense fallback={pageFallback}><BusinessAdministration/></Suspense>}
+      {section === "security" && <Suspense fallback={pageFallback}><SecuritySettings/></Suspense>}
+      {section === "records" && <Suspense fallback={pageFallback}><RecordManager/></Suspense>}
       {section === "data" && <section className="panel backup-panel"><div className="panel-title"><div><span className="eyebrow">YOUR BUSINESS RECORDS</span><h2>Data protection</h2></div><ShieldCheck/></div><p className="backup-intro">Business records are saved locally first for offline use. Use Sync records in the workspace header while online to transfer records to your business cloud workspace. Export backups regularly as an independent copy.</p><div className="backup-summary"><div><span>Transactions</span><strong>{records.length}</strong></div><div><span>Products</span><strong>{stock.length}</strong></div><div><span>Customers</span><strong>{people.length}</strong></div></div><div className="backup-actions"><button className="button button-primary" onClick={() => void exportBackup()}><Download size={16}/> Export business backup</button><button className="button button-outline" onClick={() => importRef.current?.click()}><Upload size={16}/> Restore from backup</button><input ref={importRef} type="file" accept="application/json,.json" hidden onChange={event => void importBackup(event)}/></div><div className="backup-notice"><strong>Important</strong><p>Restoring replaces the records currently stored in this browser. Export a fresh backup first. Backup files contain business and customer information, so keep them somewhere private and secure.</p></div><div className="backup-notice"><strong>Offline availability</strong><p>The app shell can load after it has been opened online once. Business records remain available locally while offline. Use Sync records when online to transfer them between devices. Synchronization is manual for now, so sync before switching devices; automatic background sync and automatic conflict merging remain disabled to protect newer records.</p></div><div className="panel-title sync-history-heading"><div><span className="eyebrow">SYNCHRONIZATION</span><h2>Recent sync activity</h2></div><span className="chart-unit">{syncHistory.length} runs</span></div>{!syncHistory.length?<p className="muted">No synchronization attempts have been recorded on this device.</p>:<div className="data-list">{syncHistory.map(item=><div className="data-row" key={item.id}><div><strong>{item.status==="success"?"Completed":item.status==="failed"?"Needs attention":"In progress"}</strong><small>{new Date(item.startedAt).toLocaleString()} · {item.uploaded} uploaded · {item.downloaded} downloaded · {item.pendingDeletes} pending deletions</small>{item.message&&<small>{item.message}</small>}</div><span className="chart-unit">{item.status.toUpperCase()}</span></div>)}</div>}<button className="button button-outline" type="button" onClick={()=>void runSync()} disabled={syncing||!isOnline}><RefreshCw size={15}/> Retry synchronization</button></section>}
       {section === "ledger" && <section className="panel"><div className="panel-title"><div><span className="eyebrow">ALL TRANSACTIONS</span><h2>Business ledger</h2></div><span className="chart-unit">{records.length} entries</span></div><div className="search-field"><Search size={16}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search descriptions or payment methods"/></div>{!filteredEntries.length ? <Empty text="No matching business records found."/> : <EntryRows entries={filteredEntries} customers={people} onEdit={beginEditEntry} onDelete={role === "staff" ? undefined : deleteEntry} onReceipt={printReceipt}/>}</section>}
     </main>
