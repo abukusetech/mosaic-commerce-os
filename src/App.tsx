@@ -213,8 +213,6 @@ function Workspace() {
   const purchaseOrderRecords = inBranch(purchaseOrderRows ?? []);
   const movementRecords = inBranch(movementRows ?? []);
 
-  const sales = records.filter(entry => entry.kind === "sale");
-  const expenses = records.filter(entry => entry.kind === "expense");
   const lowStock = stock.filter(product => product.quantity <= (product.reorderLevel ?? 5));
   const selectedProduct = stock.find(product => product.id === saleProduct);
   useEffect(() => { localStorage.setItem("mosaic-dashboard-columns:"+businessId, dashboardColumns); }, [dashboardColumns]);
