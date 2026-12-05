@@ -787,7 +787,7 @@ function Workspace() {
           <button className="button button-primary" type="submit" disabled={!selectedReturnSale || remainingReturnAmount <= 0}>Record return</button>
         </form>}
       </section>}
-      {section === "procurement" && <><Procurement/><ProcurementPlus businessId={businessId} branchId={selectedBranchId} primaryBranchId={primaryBranchId} role={role} canApproveTransactions={canApproveTransactions} currencies={enabledCurrencies}/></>}
+      {section === "procurement" && <><Procurement/><ProcurementPlus businessId={businessId} branchId={selectedBranchId} primaryBranchId={primaryBranchId} canApproveTransactions={canApproveTransactions} currencies={enabledCurrencies}/></>}
       {section === "reports" && <Reports/>}
       {section === "finance" && <Finance/>}
       {section === "intelligence" && <Intelligence/>}
