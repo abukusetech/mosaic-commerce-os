@@ -170,7 +170,9 @@ export async function synchronizeBusiness(businessId: string) {
   // locally and deliberately save their chosen version before retrying sync.
   async function guardAgainstCloudOverwrite(table: string, rows: { id: string; updatedAt?: string; createdAt?: string }[]) {
     if (!rows.length) return;
-    const { data, error } = await supabase.from(table).select("id,updated_at").eq("business_id", businessId).in("id", rows.map(row => row.id));
+    const client = supabase;
+    if (!client) throw new Error("Supabase is not configured.");
+    const { data, error } = await client.from(table).select("id,updated_at").eq("business_id", businessId).in("id", rows.map(row => row.id));
     if (error) throw error;
     const remote = new Map((data ?? []).map(row => [String(row.id), String(row.updated_at ?? "")]));
     const conflicts = rows.filter(row => {
