@@ -156,6 +156,14 @@ function Workspace() {
   const [editDescription, setEditDescription] = useState("");
   const [editAmount, setEditAmount] = useState("");
   const [editCurrency, setEditCurrency] = useState(defaultCurrency);
+  const [dashboardRange, setDashboardRange] = useState<"today" | "yesterday" | "7d" | "30d" | "month" | "quarter" | "year" | "custom">("7d");
+  const [customStart, setCustomStart] = useState(new Date(Date.now() - 6 * 86400000).toISOString().slice(0,10));
+  const [customEnd, setCustomEnd] = useState(new Date().toISOString().slice(0,10));
+  const [dashboardColumns, setDashboardColumns] = useState<"standard" | "wide">(() => localStorage.getItem("mosaic-dashboard-columns") === "wide" ? "wide" : "standard");
+  const [visibleWidgets, setVisibleWidgets] = useState<Record<string, boolean>>(() => {
+    try { const saved = localStorage.getItem("mosaic-dashboard-widgets"); return saved ? { ...{ products:true, payments:true, stock:true, activity:true }, ...JSON.parse(saved) } : { products:true, payments:true, stock:true, activity:true }; }
+    catch { return { products:true, payments:true, stock:true, activity:true }; }
+  });
   const [section, setSection] = useState<Section>("overview");
   const [query, setQuery] = useState("");
   const [saleAmount, setSaleAmount] = useState("");
@@ -204,6 +212,45 @@ function Workspace() {
   const expenses = records.filter(entry => entry.kind === "expense");
   const lowStock = stock.filter(product => product.quantity <= (product.reorderLevel ?? 5));
   const selectedProduct = stock.find(product => product.id === saleProduct);
+  useEffect(() => { localStorage.setItem("mosaic-dashboard-columns", dashboardColumns); }, [dashboardColumns]);
+  useEffect(() => { localStorage.setItem("mosaic-dashboard-widgets", JSON.stringify(visibleWidgets)); }, [visibleWidgets]);
+  const dashboardBounds = useMemo(() => {
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    let start = new Date(today), end = new Date(today.getTime() + 86400000);
+    if (dashboardRange === "yesterday") { start.setDate(start.getDate()-1); end = new Date(today); }
+    if (dashboardRange === "7d") start.setDate(start.getDate()-6);
+    if (dashboardRange === "30d") start.setDate(start.getDate()-29);
+    if (dashboardRange === "month") start = new Date(now.getFullYear(),now.getMonth(),1);
+    if (dashboardRange === "quarter") start = new Date(now.getFullYear(),Math.floor(now.getMonth()/3)*3,1);
+    if (dashboardRange === "year") start = new Date(now.getFullYear(),0,1);
+    if (dashboardRange === "custom") {
+      const parsedStart = new Date(customStart + "T00:00:00");
+      const parsedEnd = new Date(customEnd + "T00:00:00");
+      if (Number.isFinite(parsedStart.getTime())) start = parsedStart;
+      if (Number.isFinite(parsedEnd.getTime())) end = new Date(parsedEnd.getTime()+86400000);
+    }
+    return { start, end };
+  }, [dashboardRange,customStart,customEnd]);
+  const dashboardRecords = useMemo(() => records.filter(entry => { const time = new Date(entry.createdAt).getTime(); return time >= dashboardBounds.start.getTime() && time < dashboardBounds.end.getTime(); }), [records,dashboardBounds]);
+  const dashboardSales = dashboardRecords.filter(entry => entry.kind === "sale");
+  const dashboardExpenses = dashboardRecords.filter(entry => entry.kind === "expense");
+  const previousDashboardRecords = useMemo(() => {
+    const duration = dashboardBounds.end.getTime()-dashboardBounds.start.getTime();
+    const start = new Date(dashboardBounds.start.getTime()-duration);
+    return records.filter(entry => { const time = new Date(entry.createdAt).getTime(); return time >= start.getTime() && time < dashboardBounds.start.getTime(); });
+  }, [records,dashboardBounds]);
+  const comparisonFor = (kind: "sale" | "expense") => {
+    const current = dashboardRecords.filter(entry=>entry.kind===kind);
+    const previous = previousDashboardRecords.filter(entry=>entry.kind===kind);
+    const sum = (rows:LocalEntry[]) => rows.reduce((total,row)=>total+row.amountMinor,0);
+    const currentTotal=sum(current), previousTotal=sum(previous);
+    if(previousTotal===0) return currentTotal===0 ? "No change vs previous period" : "New activity vs previous period";
+    const change=((currentTotal-previousTotal)/previousTotal)*100;
+    return (change>0?"+":"")+change.toFixed(1)+"% vs previous period";
+  };
+  const dashboardPeriodLabel = ({today:"Today",yesterday:"Yesterday","7d":"Last 7 days","30d":"Last 30 days",month:"This month",quarter:"This quarter",year:"This year",custom:"Custom range"} as const)[dashboardRange];
+
 
   useEffect(() => {
     if (selectedProduct) { setSaleAmount((selectedProduct.priceMinor * Math.max(1, Number(saleQuantity) || 1) / 100).toFixed(2)); if (enabledCurrencies.includes(selectedProduct.currency)) setSaleCurrency(selectedProduct.currency); }
@@ -424,25 +471,31 @@ function Workspace() {
           <p>Until then, continue using local records and backups. Use manual synchronization only where the existing cloud schema supports the records being transferred.</p>
         </section>
       </div>}
-      {section === "overview" && <div className="dashboard-grid">
+      {section === "overview" && <div className={"dashboard-grid " + (dashboardColumns === "wide" ? "dashboard-grid-wide" : "")}>
+        <div className="dashboard-toolbar panel">
+          <div><span className="eyebrow">DASHBOARD PERIOD</span><strong>{dashboardPeriodLabel}</strong></div>
+          <label className="performance-filter"><span>Date range</span><select value={dashboardRange} onChange={event=>setDashboardRange(event.target.value as typeof dashboardRange)}><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="month">This month</option><option value="quarter">This quarter</option><option value="year">This year</option><option value="custom">Custom range</option></select></label>
+          {dashboardRange==="custom" && <div className="dashboard-custom-dates"><label>From<input type="date" value={customStart} max={customEnd} onChange={event=>setCustomStart(event.target.value)}/></label><label>To<input type="date" value={customEnd} min={customStart} onChange={event=>setCustomEnd(event.target.value)}/></label></div>}
+          <details className="dashboard-customize"><summary>Customize dashboard</summary><div className="dashboard-customize-menu"><label><input type="checkbox" checked={visibleWidgets.products} onChange={e=>setVisibleWidgets(v=>({...v,products:e.target.checked}))}/> Top selling products</label><label><input type="checkbox" checked={visibleWidgets.payments} onChange={e=>setVisibleWidgets(v=>({...v,payments:e.target.checked}))}/> Payment mix</label><label><input type="checkbox" checked={visibleWidgets.stock} onChange={e=>setVisibleWidgets(v=>({...v,stock:e.target.checked}))}/> Stock attention</label><label><input type="checkbox" checked={visibleWidgets.activity} onChange={e=>setVisibleWidgets(v=>({...v,activity:e.target.checked}))}/> Recent activity</label><label className="dashboard-layout-choice">Layout<select value={dashboardColumns} onChange={e=>setDashboardColumns(e.target.value as typeof dashboardColumns)}><option value="standard">Standard</option><option value="wide">Wide workspace</option></select></label></div></details>
+        </div>
         <div className="dashboard-primary">
           <div className="metric-grid">
-            <div className="metric"><span>Total sales</span><strong>{formatCurrencyTotals(sales)}</strong><small>{sales.length} recorded transactions</small></div>
-            <div className="metric"><span>Operating expenses</span><strong>{formatCurrencyTotals(expenses)}</strong><small>{expenses.length} recorded expenses</small></div>
-            <div className="metric"><span>Customer balances due</span><strong>{people.length ? [...new Set(people.flatMap(person => [...customerBalances(records, person.id).keys()]))].map(code => money(people.reduce((sum, person) => sum + Math.max(0, customerBalances(records, person.id).get(code) ?? 0), 0), code)).join(" · ") || money(0, defaultCurrency) : money(0, defaultCurrency)}</strong><small>Outstanding customer credit by currency</small></div>
+            <div className="metric"><span>Sales · {dashboardPeriodLabel}</span><strong>{formatCurrencyTotals(dashboardSales)}</strong><small>{dashboardSales.length} transactions · {comparisonFor("sale")}</small></div>
+            <div className="metric"><span>Expenses · {dashboardPeriodLabel}</span><strong>{formatCurrencyTotals(dashboardExpenses)}</strong><small>{dashboardExpenses.length} expenses · {comparisonFor("expense")}</small></div>
+            <div className="metric"><span>Customer balances due</span><strong>{people.length ? [...new Set(people.flatMap(person => [...customerBalances(records, person.id).keys()]))].map(code => money(people.reduce((sum, person) => sum + Math.max(0, customerBalances(records, person.id).get(code) ?? 0), 0), code)).join(" · ") || money(0, defaultCurrency) : money(0, defaultCurrency)}</strong><small>Current outstanding credit by currency</small></div>
           </div>
           <div className="metric-grid metric-grid-secondary">
             <div className="metric"><span>Products in catalogue</span><strong>{stock.length}</strong><small>{lowStock.length} at or below reorder level</small></div>
             <div className="metric"><span>Customer records</span><strong>{people.length}</strong><small>Saved customer profiles</small></div>
-            <div className="metric"><span>Net recorded movement</span><strong>{formatNetTotals(sales, expenses)}</strong><small>Sales less expenses</small></div>
+            <div className="metric"><span>Net movement · {dashboardPeriodLabel}</span><strong>{formatNetTotals(dashboardSales, dashboardExpenses)}</strong><small>Sales less expenses in selected period</small></div>
           </div>
           <SalesChart entries={records.filter(entry => entry.currency === defaultCurrency)} currency={defaultCurrency}/>
-          <section className="panel activity-panel"><div className="panel-title"><div><span className="eyebrow">BUSINESS LEDGER</span><h2>Recent activity</h2></div><button className="text-action" onClick={() => setSection("ledger")}>View ledger</button></div>{!records.length ? <div className="empty-state"><div className="empty-icon"><ShoppingBag/></div><h3>Your business ledger starts here</h3><p>Record a sale, expense or customer payment to begin building a clear picture of business activity.</p><button className="button button-primary" onClick={() => setSection("sales")}><Plus size={16}/> Record a sale</button></div> : <EntryRows entries={records.slice(0, 6)} customers={people} onEdit={beginEditEntry} onDelete={role === "staff" ? undefined : deleteEntry} onReceipt={printReceipt}/>}</section>
+          {visibleWidgets.activity && <section className="panel activity-panel"><div className="panel-title"><div><span className="eyebrow">BUSINESS LEDGER</span><h2>Recent activity</h2></div><button className="text-action" onClick={() => setSection("ledger")}>View ledger</button></div>{!dashboardRecords.length ? <div className="empty-state"><div className="empty-icon"><ShoppingBag/></div><h3>No activity in this period</h3><p>Try a wider date range or record a new business transaction.</p><button className="button button-primary" onClick={() => setSection("sales")}><Plus size={16}/> Record a sale</button></div> : <EntryRows entries={dashboardRecords.slice(0, 6)} customers={people} onEdit={beginEditEntry} onDelete={role === "staff" ? undefined : deleteEntry} onReceipt={printReceipt}/>}</section>}
         </div>
         <aside className="dashboard-rail">
-          <section className="panel dashboard-widget"><div className="panel-title"><div><span className="eyebrow">PRODUCT PERFORMANCE</span><h2>Top selling products</h2></div><Package/></div>{(() => { const totals = new Map<string, { quantity: number; revenue: Map<string, number> }>(); sales.forEach(entry => { if (!entry.productId) return; const current = totals.get(entry.productId) ?? { quantity: 0, revenue: new Map<string, number>() }; current.quantity += entry.quantity ?? 1; current.revenue.set(entry.currency, (current.revenue.get(entry.currency) ?? 0) + entry.amountMinor); totals.set(entry.productId, current); }); const rows = [...totals.entries()].map(([id, values]) => ({ product: stock.find(item => item.id === id), ...values })).filter(row => row.product).sort((left, right) => right.quantity - left.quantity).slice(0, 6); return rows.length ? <div className="dashboard-rank-list">{rows.map((row,index) => <div className="dashboard-rank-row" key={row.product!.id}><span>{String(index+1).padStart(2,"0")}</span><div><strong>{row.product!.name}</strong><small>{row.quantity} {row.product!.unit} sold</small></div><b>{[...row.revenue].map(([code,amount]) => money(amount,code)).join(" · ")}</b></div>)}</div> : <p className="dashboard-empty-note">Product-linked sales will appear here as transactions are recorded.</p>; })()}</section>
-          <section className="panel dashboard-widget"><div className="panel-title"><div><span className="eyebrow">PAYMENT MIX</span><h2>Sales by method</h2></div><CreditCard/></div>{(() => { const totals = new Map<string, number>(); sales.filter(entry => entry.paymentStatus !== "credit").forEach(entry => { const method = entry.paymentMethod || "Unspecified"; totals.set(method, (totals.get(method) ?? 0) + entry.amountMinor); }); const rows = [...totals.entries()].sort((left,right) => right[1]-left[1]); const total = rows.reduce((sum,row)=>sum+row[1],0); return rows.length ? <div className="payment-mix-list">{rows.slice(0,5).map(([method,amount])=><div className="payment-mix-row" key={method}><div><span>{method}</span><strong>{total ? (amount/total*100).toFixed(1) : "0.0"}%</strong></div><div className="payment-mix-track"><span style={{width:(total ? amount/total*100 : 0)+"%"}}/></div></div>)}</div> : <p className="dashboard-empty-note">Payment methods will be summarised after sales are recorded.</p>; })()}</section>
-          <section className="panel dashboard-widget"><div className="panel-title"><div><span className="eyebrow">STOCK CONTROL</span><h2>Items needing attention</h2></div><Boxes/></div>{!lowStock.length ? <p className="dashboard-empty-note">No products are currently below their reorder thresholds.</p> : <div className="dashboard-rank-list">{lowStock.slice(0,5).map(product=><div className="dashboard-rank-row" key={product.id}><span>!</span><div><strong>{product.name}</strong><small>{product.sku || "No SKU"}</small></div><b>{product.quantity} {product.unit}</b></div>)}</div>}<button className="text-action" type="button" onClick={()=>setSection("inventory")}>Manage inventory</button></section>
+          {visibleWidgets.products && <section className="panel dashboard-widget"><div className="panel-title"><div><span className="eyebrow">PRODUCT PERFORMANCE</span><h2>Top selling products</h2></div><Package/></div>{(() => { const totals = new Map<string, { quantity: number; revenue: Map<string, number> }>(); sales.forEach(entry => { if (!entry.productId) return; const current = totals.get(entry.productId) ?? { quantity: 0, revenue: new Map<string, number>() }; current.quantity += entry.quantity ?? 1; current.revenue.set(entry.currency, (current.revenue.get(entry.currency) ?? 0) + entry.amountMinor); totals.set(entry.productId, current); }); const rows = [...totals.entries()].map(([id, values]) => ({ product: stock.find(item => item.id === id), ...values })).filter(row => row.product).sort((left, right) => right.quantity - left.quantity).slice(0, 6); return rows.length ? <div className="dashboard-rank-list">{rows.map((row,index) => <div className="dashboard-rank-row" key={row.product!.id}><span>{String(index+1).padStart(2,"0")}</span><div><strong>{row.product!.name}</strong><small>{row.quantity} {row.product!.unit} sold</small></div><b>{[...row.revenue].map(([code,amount]) => money(amount,code)).join(" · ")}</b></div>)}</div> : <p className="dashboard-empty-note">Product-linked sales will appear here as transactions are recorded.</p>; })()}</section>}
+          {visibleWidgets.payments && <section className="panel dashboard-widget"><div className="panel-title"><div><span className="eyebrow">PAYMENT MIX</span><h2>Sales by method</h2></div><CreditCard/></div>{(() => { const totals = new Map<string, number>(); sales.filter(entry => entry.paymentStatus !== "credit").forEach(entry => { const method = entry.paymentMethod || "Unspecified"; totals.set(method, (totals.get(method) ?? 0) + entry.amountMinor); }); const rows = [...totals.entries()].sort((left,right) => right[1]-left[1]); const total = rows.reduce((sum,row)=>sum+row[1],0); return rows.length ? <div className="payment-mix-list">{rows.slice(0,5).map(([method,amount])=><div className="payment-mix-row" key={method}><div><span>{method}</span><strong>{total ? (amount/total*100).toFixed(1) : "0.0"}%</strong></div><div className="payment-mix-track"><span style={{width:(total ? amount/total*100 : 0)+"%"}}/></div></div>)}</div> : <p className="dashboard-empty-note">Payment methods will be summarised after sales are recorded.</p>; })()}</section>}
+          {visibleWidgets.stock && <section className="panel dashboard-widget"><div className="panel-title"><div><span className="eyebrow">STOCK CONTROL</span><h2>Items needing attention</h2></div><Boxes/></div>{!lowStock.length ? <p className="dashboard-empty-note">No products are currently below their reorder thresholds.</p> : <div className="dashboard-rank-list">{lowStock.slice(0,5).map(product=><div className="dashboard-rank-row" key={product.id}><span>!</span><div><strong>{product.name}</strong><small>{product.sku || "No SKU"}</small></div><b>{product.quantity} {product.unit}</b></div>)}</div>}<button className="text-action" type="button" onClick={()=>setSection("inventory")}>Manage inventory</button></section>}
         </aside>
       </div>}
       {section === "sales" && <section className="panel form-panel"><div className="panel-title"><div><span className="eyebrow">TRANSACTION ENTRY</span><h2>New sale</h2></div><ShoppingBag/></div><form className="record-form" onSubmit={recordSale}>
