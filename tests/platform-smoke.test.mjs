@@ -65,3 +65,10 @@ test("workspace exposes notification and diagnostics pages", async () => {
   assert.match(app, /<DiagnosticsPanel\/>/);
   assert.match(app, /notifications: "Notifications and automation"/);
 });
+
+test("large workspace modules are lazy-loaded", async () => {
+  const app = await read("../src/App.tsx");
+  assert.match(app, /lazy\(\(\) => import\("\.\/Reports"\)\)/);
+  assert.match(app, /lazy\(\(\) => import\("\.\/Inventory"\)\)/);
+  assert.match(app, /<Suspense fallback=\{pageFallback\}>/);
+});
