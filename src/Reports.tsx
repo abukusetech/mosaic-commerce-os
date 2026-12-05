@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Download, ChartNoAxesCombined, FileSpreadsheet } from "lucide-react";
-import { db, type LocalEntry } from "./lib/db";
+import { db } from "./lib/db";
 import { money, dateLabel } from "./lib/format";
 import { useBusiness } from "./AuthGate";
 
