@@ -200,12 +200,12 @@ function Workspace() {
   const importRef = useRef<HTMLInputElement>(null);
   useEffect(() => { setSaleCurrency(defaultCurrency); setExpenseCurrency(defaultCurrency); setProductCurrency(defaultCurrency); setPaymentCurrency(defaultCurrency); setCurrencyDraft(enabledCurrencies); setDefaultCurrencyDraft(defaultCurrency); }, [defaultCurrency, enabledCurrencies]);
 
-  const entries = useLiveQuery(() => db.entries.where("businessId").equals(businessId).reverse().sortBy("createdAt"), [businessId], []);
+  const entries = useLiveQuery(() => db.entries.where("businessId").equals(businessId).toArray().then(rows => rows.sort((a,b) => b.createdAt.localeCompare(a.createdAt))), [businessId], []);
   const products = useLiveQuery(() => db.products.where("businessId").equals(businessId).sortBy("name"), [businessId], []);
   const customers = useLiveQuery(() => db.customers.where("businessId").equals(businessId).sortBy("name"), [businessId], []);
   const supplierRows = useLiveQuery(() => db.suppliers.where("businessId").equals(businessId).sortBy("name"), [businessId], []);
-  const purchaseOrderRows = useLiveQuery(() => db.purchaseOrders.where("businessId").equals(businessId).reverse().sortBy("createdAt"), [businessId], []);
-  const movementRows = useLiveQuery(() => db.inventoryMovements.where("businessId").equals(businessId).reverse().sortBy("occurredAt"), [businessId], []);
+  const purchaseOrderRows = useLiveQuery(() => db.purchaseOrders.where("businessId").equals(businessId).toArray().then(rows => rows.sort((a,b) => b.createdAt.localeCompare(a.createdAt))), [businessId], []);
+  const movementRows = useLiveQuery(() => db.inventoryMovements.where("businessId").equals(businessId).toArray().then(rows => rows.sort((a,b) => b.occurredAt.localeCompare(a.occurredAt))), [businessId], []);
   const primaryBranchId = branches.find(branch=>branch.is_primary)?.id ?? branches[0]?.id ?? "";
   const branchScope = selectedBranchId === "all" ? "" : selectedBranchId;
   const inBranch = <T extends {branchId?:string}>(rows:T[]) => branchScope ? rows.filter(row=>(row.branchId ?? primaryBranchId)===branchScope) : rows;
