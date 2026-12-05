@@ -151,7 +151,7 @@ function SalesChart({ entries, currency }: { entries: LocalEntry[]; currency: st
 type Section = "overview" | "status" | "sales" | "salesdesk" | "returns" | "inventory" | "procurement" | "reports" | "intelligence" | "team" | "customers" | "records" | "finance" | "expenses" | "ledger" | "data" | "settings";
 
 function Workspace() {
-  const { businessId, businessName, defaultCurrency, enabledCurrencies, role, branches, createBranch, activeBranchId, setActiveBranchId } = useBusiness();
+  const { businessId, businessName, defaultCurrency, enabledCurrencies, role, canApproveTransactions, branches, createBranch, activeBranchId, setActiveBranchId } = useBusiness();
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState("");
   const [addingBranch, setAddingBranch] = useState(false);
@@ -784,7 +784,7 @@ function Workspace() {
           <button className="button button-primary" type="submit" disabled={!selectedReturnSale || remainingReturnAmount <= 0}>Record return</button>
         </form>}
       </section>}
-      {section === "procurement" && <><Procurement/><ProcurementPlus businessId={businessId} branchId={selectedBranchId} primaryBranchId={primaryBranchId} role={role} currencies={enabledCurrencies}/></>}
+      {section === "procurement" && <><Procurement/><ProcurementPlus businessId={businessId} branchId={selectedBranchId} primaryBranchId={primaryBranchId} role={role} canApproveTransactions={canApproveTransactions} currencies={enabledCurrencies}/></>}
       {section === "reports" && <Reports/>}
       {section === "finance" && <Finance/>}
       {section === "intelligence" && <Intelligence/>}
