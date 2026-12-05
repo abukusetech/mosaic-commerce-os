@@ -262,6 +262,7 @@ function Workspace() {
   const dashboardRecords = useMemo(() => records.filter(entry => { const time = new Date(entry.createdAt).getTime(); return time >= dashboardBounds.start.getTime() && time < dashboardBounds.end.getTime(); }), [records,dashboardBounds]);
   const dashboardSales = dashboardRecords.filter(entry => entry.kind === "sale");
   const dashboardRefunds = dashboardRecords.filter(entry => entry.kind === "refund");
+  const dashboardSupplierPayments = dashboardRecords.filter(entry => entry.kind === "supplier_payment");
   const dashboardExpenses = dashboardRecords.filter(entry => entry.kind === "expense");
   const previousDashboardRecords = useMemo(() => {
     const duration = dashboardBounds.end.getTime()-dashboardBounds.start.getTime();
@@ -584,12 +585,13 @@ function Workspace() {
             <div className="metric"><span>Sales · {dashboardPeriodLabel}</span><strong>{formatCurrencyTotals(dashboardSales)}</strong><small>{dashboardSales.length} transactions · {comparisonFor("sale")}</small></div>
             <div className="metric"><span>Expenses · {dashboardPeriodLabel}</span><strong>{formatCurrencyTotals(dashboardExpenses)}</strong><small>{dashboardExpenses.length} expenses · {comparisonFor("expense")}</small></div>
             <div className="metric"><span>Sales returns · {dashboardPeriodLabel}</span><strong>{formatCurrencyTotals(dashboardRefunds)}</strong><small>{dashboardRefunds.length} refunds recorded</small></div>
+            <div className="metric"><span>Supplier payments · {dashboardPeriodLabel}</span><strong>{formatCurrencyTotals(dashboardSupplierPayments)}</strong><small>{dashboardSupplierPayments.length} payments made</small></div>
             <div className="metric"><span>Customer balances due</span><strong>{people.length ? [...new Set(people.flatMap(person => [...customerBalances(records, person.id).keys()]))].map(code => money(people.reduce((sum, person) => sum + Math.max(0, customerBalances(records, person.id).get(code) ?? 0), 0), code)).join(" · ") || money(0, defaultCurrency) : money(0, defaultCurrency)}</strong><small>Current outstanding credit by currency</small></div>
           </div>
           <div className="metric-grid metric-grid-secondary">
             <div className="metric"><span>Products in catalogue</span><strong>{stock.length}</strong><small>{lowStock.length} at or below reorder level</small></div>
             <div className="metric"><span>Customer records</span><strong>{people.length}</strong><small>Saved customer profiles</small></div>
-            <div className="metric"><span>Net movement · {dashboardPeriodLabel}</span><strong>{formatNetTotals(dashboardSales, dashboardExpenses, dashboardRefunds)}</strong><small>Sales less expenses in selected period</small></div>
+            <div className="metric"><span>Net movement · {dashboardPeriodLabel}</span><strong>{formatNetTotals(dashboardSales, dashboardExpenses, dashboardRefunds, dashboardSupplierPayments)}</strong><small>Sales less expenses in selected period</small></div>
           </div>
           <SalesChart entries={records.filter(entry => entry.currency === defaultCurrency)} currency={defaultCurrency}/>
           {visibleWidgets.activity && <section className="panel activity-panel"><div className="panel-title"><div><span className="eyebrow">BUSINESS LEDGER</span><h2>Recent activity</h2></div><button className="text-action" onClick={() => setSection("ledger")}>View ledger</button></div>{!dashboardRecords.length ? <div className="empty-state"><div className="empty-icon"><ShoppingBag/></div><h3>No activity in this period</h3><p>Try a wider date range or record a new business transaction.</p><button className="button button-primary" onClick={() => setSection("sales")}><Plus size={16}/> Record a sale</button></div> : <EntryRows entries={dashboardRecords.slice(0, 6)} customers={people} onEdit={beginEditEntry} onDelete={role === "staff" ? undefined : deleteEntry} onReceipt={printReceipt}/>}</section>}
@@ -680,18 +682,19 @@ function customerCreditSales(entries: LocalEntry[], customerId: string) {
   }).filter(item => item.remainingMinor > 0);
 }
 function EntryRows({ entries, customers, onEdit, onDelete, onReceipt }: { entries: LocalEntry[]; customers: Customer[]; onEdit: (entry: LocalEntry) => void; onDelete?: (entry: LocalEntry) => void; onReceipt: (entry: LocalEntry) => void }) {
-  return <div className="entry-list">{entries.map(entry => { const customer = customers.find(person => person.id === entry.customerId); return <div className="entry-row" key={entry.id}><span className="entry-icon">{entry.kind === "sale" ? <ShoppingBag/> : entry.kind === "refund" ? <Undo2/> : entry.kind === "expense" ? <Wallet/> : entry.kind === "payment" ? <CreditCard/> : <Activity/>}</span><div className="entry-main"><strong>{entry.description}</strong><small>{dateLabel(entry.createdAt)}{customer ? " · " + customer.name : ""}{entry.paymentMethod ? " · " + entry.paymentMethod : ""}{entry.paymentStatus === "credit" ? " · On credit" : ""}</small></div><strong className={entry.kind === "expense" ? "entry-amount expense-amount" : "entry-amount"}>{entry.kind === "expense" || entry.kind === "refund" ? "−" : entry.kind === "payment" ? "+" : ""}{money(entry.amountMinor, entry.currency)}</strong><div className="entry-actions">{entry.kind === "sale" && <button className="icon-action" type="button" aria-label={"Print receipt for "+entry.description} onClick={() => onReceipt(entry)}><Printer size={14}/></button>}{entry.kind !== "sale" && entry.kind !== "refund" && <button className="icon-action" type="button" aria-label={"Edit "+entry.description} onClick={() => onEdit(entry)}><Pencil size={14}/></button>}{onDelete && <button className="icon-action" type="button" aria-label={"Delete "+entry.description} onClick={() => onDelete(entry)}><Trash2 size={14}/></button>}</div></div>; })}</div>;
+  return <div className="entry-list">{entries.map(entry => { const customer = customers.find(person => person.id === entry.customerId); return <div className="entry-row" key={entry.id}><span className="entry-icon">{entry.kind === "sale" ? <ShoppingBag/> : entry.kind === "refund" ? <Undo2/> : entry.kind === "expense" || entry.kind === "supplier_payment" ? <Wallet/> : entry.kind === "payment" ? <CreditCard/> : <Activity/>}</span><div className="entry-main"><strong>{entry.description}</strong><small>{dateLabel(entry.createdAt)}{customer ? " · " + customer.name : ""}{entry.paymentMethod ? " · " + entry.paymentMethod : ""}{entry.paymentStatus === "credit" ? " · On credit" : ""}</small></div><strong className={entry.kind === "expense" ? "entry-amount expense-amount" : "entry-amount"}>{entry.kind === "expense" || entry.kind === "refund" || entry.kind === "supplier_payment" ? "−" : entry.kind === "payment" ? "+" : ""}{money(entry.amountMinor, entry.currency)}</strong><div className="entry-actions">{entry.kind === "sale" && <button className="icon-action" type="button" aria-label={"Print receipt for "+entry.description} onClick={() => onReceipt(entry)}><Printer size={14}/></button>}{entry.kind !== "sale" && entry.kind !== "refund" && <button className="icon-action" type="button" aria-label={"Edit "+entry.description} onClick={() => onEdit(entry)}><Pencil size={14}/></button>}{onDelete && <button className="icon-action" type="button" aria-label={"Delete "+entry.description} onClick={() => onDelete(entry)}><Trash2 size={14}/></button>}</div></div>; })}</div>;
 }
 function formatCurrencyTotals(entries: LocalEntry[]) {
   const totals = new Map<string, number>();
   for (const entry of entries) totals.set(entry.currency, (totals.get(entry.currency) ?? 0) + entry.amountMinor);
   return [...totals.entries()].filter(([, amount]) => amount !== 0).map(([code, amount]) => money(amount, code)).join(" · ") || "—";
 }
-function formatNetTotals(sales: LocalEntry[], expenses: LocalEntry[], refunds: LocalEntry[] = []) {
+function formatNetTotals(sales: LocalEntry[], expenses: LocalEntry[], refunds: LocalEntry[] = [], supplierPayments: LocalEntry[] = []) {
   const totals = new Map<string, number>();
   for (const entry of sales) totals.set(entry.currency, (totals.get(entry.currency) ?? 0) + entry.amountMinor);
   for (const entry of expenses) totals.set(entry.currency, (totals.get(entry.currency) ?? 0) - entry.amountMinor);
   for (const entry of refunds) totals.set(entry.currency, (totals.get(entry.currency) ?? 0) - entry.amountMinor);
+  for (const entry of supplierPayments) totals.set(entry.currency, (totals.get(entry.currency) ?? 0) - entry.amountMinor);
   return [...totals.entries()].map(([code, amount]) => money(amount, code)).join(" · ") || "—";
 }
 function Empty({ text }: { text: string }) { return <div className="empty-state compact-empty"><p>{text}</p></div>; }
