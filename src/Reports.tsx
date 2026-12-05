@@ -63,7 +63,7 @@ export default function Reports() {
       ["Date", "Record type", "Description", "Currency", "Amount", "Payment method", "Payment status"],
       ...filtered.map(entry => [new Date(entry.createdAt).toISOString(), entry.kind, entry.description, entry.currency, (entry.amountMinor / 100).toFixed(2), entry.paymentMethod ?? "", entry.paymentStatus ?? ""])
     ];
-    const content = rows.map(row => row.map(value => csvCell(value ?? "")).join(",")).join("\r\n");
+    const content = rows.map(row => row.map(value => csvCell(value ?? "")).join(",")).join(String.fromCharCode(13, 10));
     const blob = new Blob([content], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
