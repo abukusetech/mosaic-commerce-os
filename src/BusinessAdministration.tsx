@@ -1,0 +1,160 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { useBusiness } from "./AuthGate";
+import { supabase } from "./lib/supabase";
+import { Building2, Coins, GitBranch, Save, Plus, Trash2, Pencil, RefreshCw } from "lucide-react";
+
+type BusinessProfile = {
+  name:string; address:string; contact_email:string; contact_phone:string; tax_identifier:string;
+  logo_url:string; receipt_footer:string; receipt_prefix:string; invoice_prefix:string;
+  locale:string; timezone:string; date_format:string; number_format:string; default_tax_rate_basis_points:number;
+};
+type ExchangeRate = {id:string;base_currency:string;quote_currency:string;rate:number;effective_at:string;source:string;note:string};
+const currencyChoices=["KES","USD","EUR","GBP","NGN","GHS","UGX","TZS","ZAR","RWF","ETB","INR","AED","CAD","AUD","JPY","CNY","CHF"];
+const emptyProfile:BusinessProfile={name:"",address:"",contact_email:"",contact_phone:"",tax_identifier:"",logo_url:"",receipt_footer:"",receipt_prefix:"RCP-",invoice_prefix:"INV-",locale:"en-KE",timezone:"Africa/Nairobi",date_format:"dd/MM/yyyy",number_format:"en-KE",default_tax_rate_basis_points:0};
+const inputDate=()=>new Date().toISOString().slice(0,16);
+
+export default function BusinessAdministration(){
+ const {businessId,businessName,defaultCurrency,enabledCurrencies,saveCurrencySettings,branches,createBranch,role}=useBusiness();
+ const [profile,setProfile]=useState<BusinessProfile>({...emptyProfile,name:businessName});
+ const [currencyDraft,setCurrencyDraft]=useState(enabledCurrencies);
+ const [defaultDraft,setDefaultDraft]=useState(defaultCurrency);
+ const [addCurrency,setAddCurrency]=useState("KES");
+ const [rates,setRates]=useState<ExchangeRate[]>([]);
+ const [base,setBase]=useState(defaultCurrency);
+ const [quote,setQuote]=useState(enabledCurrencies.find(c=>c!==defaultCurrency)??"USD");
+ const [rate,setRate]=useState("");
+ const [effectiveAt,setEffectiveAt]=useState(inputDate());
+ const [rateNote,setRateNote]=useState("");
+ const [branchName,setBranchName]=useState("");
+ const [branchCode,setBranchCode]=useState("");
+ const [editingBranch,setEditingBranch]=useState("");
+ const [branchDraft,setBranchDraft]=useState({name:"",code:""});
+ const [busy,setBusy]=useState(false);
+ const [message,setMessage]=useState("");
+ const [error,setError]=useState("");
+ const canManage=role==="owner"||role==="admin";
+ const setField=<K extends keyof BusinessProfile>(key:K,value:BusinessProfile[K])=>setProfile(current=>({...current,[key]:value}));
+
+ async function load(){
+  if(!supabase)return;
+  setError("");
+  const [{data:business,error:businessError},{data:rateRows,error:rateError}]=await Promise.all([
+   supabase.from("businesses").select("name,address,contact_email,contact_phone,tax_identifier,logo_url,receipt_footer,receipt_prefix,invoice_prefix,locale,timezone,date_format,number_format,default_tax_rate_basis_points").eq("id",businessId).single(),
+   supabase.from("business_exchange_rates").select("id,base_currency,quote_currency,rate,effective_at,source,note").eq("business_id",businessId).order("effective_at",{ascending:false}).limit(100)
+  ]);
+  if(businessError)throw businessError;
+  if(rateError)throw rateError;
+  setProfile({...emptyProfile,...business,default_tax_rate_basis_points:Number(business.default_tax_rate_basis_points??0)});
+  setRates((rateRows??[]) as ExchangeRate[]);
+ }
+ useEffect(()=>{void load().catch(e=>setError(e instanceof Error?e.message:"Could not load business settings."));},[businessId]);
+ useEffect(()=>{setCurrencyDraft(enabledCurrencies);setDefaultDraft(defaultCurrency);setBase(defaultCurrency);},[enabledCurrencies,defaultCurrency]);
+
+ async function saveProfile(event:FormEvent){
+  event.preventDefault();if(!supabase||!canManage)return;
+  if(!profile.name.trim())return setError("Business name is required.");
+  setBusy(true);setError("");setMessage("");
+  const {error:saveError}=await supabase.from("businesses").update({
+   name:profile.name.trim(),address:profile.address.trim(),contact_email:profile.contact_email.trim(),
+   contact_phone:profile.contact_phone.trim(),tax_identifier:profile.tax_identifier.trim(),logo_url:profile.logo_url.trim(),
+   receipt_footer:profile.receipt_footer.trim(),receipt_prefix:profile.receipt_prefix.trim(),invoice_prefix:profile.invoice_prefix.trim(),
+   locale:profile.locale,timezone:profile.timezone,date_format:profile.date_format,number_format:profile.number_format,
+   default_tax_rate_basis_points:Math.round(Number(profile.default_tax_rate_basis_points)||0)
+  }).eq("id",businessId);
+  if(saveError)setError(saveError.message);else setMessage("Business profile and document settings saved.");
+  setBusy(false);
+ }
+ async function saveCurrencies(){
+  setBusy(true);setError("");setMessage("");
+  try{await saveCurrencySettings(defaultDraft,currencyDraft);setMessage("Currency preferences saved.");}
+  catch(e){setError(e instanceof Error?e.message:"Could not save currencies.");}
+  finally{setBusy(false);}
+ }
+ async function addRate(event:FormEvent){
+  event.preventDefault();if(!supabase||!canManage)return;
+  const value=Number(rate);
+  if(!Number.isFinite(value)||value<=0)return setError("Enter an exchange rate greater than zero.");
+  if(base===quote)return setError("Choose two different currencies.");
+  setBusy(true);setError("");setMessage("");
+  const {data:{user}}=await supabase.auth.getUser();
+  const {error:insertError}=await supabase.from("business_exchange_rates").insert({business_id:businessId,base_currency:base,quote_currency:quote,rate:value,effective_at:new Date(effectiveAt).toISOString(),source:"manual",note:rateNote.trim(),created_by:user?.id??null});
+  if(insertError)setError(insertError.message);else{setRate("");setRateNote("");setMessage("Exchange rate added to history.");await load();}
+  setBusy(false);
+ }
+ async function deleteRate(item:ExchangeRate){
+  if(!supabase||!canManage||!window.confirm("Delete this exchange-rate record? Historical records using this rate will not be recalculated."))return;
+  setBusy(true);const {error:deleteError}=await supabase.from("business_exchange_rates").delete().eq("business_id",businessId).eq("id",item.id);
+  if(deleteError)setError(deleteError.message);else{setRates(rows=>rows.filter(row=>row.id!==item.id));setMessage("Exchange-rate record deleted.");}
+  setBusy(false);
+ }
+ async function saveBranch(event:FormEvent){
+  event.preventDefault();if(!supabase||role!=="owner")return;
+  setBusy(true);setError("");setMessage("");
+  const {error:updateError}=await supabase.from("business_branches").update({name:branchDraft.name.trim(),code:branchDraft.code.trim().toUpperCase()}).eq("business_id",businessId).eq("id",editingBranch);
+  if(updateError)setError(updateError.message);else{setEditingBranch("");setMessage("Branch updated. Refresh the workspace to reload branch labels.");}
+  setBusy(false);
+ }
+ async function removeBranch(id:string){
+  if(!supabase||role!=="owner")return;
+  if(!window.confirm("Delete this branch? Existing records will be retained and detached from the branch."))return;
+  setBusy(true);const {error:deleteError}=await supabase.from("business_branches").delete().eq("business_id",businessId).eq("id",id).eq("is_primary",false);
+  if(deleteError)setError(deleteError.message);else setMessage("Branch deleted. Existing records were not deleted.");
+  setBusy(false);
+ }
+ async function addBranch(event:FormEvent){
+  event.preventDefault();setBusy(true);setError("");setMessage("");
+  try{await createBranch(branchName,branchCode);setBranchName("");setBranchCode("");setMessage("Branch created.");}
+  catch(e){setError(e instanceof Error?e.message:"Could not create branch.");}
+  finally{setBusy(false);}
+ }
+
+ return <div className="administration-page">
+  <section className="panel">
+   <div className="panel-title"><div><span className="eyebrow">BUSINESS IDENTITY</span><h2>Business profile</h2></div><Building2/></div>
+   <form className="record-form" onSubmit={saveProfile}>
+    <label>Business name<input required maxLength={160} value={profile.name} onChange={e=>setField("name",e.target.value)}/></label>
+    <label>Business address<textarea rows={2} value={profile.address} onChange={e=>setField("address",e.target.value)}/></label>
+    <div className="form-grid"><label>Business email<input type="email" value={profile.contact_email} onChange={e=>setField("contact_email",e.target.value)}/></label><label>Business phone<input value={profile.contact_phone} onChange={e=>setField("contact_phone",e.target.value)}/></label></div>
+    <div className="form-grid"><label>Tax identification number<input value={profile.tax_identifier} onChange={e=>setField("tax_identifier",e.target.value)}/></label><label>Logo URL<input type="url" value={profile.logo_url} onChange={e=>setField("logo_url",e.target.value)} placeholder="https://…"/></label></div>
+    <button className="button button-primary" disabled={busy||!canManage}><Save size={15}/> Save business profile</button>
+   </form>
+  </section>
+  <section className="panel">
+   <div className="panel-title"><div><span className="eyebrow">DOCUMENT CONTROL</span><h2>Receipts, invoices and regional formats</h2></div></div>
+   <form className="record-form" onSubmit={saveProfile}>
+    <div className="form-grid"><label>Receipt reference prefix<input value={profile.receipt_prefix} onChange={e=>setField("receipt_prefix",e.target.value)}/></label><label>Invoice reference prefix<input value={profile.invoice_prefix} onChange={e=>setField("invoice_prefix",e.target.value)}/></label></div>
+    <label>Receipt footer<textarea rows={2} value={profile.receipt_footer} onChange={e=>setField("receipt_footer",e.target.value)} placeholder="Thank you for your business."/></label>
+    <div className="form-grid"><label>Default tax rate (%)<input type="number" min="0" max="100" step="0.01" value={profile.default_tax_rate_basis_points/100} onChange={e=>setField("default_tax_rate_basis_points",Math.round(Number(e.target.value||0)*100))}/></label><label>Timezone<input value={profile.timezone} onChange={e=>setField("timezone",e.target.value)}/></label></div>
+    <div className="form-grid"><label>Locale<select value={profile.locale} onChange={e=>setField("locale",e.target.value)}><option value="en-KE">English (Kenya)</option><option value="en-US">English (United States)</option><option value="en-GB">English (United Kingdom)</option><option value="fr-FR">French (France)</option><option value="sw-KE">Kiswahili (Kenya)</option></select></label><label>Date format<select value={profile.date_format} onChange={e=>setField("date_format",e.target.value)}><option>dd/MM/yyyy</option><option>MM/dd/yyyy</option><option>yyyy-MM-dd</option></select></label></div>
+    <label>Number format<select value={profile.number_format} onChange={e=>setField("number_format",e.target.value)}><option value="en-KE">1,234.56 · Kenya</option><option value="en-US">1,234.56 · US</option><option value="de-DE">1.234,56 · Germany</option><option value="fr-FR">1 234,56 · France</option></select></label>
+    <button className="button button-primary" disabled={busy||!canManage}><Save size={15}/> Save document settings</button>
+   </form>
+  </section>
+  <section className="panel">
+   <div className="panel-title"><div><span className="eyebrow">CURRENCY CONTROL</span><h2>Enabled business currencies</h2></div><Coins/></div>
+   <div className="record-form"><label>Default currency<select value={defaultDraft} onChange={e=>setDefaultDraft(e.target.value)}>{currencyDraft.map(code=><option key={code}>{code}</option>)}</select></label>
+    <div className="form-grid"><label>Add currency<select value={addCurrency} onChange={e=>setAddCurrency(e.target.value)}>{currencyChoices.map(code=><option key={code} disabled={currencyDraft.includes(code)}>{code}</option>)}</select></label><button className="button button-outline" type="button" disabled={currencyDraft.includes(addCurrency)||currencyDraft.length>=18} onClick={()=>setCurrencyDraft(rows=>[...rows,addCurrency])}>Add currency</button></div>
+    <div className="data-list">{currencyDraft.map(code=><div className="data-row" key={code}><div><strong>{code}{code===defaultDraft?" · Default":""}</strong><small>New records can use this currency</small></div>{code!==defaultDraft&&<button className="icon-action" type="button" aria-label={"Remove "+code} onClick={()=>setCurrencyDraft(rows=>rows.filter(item=>item!==code))}><Trash2 size={15}/></button>}</div>)}</div>
+    <button className="button button-primary" type="button" disabled={busy||!canManage||!currencyDraft.length||!currencyDraft.includes(defaultDraft)} onClick={()=>void saveCurrencies()}>Save currency preferences</button>
+   </div>
+  </section>
+  <section className="panel">
+   <div className="panel-title"><div><span className="eyebrow">FOREIGN EXCHANGE</span><h2>Exchange rates and history</h2></div><RefreshCw/></div>
+   <p className="muted">Rates are stored with their effective date. Adding a new rate preserves previous history; it does not rewrite old sales, expenses or account balances.</p>
+   <form className="record-form" onSubmit={addRate}>
+    <div className="form-grid"><label>Base currency<select value={base} onChange={e=>setBase(e.target.value)}>{currencyDraft.map(code=><option key={code}>{code}</option>)}</select></label><label>Quote currency<select value={quote} onChange={e=>setQuote(e.target.value)}>{currencyDraft.filter(code=>code!==base).map(code=><option key={code}>{code}</option>)}</select></label></div>
+    <div className="form-grid"><label>Rate<input required type="number" min="0.0000000001" step="any" value={rate} onChange={e=>setRate(e.target.value)} placeholder="1.0000"/></label><label>Effective from<input required type="datetime-local" value={effectiveAt} onChange={e=>setEffectiveAt(e.target.value)}/></label></div>
+    <label>Source or note<input value={rateNote} onChange={e=>setRateNote(e.target.value)} placeholder="Manual rate / bank quote / provider"/></label>
+    <button className="button button-primary" disabled={busy||!canManage||currencyDraft.length<2}><Plus size={15}/> Add exchange rate</button>
+   </form>
+   <div className="data-list"><strong>Rate history</strong>{rates.length?rates.map(item=><div className="data-row" key={item.id}><div><strong>1 {item.base_currency.trim()} = {Number(item.rate).toLocaleString(undefined,{maximumFractionDigits:8})} {item.quote_currency.trim()}</strong><small>{new Date(item.effective_at).toLocaleString()} · {item.note||item.source}</small></div>{canManage&&<button className="icon-action" type="button" disabled={busy} aria-label="Delete exchange rate" onClick={()=>void deleteRate(item)}><Trash2 size={15}/></button>}</div>):<p className="muted">No exchange rates have been recorded yet.</p>}</div>
+  </section>
+  <section className="panel">
+   <div className="panel-title"><div><span className="eyebrow">BRANCH ADMINISTRATION</span><h2>Business branches</h2></div><GitBranch/></div>
+   <div className="data-list">{branches.map(item=><div className="data-row" key={item.id}>{editingBranch===item.id?<form className="branch-inline-form" onSubmit={saveBranch}><input aria-label="Branch name" required value={branchDraft.name} onChange={e=>setBranchDraft(v=>({...v,name:e.target.value}))}/><input aria-label="Branch code" required value={branchDraft.code} onChange={e=>setBranchDraft(v=>({...v,code:e.target.value}))}/><button className="button button-primary" disabled={busy}>Save</button></form>:<><div><strong>{item.name}{item.is_primary?" · Primary":""}</strong><small>{item.code}</small></div>{role==="owner"&&!item.is_primary&&<div className="data-row-end"><button className="icon-action" type="button" aria-label="Edit branch" onClick={()=>{setEditingBranch(item.id);setBranchDraft({name:item.name,code:item.code});}}><Pencil size={15}/></button><button className="icon-action" type="button" aria-label="Delete branch" disabled={busy} onClick={()=>void removeBranch(item.id)}><Trash2 size={15}/></button></div>}</>}</div>)}</div>
+   {canManage&&<form className="record-form branch-create-form" onSubmit={addBranch}><div className="form-grid"><label>New branch name<input required value={branchName} onChange={e=>setBranchName(e.target.value)}/></label><label>Branch code<input required maxLength={12} value={branchCode} onChange={e=>setBranchCode(e.target.value.toUpperCase())}/></label></div><button className="button button-outline" disabled={busy}><Plus size={15}/> Add branch</button></form>}
+  </section>
+  {message&&<p className="auth-message" role="status">{message}</p>}{error&&<p className="form-error" role="alert">{error}</p>}
+  <aside className="backup-notice"><strong>Important data handling</strong><p>Changing the default currency never converts historical records. Exchange-rate history is retained separately. Branch deletion detaches existing records instead of deleting them. Subscription billing and direct logo-file uploads require separate provider setup and are not activated by these settings.</p></aside>
+ </div>;
+}
