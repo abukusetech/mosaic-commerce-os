@@ -8,7 +8,7 @@ const makeId = () => crypto.randomUUID();
 
 export default function CustomerCRM({ businessId, branchId, primaryBranchId, currencies }: { businessId:string; branchId:string; primaryBranchId:string; currencies:string[] }) {
   const [tab,setTab]=useState<"directory"|"groups"|"loyalty"|"pricing"|"communications">("directory");
-  const [selectedCustomer,setSelectedCustomer]=useState("");
+  const [selectedCustomer,setSelectedCustomer]=useState(""); const [groupDraft,setGroupDraft]=useState("");
   const [name,setName]=useState(""); const [phone,setPhone]=useState(""); const [email,setEmail]=useState(""); const [address,setAddress]=useState(""); const [birthday,setBirthday]=useState(""); const [notes,setNotes]=useState(""); const [groupId,setGroupId]=useState("");
   const [groupName,setGroupName]=useState(""); const [groupDescription,setGroupDescription]=useState(""); const [groupDiscount,setGroupDiscount]=useState("0");
   const [interactionChannel,setInteractionChannel]=useState<CustomerInteraction["channel"]>("phone"); const [interactionDirection,setInteractionDirection]=useState<CustomerInteraction["direction"]>("outbound"); const [interactionSubject,setInteractionSubject]=useState(""); const [interactionNotes,setInteractionNotes]=useState("");
@@ -33,7 +33,7 @@ export default function CustomerCRM({ businessId, branchId, primaryBranchId, cur
   const pointsBalance=(customerId:string)=>scopedLoyalty.filter(row=>row.customerId===customerId).reduce((sum,row)=>sum+(row.type==="redeemed"?-row.points:row.points),0);
   const spend=(customerId:string)=> (entries??[]).filter(row=>row.customerId===customerId&&row.kind==="sale").reduce((sum,row)=>sum+row.amountMinor,0);
   const customerCount=people.length;
-  const totalSpend=people.reduce((sum,person)=>sum+spend(person.id),0);
+  const spendByCurrency=new Map<string,number>(); for(const entry of (entries??[]).filter(row=>row.kind==="sale"&&people.some(person=>person.id===row.customerId)))spendByCurrency.set(entry.currency,(spendByCurrency.get(entry.currency)??0)+entry.amountMinor); const totalSpendLabel=[...spendByCurrency].map(([code,value])=>money(value,code)).join(" · ")||"—";
   const interactionsFor=(customerId:string)=>scopedInteractions.filter(row=>row.customerId===customerId).sort((a,b)=>b.occurredAt.localeCompare(a.occurredAt));
   const clear=()=>{setError("");setMessage("");};
   async function saveCustomer(event:FormEvent){
@@ -56,6 +56,7 @@ export default function CustomerCRM({ businessId, branchId, primaryBranchId, cur
     const row:CustomerInteraction={id:makeId(),businessId,branchId:branchId==="all"?(primaryBranchId||undefined):(branchId||undefined),customerId:selectedCustomer,channel:interactionChannel,direction:interactionDirection,subject:interactionSubject.trim(),notes:interactionNotes.trim(),occurredAt:new Date().toISOString(),syncStatus:"local"};
     await db.customerInteractions.add(row);setInteractionSubject("");setInteractionNotes("");setMessage("Customer communication saved to history.");
   }
+  async function assignGroup(){if(!active)return;await db.customers.update(active.id,{groupId:groupDraft||undefined,updatedAt:new Date().toISOString(),syncStatus:"local"});setMessage("Customer group updated.");}
   async function savePoints(event:FormEvent){
     event.preventDefault();clear();const value=Number(points);
     if(!selectedCustomer)return setError("Select a customer first.");
@@ -63,7 +64,7 @@ export default function CustomerCRM({ businessId, branchId, primaryBranchId, cur
     const balance=pointsBalance(selectedCustomer);
     if(pointsType==="redeemed"&&value>balance)return setError("The customer only has "+balance+" available points.");
     const row:LoyaltyTransaction={id:makeId(),businessId,branchId:branchId==="all"?(primaryBranchId||undefined):(branchId||undefined),customerId:selectedCustomer,type:pointsType,points:value,description:pointsDescription.trim()||(pointsType==="earned"?"Manual points award":pointsType==="redeemed"?"Reward redemption":"Points adjustment"),createdAt:new Date().toISOString(),syncStatus:"local"};
-    await db.loyaltyTransactions.add(row);setPoints("1");setPointsDescription("");setMessage("Loyalty points transaction recorded.");
+    await db.loyaltyTransactions.add(row);await db.customers.update(selectedCustomer,{loyaltyPoints:balance+(pointsType==="redeemed"?-value:value),updatedAt:new Date().toISOString(),syncStatus:"local"});setPoints("1");setPointsDescription("");setMessage("Loyalty points transaction recorded.");
   }
   async function savePrice(event:FormEvent){
     event.preventDefault();clear();const value=Number(priceAmount);
@@ -82,7 +83,7 @@ export default function CustomerCRM({ businessId, branchId, primaryBranchId, cur
   const topCustomers=useMemo(()=>people.map(person=>({person,total:spend(person.id)})).sort((a,b)=>b.total-a.total).slice(0,5),[people,entries]);
   return <div className="crm-page">
     <section className="panel"><div className="panel-title"><div><span className="eyebrow">CUSTOMER RELATIONSHIPS</span><h2>Customer intelligence</h2></div><Users/></div>
-      <div className="analytics-summary"><div><small>Customer profiles</small><strong>{customerCount}</strong></div><div><small>Recorded sales value</small><strong>{money(totalSpend,currencies[0]??"KES")}</strong></div><div><small>Communication records</small><strong>{scopedInteractions.length}</strong></div><div><small>Active loyalty points</small><strong>{scopedLoyalty.reduce((sum,row)=>sum+(row.type==="redeemed"?-row.points:row.points),0)}</strong></div></div>
+      <div className="analytics-summary"><div><small>Customer profiles</small><strong>{customerCount}</strong></div><div><small>Recorded sales value</small><strong>{totalSpendLabel}</strong></div><div><small>Communication records</small><strong>{scopedInteractions.length}</strong></div><div><small>Active loyalty points</small><strong>{scopedLoyalty.reduce((sum,row)=>sum+(row.type==="redeemed"?-row.points:row.points),0)}</strong></div></div>
       <p className="muted">Customer records, purchase behaviour, credit activity, rewards and service history in one place.</p>
     </section>
     <div className="analytics-controls procurement-tabs">
@@ -140,6 +141,7 @@ export default function CustomerCRM({ businessId, branchId, primaryBranchId, cur
     </>}
     {active&&<section className="panel crm-customer-detail"><div className="panel-title"><div><span className="eyebrow">SELECTED CUSTOMER</span><h2>{active.name}</h2></div><button className="text-action" type="button" onClick={()=>setSelectedCustomer("")}>Close details</button></div>
       <div className="analytics-summary"><div><small>Recorded sales</small><strong>{money(selectedSpend,currencies[0]??"KES")}</strong></div><div><small>Loyalty balance</small><strong>{selectedPoints} points</strong></div><div><small>Communications</small><strong>{selectedInteractions.length}</strong></div><div><small>Group</small><strong>{groupFor(active.groupId)?.name??"Unassigned"}</strong></div></div>
+      <div className="form-grid"><label>Customer group<select value={groupDraft||active.groupId||""} onChange={e=>setGroupDraft(e.target.value)}><option value="">No group</option>{scopedGroups.map(group=><option key={group.id} value={group.id}>{group.name}</option>)}</select></label><button className="button button-outline" type="button" onClick={()=>void assignGroup()}>Update customer group</button></div>
       <h3>Customer account activity</h3>{(entries??[]).filter(row=>row.customerId===active.id).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,10).map(row=><div className="data-row" key={row.id}><span>{row.description}<small>{dateLabel(row.createdAt)} · {row.kind}</small></span><strong>{money(row.amountMinor,row.currency)}</strong></div>)}
       {selectedPrices.length>0&&<><h3>Special prices</h3>{selectedPrices.map(row=><div className="data-row" key={row.id}><span>{products?.find(product=>product.id===row.productId)?.name??"Product"}</span><strong>{money(row.unitPriceMinor,row.currency)}</strong></div>)}</>}
     </section>}
