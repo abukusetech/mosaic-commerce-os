@@ -114,7 +114,7 @@ function SalesChart({ entries, currency }: { entries: LocalEntry[]; currency: st
   </section>;
 }
 
-type Section = "overview" | "sales" | "inventory" | "procurement" | "reports" | "team" | "customers" | "expenses" | "ledger" | "data" | "settings";
+type Section = "overview" | "status" | "sales" | "inventory" | "procurement" | "reports" | "team" | "customers" | "expenses" | "ledger" | "data" | "settings";
 
 function Workspace() {
   const { businessId, businessName, defaultCurrency, enabledCurrencies, role, saveCurrencySettings } = useBusiness();
@@ -356,9 +356,9 @@ function Workspace() {
 
   const filteredEntries = useMemo(() => records.filter(entry => (entry.description + " " + (entry.paymentMethod ?? "")).toLowerCase().includes(query.toLowerCase())), [records, query]);
   const nav: { id: Section; label: string; icon: typeof LayoutDashboard }[] = [
-    { id: "overview", label: "Overview", icon: LayoutDashboard }, { id: "sales", label: "Sales", icon: ShoppingBag }, { id: "inventory", label: "Inventory", icon: Boxes }, { id: "procurement", label: "Procurement", icon: Truck }, { id: "reports", label: "Reports", icon: ChartNoAxesCombined }, { id: "team", label: "Team access", icon: Users }, { id: "customers", label: "Customers", icon: Users }, { id: "expenses", label: "Expenses", icon: Wallet }, { id: "ledger", label: "Ledger", icon: ReceiptText }, { id: "data", label: "Data & backup", icon: ShieldCheck }, ...(role === "owner" ? [{ id: "settings" as Section, label: "Business settings", icon: Wallet }] : [])
+    { id: "overview", label: "Overview", icon: LayoutDashboard }, { id: "status", label: "Platform status", icon: ShieldCheck }, { id: "sales", label: "Sales", icon: ShoppingBag }, { id: "inventory", label: "Inventory", icon: Boxes }, { id: "procurement", label: "Procurement", icon: Truck }, { id: "reports", label: "Reports", icon: ChartNoAxesCombined }, { id: "team", label: "Team access", icon: Users }, { id: "customers", label: "Customers", icon: Users }, { id: "expenses", label: "Expenses", icon: Wallet }, { id: "ledger", label: "Ledger", icon: ReceiptText }, { id: "data", label: "Data & backup", icon: ShieldCheck }, ...(role === "owner" ? [{ id: "settings" as Section, label: "Business settings", icon: Wallet }] : [])
   ];
-  const heading: Record<Section, string> = { overview: "Business overview", sales: "Record a sale", inventory: "Inventory", procurement: "Procurement & suppliers", reports: "Financial reports", team: "Team access & permissions", customers: "Customer accounts", expenses: "Record an expense", ledger: "Business ledger", data: "Data & backup", settings: "Business settings" };
+  const heading: Record<Section, string> = { overview: "Business overview", status: "Platform status", sales: "Record a sale", inventory: "Inventory", procurement: "Procurement & suppliers", reports: "Financial reports", team: "Team access & permissions", customers: "Customer accounts", expenses: "Record an expense", ledger: "Business ledger", data: "Data & backup", settings: "Business settings" };
 
   return <><Seo title={heading[section] + " | MOSAIC"} description="MOSAIC merchant operations and sales workspace."/><div className="app-shell">
     <aside className="sidebar"><Brand/><span className="side-label">MANAGEMENT</span>{nav.map(item => <button type="button" key={item.id} className={section === item.id ? "workspace-nav active" : "workspace-nav"} onClick={() => { setSection(item.id); setError(""); }}><item.icon/> {item.label}</button>)}<div className="sidebar-bottom"><Link to="/"><CircleHelp/> Platform information</Link><span className="sidebar-caption">MOSAIC / {FULL_NAME}</span></div></aside>
@@ -366,6 +366,39 @@ function Workspace() {
       <header className="workspace-header"><div><span className="eyebrow">{businessName.toUpperCase()} / MERCHANT OPERATIONS</span><h1>{heading[section]}</h1><p>{section === "overview" ? "A live view of the records entered in this business." : "Manage your business records in one place."}</p></div><div className="workspace-header-actions"><button className="button button-outline" type="button" onClick={() => void runSync()} disabled={syncing}><RefreshCw size={15}/>{syncing ? "Syncing…" : "Sync records"}</button>{section !== "overview" && <button className="button button-outline" onClick={() => setSection("overview")}>Overview</button>}</div></header>{syncMessage && <p className="sync-message" role="status">{syncMessage}</p>}
       {error && <div className="form-error" role="alert">{error}</div>}
       {editingEntry && <div className="entry-edit-backdrop"><section className="panel entry-edit-panel" role="dialog" aria-modal="true" aria-labelledby="edit-entry-title"><div className="panel-title"><div><span className="eyebrow">LEDGER CORRECTION</span><h2 id="edit-entry-title">Edit activity</h2></div><button className="icon-action" type="button" aria-label="Close editor" onClick={() => setEditingEntry(null)}>×</button></div><form className="record-form" onSubmit={saveEntryEdit}><label>Description<input required value={editDescription} onChange={event => setEditDescription(event.target.value)}/></label><div className="form-grid"><label>Amount<input required type="number" min="0" step="0.01" value={editAmount} onChange={event => setEditAmount(event.target.value)}/></label><label>Currency<select value={editCurrency} onChange={event => setEditCurrency(event.target.value)}>{[...new Set([...enabledCurrencies, editingEntry.currency])].map(code => <option key={code}>{code}</option>)}</select></label></div><div className="backup-actions"><button className="button button-primary" type="submit">Save changes</button><button className="button button-outline" type="button" onClick={() => setEditingEntry(null)}>Cancel</button></div></form></section></div>}
+      {section === "status" && <div className="platform-status-page">
+        <section className="panel platform-status-intro">
+          <span className="eyebrow">MOSAIC / WORKSPACE STATUS</span>
+          <h2>Platform capabilities and development</h2>
+          <p>A concise record of what is available in the merchant workspace, what is still being developed, and what is required before cloud features can be used fully.</p>
+          <button className="button button-outline" type="button" onClick={() => setSection("overview")}>Back to workspace overview</button>
+        </section>
+        <section className="panel platform-status-section">
+          <div className="panel-title"><div><span className="eyebrow">AVAILABLE IN THE WORKSPACE</span><h2>Built and available</h2></div></div>
+          <div className="platform-capability-list">
+            <article className="platform-capability"><span className="platform-capability-index">01</span><div><h3>Procurement</h3><p>Supplier directory and contact details, multi-item purchase orders, draft, ordered, received and cancelled statuses. Receiving an order updates inventory.</p></div></article>
+            <article className="platform-capability"><span className="platform-capability-index">02</span><div><h3>Advanced inventory</h3><p>Custom reorder thresholds, stock adjustments with reasons, movement history for opening stock, sales, purchases and adjustments, plus fractional quantities for weight- and volume-based products.</p></div></article>
+            <article className="platform-capability"><span className="platform-capability-index">03</span><div><h3>Financial reports</h3><p>Reporting periods for today, yesterday, this week, last week, this month and last month; sales, expenses, customer receipts and credit sales; daily sales analytics and CSV exports.</p></div></article>
+            <article className="platform-capability"><span className="platform-capability-index">04</span><div><h3>Offline records and manual synchronization</h3><p>Local business records, offline backups and manual cloud synchronization workflows include procurement and inventory records. Synchronization is not automatic.</p></div></article>
+          </div>
+        </section>
+        <section className="panel platform-status-section">
+          <div className="panel-title"><div><span className="eyebrow">DEVELOPMENT ROADMAP</span><h2>In progress</h2></div></div>
+          <div className="platform-roadmap">
+            <div><h3>Team accounts and permissions</h3><p>Team workspace functionality is present; final database rollout and permission hardening remain.</p></div>
+            <div><h3>Payment provider integrations</h3><p>Direct payment collection and provider connections are not yet available.</p></div>
+            <div><h3>Automatic synchronization</h3><p>Background synchronization and reliable conflict resolution across devices remain under development.</p></div>
+            <div><h3>Business forecasting</h3><p>Forecasting and advanced business intelligence are planned for a later release.</p></div>
+            <div><h3>Security hardening</h3><p>Password recovery and additional account-security improvements remain on the roadmap.</p></div>
+          </div>
+        </section>
+        <section className="panel platform-status-notice">
+          <span className="eyebrow">CLOUD SETUP REQUIREMENT</span>
+          <h2>Database migrations are pending</h2>
+          <p>The latest Supabase migration files are committed to the repository but have not yet been applied to the live database. Cloud synchronization for the new procurement, inventory and team records depends on applying the required migrations to the correct Supabase project first.</p>
+          <p>Until then, continue using local records and backups. Use manual synchronization only where the existing cloud schema supports the records being transferred.</p>
+        </section>
+      </div>}
       {section === "overview" && <>
         <div className="metric-grid"><div className="metric"><span>Total recorded sales</span><strong>{formatCurrencyTotals(sales)}</strong><small>{sales.length} transactions</small></div><div className="metric"><span>Recorded expenses</span><strong>{formatCurrencyTotals(expenses)}</strong><small>{expenses.length} transactions</small></div><div className="metric"><span>Customer balances due</span><strong>{formatCurrencyTotals(sales.filter(entry => entry.paymentStatus === "credit").concat(records.filter(entry => entry.kind === "payment").map(entry => ({ ...entry, amountMinor: -entry.amountMinor }))) )}</strong><small>Credit sales less recorded payments</small></div></div>
         <div className="metric-grid metric-grid-secondary"><div className="metric"><span>Products in catalogue</span><strong>{stock.length}</strong><small>{lowStock.length} items at or below their reorder threshold</small></div><div className="metric"><span>Customer records</span><strong>{people.length}</strong><small>Saved customer profiles</small></div><div className="metric"><span>Net recorded movement</span><strong>{formatNetTotals(sales, expenses)}</strong><small>Sales less expenses, before other adjustments</small></div></div>
