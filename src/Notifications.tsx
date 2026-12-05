@@ -67,6 +67,7 @@ export default function Notifications() {
   const dataReady = [entriesQuery, productsQuery, customersQuery, suppliersQuery, ordersQuery, invoicesQuery, batchesQuery].every(value => value !== undefined);
 
   useEffect(() => {
+    seenNoticeIdsRef.current = null;
     setPreferencesLoaded(false);
     try {
       const saved = localStorage.getItem("mosaic-notification-preferences:" + businessId);
