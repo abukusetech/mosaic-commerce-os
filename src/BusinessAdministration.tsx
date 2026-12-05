@@ -52,7 +52,8 @@ export default function BusinessAdministration(){
   setError("");
   const [{data:business,error:businessError},{data:rateRows,error:rateError},{data:conversionRows,error:conversionError}]=await Promise.all([
    supabase.from("businesses").select("name,address,contact_email,contact_phone,tax_identifier,logo_url,receipt_footer,receipt_prefix,invoice_prefix,locale,timezone,date_format,number_format,default_tax_rate_basis_points").eq("id",businessId).single(),
-   supabase.from("business_exchange_rates").select("id,base_currency,quote_currency,rate,effective_at,source,note").eq("business_id",businessId).order("effective_at",{ascending:false}).limit(100)
+   supabase.from("business_exchange_rates").select("id,base_currency,quote_currency,rate,effective_at,source,note").eq("business_id",businessId).order("effective_at",{ascending:false}).limit(100),
+   supabase.from("business_fx_conversions").select("id,from_currency,to_currency,source_amount_minor,target_amount_minor,fee_minor,reference_rate,applied_rate,realized_gain_loss_minor,occurred_at,note").eq("business_id",businessId).order("occurred_at",{ascending:false}).limit(100)
   ]);
   if(businessError)throw businessError;
   if(rateError)throw rateError;\n  if(conversionError)throw conversionError;
