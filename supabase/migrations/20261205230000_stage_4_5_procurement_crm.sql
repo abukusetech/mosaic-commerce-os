@@ -81,9 +81,15 @@ security invoker
 set search_path = ''
 as $$
 begin
-  if new.record_type = 'purchase_return'
+  if tg_op = 'INSERT' then
+    if new.record_type = 'purchase_return'
+      and coalesce(new.payload->>'status','') = 'completed'
+      and not private.is_business_admin(new.business_id) then
+      raise exception 'Only business owners and administrators can complete supplier returns';
+    end if;
+  elsif new.record_type = 'purchase_return'
     and coalesce(new.payload->>'status','') = 'completed'
-    and (tg_op = 'INSERT' or coalesce(old.payload->>'status','') <> 'completed')
+    and coalesce(old.payload->>'status','') <> 'completed'
     and not private.is_business_admin(new.business_id) then
     raise exception 'Only business owners and administrators can complete supplier returns';
   end if;
