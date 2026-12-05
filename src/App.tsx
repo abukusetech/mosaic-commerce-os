@@ -461,7 +461,10 @@ function Workspace() {
   async function recordExpense(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); const amount = Number(expenseAmount);
     if (!expenseName.trim() || !Number.isFinite(amount) || amount <= 0) return fail("Enter an expense description and a valid amount.");
-    await db.entries.add({ id: newId(), businessId, branchId: (selectedBranchId === "all" ? primaryBranchId : selectedBranchId) || undefined, kind: "expense", description: expenseName.trim(), amountMinor: Math.round(amount * 100), currency: expenseCurrency, createdAt: new Date().toISOString(), syncStatus: "local", paymentMethod: expenseMethod });
+    const expenseBranchId = (selectedBranchId === "all" ? primaryBranchId : selectedBranchId) || undefined;
+    const openShift = expenseMethod === "Cash" ? await db.cashShifts.where("businessId").equals(businessId).filter(shift => shift.status === "open" && (shift.branchId ?? primaryBranchId) === (expenseBranchId ?? primaryBranchId)).first() : undefined;
+    if (expenseMethod === "Cash" && !openShift) return fail("Open the cash register before recording a cash expense.");
+    await db.entries.add({ id: newId(), businessId, branchId: expenseBranchId, shiftId: openShift?.id, kind: "expense", description: expenseName.trim(), amountMinor: Math.round(amount * 100), currency: expenseCurrency, createdAt: new Date().toISOString(), syncStatus: "local", paymentMethod: expenseMethod });
     setExpenseName(""); setExpenseAmount(""); setSection("overview");
   }
   async function addProduct(event: FormEvent<HTMLFormElement>) {
@@ -515,12 +518,12 @@ function Workspace() {
     }
     if (remaining > 0) return fail("The payment could not be matched to the customer's outstanding credit records.");
     const now = new Date().toISOString();
-    await db.entries.bulkAdd([...allocations].map(([branchId, allocatedAmount]) => ({
-      id: newId(), businessId, branchId: branchId || undefined, kind: "payment" as const,
-      description: "Payment from " + (person?.name ?? "customer"), amountMinor: allocatedAmount,
-      currency: paymentCurrency, createdAt: now, syncStatus: "local" as const,
-      customerId: paymentCustomer, paymentMethod
-    })));
+    const paymentRows = await Promise.all([...allocations].map(async ([branchId, allocatedAmount]) => {
+      const openShift = paymentMethod === "Cash" ? await db.cashShifts.where("businessId").equals(businessId).filter(shift => shift.status === "open" && (shift.branchId ?? primaryBranchId) === branchId).first() : undefined;
+      if (paymentMethod === "Cash" && !openShift) throw new Error("Open the cash register for branch payments before recording a cash receipt.");
+      return { id: newId(), businessId, branchId: branchId || undefined, shiftId: openShift?.id, kind: "payment" as const, description: "Payment from " + (person?.name ?? "customer"), amountMinor: allocatedAmount, currency: paymentCurrency, createdAt: now, syncStatus: "local" as const, customerId: paymentCustomer, paymentMethod };
+    }));
+    await db.entries.bulkAdd(paymentRows);
     setPaymentAmount(""); setSection("customers");
   }
   function downloadCustomerStatement(customer: Customer) {
