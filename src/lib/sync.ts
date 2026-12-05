@@ -54,13 +54,13 @@ function productFromRemote(row: RemoteRow): Product {
     quantity: number(row.quantity), reorderLevel: number(row.reorder_level ?? 5), unit: String(row.unit ?? "units"),
     costMinor: number(row.cost_minor), priceMinor: number(row.price_minor),
     currency: String(row.currency ?? "USD"), createdAt: iso(row.created_at),
-    updatedAt: iso(row.updated_at), syncStatus: "synced",
+    updatedAt: iso(row.updated_at), branchId: row.branch_id ? String(row.branch_id) : undefined, syncStatus: "synced",
   };
 }
 function customerFromRemote(row: RemoteRow): Customer {
   return {
     id: String(row.id), name: String(row.name), phone: String(row.phone ?? ""),
-    notes: String(row.notes ?? ""), createdAt: iso(row.created_at), syncStatus: "synced",
+    notes: String(row.notes ?? ""), createdAt: iso(row.created_at), branchId: row.branch_id ? String(row.branch_id) : undefined, syncStatus: "synced",
   };
 }
 function entryFromRemote(row: RemoteRow): LocalEntry {
@@ -68,7 +68,7 @@ function entryFromRemote(row: RemoteRow): LocalEntry {
     id: String(row.id), kind: row.kind as LocalEntry["kind"],
     description: String(row.description), amountMinor: number(row.amount_minor),
     currency: String(row.currency ?? "USD"), createdAt: iso(row.created_at),
-    syncStatus: "synced", customerId: row.customer_id ? String(row.customer_id) : undefined,
+    syncStatus: "synced", branchId: row.branch_id ? String(row.branch_id) : undefined, customerId: row.customer_id ? String(row.customer_id) : undefined,
     productId: row.product_id ? String(row.product_id) : undefined,
     quantity: row.quantity == null ? undefined : number(row.quantity),
     paymentMethod: row.payment_method ? String(row.payment_method) : undefined,
