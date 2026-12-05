@@ -573,3 +573,5 @@ button{font:inherit}
 .branch-performance-row>b{font-size:10px;color:var(--wine-soft);text-align:right}
 .branch-performance-row>small{grid-column:1/-1}
 .branch-performance-row:hover,.branch-performance-row.selected{background:#F1EDE6}
+
+.dashboard-migration-note{font-size:10px;color:var(--clay);max-width:190px;line-height:1.4}
