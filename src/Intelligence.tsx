@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db } from "./lib/db";
+import { db, type LocalEntry, type Product, type Customer, type Supplier } from "./lib/db";
 import { useBusiness } from "./AuthGate";
 import { money } from "./lib/format";
 import { ChartNoAxesCombined, Download, TrendingUp, PackageSearch, Users, Truck } from "lucide-react";
@@ -13,8 +13,8 @@ export default function Intelligence(){
  const customers=useLiveQuery(()=>db.customers.where("businessId").equals(businessId).toArray(),[businessId],[])??[];
  const suppliers=useLiveQuery(()=>db.suppliers.where("businessId").equals(businessId).toArray(),[businessId],[])??[];
  const orders=useLiveQuery(()=>db.purchaseOrders.where("businessId").equals(businessId).toArray(),[businessId],[])??[];
- const movements=useLiveQuery(()=>db.inventoryMovements.where("businessId").equals(businessId).toArray(),[businessId],[])??[];
- const primary=branches.find(b=>b.is_primary)?.id??branches[0]?.id??"";const scoped=(rows:{branchId?:string}[])=>activeBranchId==="all"?rows:rows.filter(r=>(r.branchId??primary)===activeBranchId);
+
+ const primary=branches.find(b=>b.is_primary)?.id??branches[0]?.id??"";const scoped = <T extends {branchId?:string},>(rows:T[]):T[]=>activeBranchId==="all"?rows:rows.filter(r=>(r.branchId??primary)===activeBranchId);
  const scopedEntries=scoped(entries),scopedProducts=scoped(products),scopedCustomers=scoped(customers),scopedSuppliers=scoped(suppliers);
  const span=bounds(range);const filtered=scopedEntries.filter(e=>e.currency===currency&&new Date(e.createdAt)>=span.start&&new Date(e.createdAt)<span.end);
  const sales=filtered.filter(e=>e.kind==="sale"),expenses=filtered.filter(e=>e.kind==="expense"),refunds=filtered.filter(e=>e.kind==="refund");
