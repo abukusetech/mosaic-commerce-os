@@ -307,13 +307,13 @@ function Workspace() {
 
   async function printReceipt(entry: LocalEntry) {
     const customer=people.find(person=>person.id===entry.customerId);
-    const {data:receiptProfile}=supabase?await supabase.from("businesses").select("address,contact_phone,contact_email,logo_url,receipt_footer,receipt_prefix,locale,timezone").eq("id",businessId).maybeSingle():{data:null};
+    const {data:receiptProfile}=supabase?await supabase.from("businesses").select("address,contact_phone,contact_email,tax_identifier,logo_url,receipt_footer,receipt_prefix,locale,timezone").eq("id",businessId).maybeSingle():{data:null};
     const escape=(value:string)=>value.replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]||ch));
     const receiptRef=receiptProfile?.receipt_prefix?receiptProfile.receipt_prefix+(entry.receiptReference||entry.id.slice(0,8).toUpperCase()):entry.receiptReference||entry.id.slice(0,8).toUpperCase();
     const dateText=new Date(entry.createdAt).toLocaleString(receiptProfile?.locale||"en-KE",{timeZone:receiptProfile?.timezone||"Africa/Nairobi"});
     const receiptLines=(entry.saleLines??[]).map(line=>`<div class="line"><span>${escape(line.productName)} · ${line.quantity} × ${escape(money(line.unitPriceMinor,entry.currency))}</span><strong>${escape(money(Math.round(line.quantity*line.unitPriceMinor),entry.currency))}</strong></div>`).join("");
     const logo=receiptProfile?.logo_url?`<img class="logo" src="${escape(receiptProfile.logo_url)}" alt="Business logo">`:"";
-    const contact=[receiptProfile?.address,receiptProfile?.contact_phone,receiptProfile?.contact_email].filter(Boolean).map(value=>escape(String(value))).join(" · ");
+    const contact=[receiptProfile?.address,receiptProfile?.contact_phone,receiptProfile?.contact_email,receiptProfile?.tax_identifier?"Tax ID "+receiptProfile.tax_identifier:""].filter(Boolean).map(value=>escape(String(value))).join(" · ");
     const footer=receiptProfile?.receipt_footer?escape(receiptProfile.receipt_footer):"Thank you for your business.";
     const popup=window.open("","_blank","width=720,height=800");
     if(!popup){fail("Allow pop-ups to print receipts.");return;}
