@@ -68,7 +68,7 @@ as $$
     else coalesce((
       select case
         when m.permissions ? permission_key then (m.permissions->>permission_key)::boolean
-        when m.role='manager' then permission_key in ('sales.read','sales.write','inventory.read','inventory.write','customers.read','customers.write','procurement.read','procurement.write','finance.read','finance.write','reports.read','team.read')
+        when m.role='manager' then permission_key in ('sales.read','sales.write','inventory.read','inventory.write','customers.read','customers.write','procurement.read','procurement.write','finance.read','finance.write','reports.read','team.read','transactions.approve')
         when m.role='cashier' then permission_key in ('sales.read','sales.write','customers.read','customers.write')
         when m.role='stock_controller' then permission_key in ('inventory.read','inventory.write','procurement.read','procurement.write')
         when m.role='staff' then permission_key in ('sales.read','sales.write','inventory.read','customers.read','customers.write')
@@ -179,7 +179,9 @@ drop policy if exists "Members can create commerce entries" on public.commerce_e
 drop policy if exists "Members can update commerce entries" on public.commerce_entries;
 drop policy if exists "Business admins can delete commerce entries" on public.commerce_entries;
 create policy "Permission reads commerce entries" on public.commerce_entries for select to authenticated using (
-  private.has_business_permission(business_id,'sales.read') or private.has_business_permission(business_id,'finance.read')
+  (kind in ('sale','payment','refund') and private.has_business_permission(business_id,'sales.read'))
+  or (kind in ('expense','supplier_payment') and private.has_business_permission(business_id,'finance.read'))
+  or (kind='note' and private.is_business_member(business_id))
 );
 create policy "Permission creates commerce entries" on public.commerce_entries for insert to authenticated with check (
   (kind in ('sale','payment','refund') and private.has_business_permission(business_id,'sales.write'))
@@ -236,7 +238,20 @@ drop policy if exists "Members can create operational records" on public.busines
 drop policy if exists "Members can update operational records" on public.business_operational_records;
 drop policy if exists "Members can delete operational records" on public.business_operational_records;
 create policy "Permissions read operational records" on public.business_operational_records for select to authenticated using (
-  private.has_business_permission(business_id,'customers.read') or private.has_business_permission(business_id,'procurement.read') or private.has_business_permission(business_id,'finance.read') or private.has_business_permission(business_id,'inventory.read')
+  case record_type
+    when 'customer_group' then private.has_business_permission(business_id,'customers.read')
+    when 'customer_interaction' then private.has_business_permission(business_id,'customers.read')
+    when 'loyalty_transaction' then private.has_business_permission(business_id,'customers.read')
+    when 'customer_price' then private.has_business_permission(business_id,'customers.read')
+    when 'supplier_invoice' then private.has_business_permission(business_id,'finance.read')
+    when 'purchase_return' then private.has_business_permission(business_id,'procurement.read')
+    when 'supplier_price_quote' then private.has_business_permission(business_id,'procurement.read')
+    when 'financial_account' then private.has_business_permission(business_id,'finance.read')
+    when 'finance_budget' then private.has_business_permission(business_id,'finance.read')
+    when 'bank_reconciliation' then private.has_business_permission(business_id,'finance.read')
+    when 'financial_period_close' then private.has_business_permission(business_id,'finance.read')
+    else false
+  end
 );
 create policy "Permissions create operational records" on public.business_operational_records for insert to authenticated with check (
   case record_type
@@ -261,3 +276,46 @@ create policy "Permissions update operational records" on public.business_operat
 );
 create policy "Admins delete operational records" on public.business_operational_records for delete to authenticated using (private.is_business_admin(business_id));
 
+
+-- Employee profiles are visible only to colleagues in the same business.
+drop policy if exists "Business colleagues can read profiles" on public.profiles;
+create policy "Business colleagues can read profiles" on public.profiles
+  for select to authenticated
+  using (exists (
+    select 1 from public.business_memberships mine
+    join public.business_memberships colleague on colleague.business_id=mine.business_id
+    where mine.user_id=(select auth.uid()) and mine.status='active'
+      and colleague.user_id=profiles.id and colleague.status='active'
+  ));
+
+drop policy if exists "Managers can read business memberships" on public.business_memberships;
+create policy "Managers can read business memberships" on public.business_memberships
+  for select to authenticated
+  using (user_id=(select auth.uid()) or private.has_business_permission(business_id,'team.read'));
+
+-- Purchase-order approvals require an explicit approval permission.
+create or replace function private.enforce_purchase_order_approval_permission()
+returns trigger language plpgsql set search_path = ''
+as $$
+begin
+  if old.approval_status is distinct from new.approval_status
+    and new.approval_status in ('approved','rejected')
+    and not private.has_business_permission(new.business_id,'transactions.approve') then
+    raise exception 'You do not have permission to approve or reject this transaction';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.enforce_purchase_order_approval_permission() from public,anon;
+drop trigger if exists enforce_purchase_order_approval_permission on public.purchase_orders;
+create trigger enforce_purchase_order_approval_permission
+  before update of approval_status on public.purchase_orders
+  for each row execute function private.enforce_purchase_order_approval_permission();
+
+-- Keep an auditable trail of membership and invitation changes as well.
+drop trigger if exists mosaic_activity_log on public.business_memberships;
+create trigger mosaic_activity_log after insert or update or delete on public.business_memberships
+  for each row execute function private.capture_business_activity();
+drop trigger if exists mosaic_activity_log on public.business_invitations;
+create trigger mosaic_activity_log after insert or update or delete on public.business_invitations
+  for each row execute function private.capture_business_activity();
