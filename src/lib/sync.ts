@@ -54,7 +54,7 @@ function entryToRemote(row: LocalEntry, businessId: string) {
     amount_minor: row.amountMinor, currency: row.currency, created_at: row.createdAt,
     customer_id: row.customerId ?? null, product_id: row.productId ?? null, ...(row.relatedEntryId ? { related_entry_id: row.relatedEntryId } : {}), ...(row.supplierId ? { supplier_id: row.supplierId } : {}), ...(row.purchaseOrderId ? { purchase_order_id: row.purchaseOrderId } : {}),
     quantity: row.quantity ?? null, payment_method: row.paymentMethod ?? null,
-    payment_status: row.paymentStatus ?? null, shift_id: row.shiftId ?? null, sale_lines: row.saleLines ?? null, serial_ids: row.serialIds ?? null, receipt_reference: row.receiptReference ?? null, subtotal_minor: row.subtotalMinor ?? null, discount_minor: row.discountMinor ?? null, tax_rate_basis_points: row.taxRateBasisPoints ?? null, tax_minor: row.taxMinor ?? null, promotion_label: row.promotionLabel ?? null, ...(row.category ? { category: row.category } : {}),
+    payment_status: row.paymentStatus ?? null, shift_id: row.shiftId ?? null, sale_lines: row.saleLines ?? null, serial_ids: row.serialIds ?? null, receipt_reference: row.receiptReference ?? null, subtotal_minor: row.subtotalMinor ?? null, discount_minor: row.discountMinor ?? null, tax_rate_basis_points: row.taxRateBasisPoints ?? null, tax_minor: row.taxMinor ?? null, promotion_label: row.promotionLabel ?? null, ...(row.category ? { category: row.category } : {}), ...(row.accountId ? { account_id: row.accountId } : {}),
   };
 }
 function productFromRemote(row: RemoteRow): Product {
@@ -63,7 +63,7 @@ function productFromRemote(row: RemoteRow): Product {
     quantity: number(row.quantity), reorderLevel: number(row.reorder_level ?? 5), unit: String(row.unit ?? "units"),
     costMinor: number(row.cost_minor), priceMinor: number(row.price_minor),
     currency: String(row.currency ?? "USD"), createdAt: iso(row.created_at),
-    updatedAt: iso(row.updated_at), branchId: row.branch_id ? String(row.branch_id) : undefined, barcode: row.barcode ? String(row.barcode) : undefined, category: row.category ? String(row.category) : undefined, brand: row.brand ? String(row.brand) : undefined, specifications: row.specifications ? String(row.specifications) : undefined, variations: Array.isArray(row.variations) ? row.variations as string[] : [], trackingMode: (row.tracking_mode as Product["trackingMode"]) ?? "none", syncStatus: "synced",
+    updatedAt: iso(row.updated_at), branchId: row.branch_id ? String(row.branch_id) : undefined, barcode: row.barcode ? String(row.barcode) : undefined, category: row.category ? String(row.category) : undefined, accountId: row.account_id ? String(row.account_id) : undefined, brand: row.brand ? String(row.brand) : undefined, specifications: row.specifications ? String(row.specifications) : undefined, variations: Array.isArray(row.variations) ? row.variations as string[] : [], trackingMode: (row.tracking_mode as Product["trackingMode"]) ?? "none", syncStatus: "synced",
   };
 }
 function customerFromRemote(row: RemoteRow): Customer {
