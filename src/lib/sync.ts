@@ -43,7 +43,7 @@ function entryToRemote(row: LocalEntry, businessId: string) {
   return {
     id: row.id, business_id: businessId, branch_id: row.branchId ?? null, kind: row.kind, description: row.description,
     amount_minor: row.amountMinor, currency: row.currency, created_at: row.createdAt,
-    customer_id: row.customerId ?? null, product_id: row.productId ?? null, related_entry_id: row.relatedEntryId ?? null,
+    customer_id: row.customerId ?? null, product_id: row.productId ?? null, ...(row.relatedEntryId ? { related_entry_id: row.relatedEntryId } : {}),
     quantity: row.quantity ?? null, payment_method: row.paymentMethod ?? null,
     payment_status: row.paymentStatus ?? null,
   };
@@ -103,6 +103,11 @@ export async function synchronizeBusiness(businessId: string) {
     const { error } = await supabase.from(item.table).delete().eq("id", item.recordId).eq("business_id", businessId);
     if (error) throw error;
     await db.syncQueue.delete(item.id);
+  }
+
+  if (entries.some(row => row.kind === "refund" && row.syncStatus !== "synced")) {
+    const { error: returnsSchemaError } = await supabase.from("commerce_entries").select("related_entry_id").limit(1);
+    if (returnsSchemaError) throw new Error("Apply the MOSAIC sales returns migration before synchronizing refunds. Your local return records are safe.");
   }
 
   const localProducts = products.filter(row => row.syncStatus !== "synced");
