@@ -209,6 +209,24 @@ export default function Procurement() {
         })}</div>}
       </section>
     </>}
+    <section className="panel form-panel">
+      <div className="panel-title"><div><span className="eyebrow">ACCOUNTS PAYABLE</span><h2>Settle a supplier balance</h2></div><CreditCard/></div>
+      <p className="muted">Payments are attached to received purchase orders, tracked separately from operating expenses and cannot exceed the remaining order balance.</p>
+      {!payableOrders.length ? <div className="empty-state compact-empty"><p>No received purchase orders have an outstanding supplier balance.</p></div> : <form className="record-form" onSubmit={recordSupplierPayment}>
+        <label>Received purchase order<select required value={paymentOrderId} onChange={event=>{setPaymentOrderId(event.target.value);setPaymentAmount("");}}><option value="">Choose an outstanding order</option>{payableOrders.map(order=><option key={order.id} value={order.id}>{order.reference} · {people.find(person=>person.id===order.supplierId)?.name ?? "Supplier"} · Due {money(orderDueMinor(order),order.currency)}</option>)}</select></label>
+        {selectedPaymentOrder && <>
+          <div className="backup-summary"><div><span>Order total</span><strong>{money(orderTotalMinor(selectedPaymentOrder),selectedPaymentOrder.currency)}</strong></div><div><span>Already paid</span><strong>{money(orderPaidMinor(selectedPaymentOrder),selectedPaymentOrder.currency)}</strong></div><div><span>Outstanding</span><strong>{money(orderDueMinor(selectedPaymentOrder),selectedPaymentOrder.currency)}</strong></div></div>
+          <label>Payment amount ({selectedPaymentOrder.currency})<input required type="number" min="0.01" max={(orderDueMinor(selectedPaymentOrder)/100).toFixed(2)} step="0.01" value={paymentAmount} onChange={event=>setPaymentAmount(event.target.value)} placeholder="0.00"/></label>
+          <label>Payment method<select value={paymentMethod} onChange={event=>setPaymentMethod(event.target.value)}>{["Cash","Mobile money","Bank transfer","Card","Other"].map(method=><option key={method}>{method}</option>)}</select></label>
+          <label>Reference / note<input value={paymentNote} onChange={event=>setPaymentNote(event.target.value)} placeholder="Receipt number or payment reference"/></label>
+        </>}
+        <button className="button button-primary" type="submit" disabled={!selectedPaymentOrder}>Record supplier payment</button>
+      </form>}
+    </section>
+    <section className="panel">
+      <div className="panel-title"><div><span className="eyebrow">PAYMENT REGISTER</span><h2>Supplier payments</h2></div><span className="chart-unit">{supplierPayments.length} payments</span></div>
+      {!supplierPayments.length ? <div className="empty-state compact-empty"><p>No supplier payments recorded yet.</p></div> : <div className="data-list">{supplierPayments.slice().sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).map(payment=><div className="data-row" key={payment.id}><div><strong>{payment.description}</strong><small>{dateLabel(payment.createdAt)} · {payment.paymentMethod ?? "Method not specified"}</small></div><strong className="expense-amount">−{money(payment.amountMinor,payment.currency)}</strong></div>)}</div>}
+    </section>
     <section className="panel"><div className="panel-title"><div><span className="eyebrow">PURCHASING VALUE</span><h2>Recorded order value</h2></div></div><p className="muted">{totalOrdered} across recorded orders, shown separately by currency.</p></section>
   </div>;
 }
