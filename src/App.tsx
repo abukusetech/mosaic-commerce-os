@@ -744,7 +744,8 @@ function Workspace() {
           </div>
         </section>
         <section className="panel platform-status-notice">
-          <span className="eyebrow">DATABASE STATUS</span>          <h2>Database and platform foundations</h2>
+          <span className="eyebrow">DATABASE STATUS</span>
+          <h2>Database and platform foundations</h2>
           <p>The Stage 17 business-profile migration was successfully applied to the connected MOSAIC Supabase production project. The migration history should be checked after any future schema update. The required inventory, procurement, finance, team, administration, multi-currency and audit-log tables are present. Stage 11–16 application changes add local report, notification and diagnostic capabilities; no new Supabase schema migration has been applied. The local database currently uses IndexedDB schema v13.</p>
           <p>Separate-account permission tests, invitation acceptance, MFA recovery, and end-to-end multi-device synchronization still require functional verification. The Supabase Security Advisor reports leaked-password protection disabled and a privileged invitation-acceptance function that needs continued review. Local browser diagnostics do not replace central error monitoring or APM. Supabase backup retention, restore testing, API rate-limit configuration and provider security settings must be verified in the project dashboard before production launch.</p>
         </section>
