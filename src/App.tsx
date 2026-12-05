@@ -408,6 +408,7 @@ function Workspace() {
         const receiptReference = "MOS-" + now.slice(0,10).replace(/-/g,"") + "-" + saleId.slice(0,6).toUpperCase();
         const openShift = await db.cashShifts.where("businessId").equals(businessId).filter(shift => shift.status === "open" && (shift.branchId ?? primaryBranchId) === (saleBranchId ?? primaryBranchId)).first();
         if (salePayment === "Cash" && !openShift) throw new Error("Open the cash register before recording a cash sale.");
+        if (salePayment === "Cash" && openShift.currency !== saleCurrency) throw new Error("Sale currency must match the open register currency (" + openShift.currency + ").");
         await db.entries.add({ id: saleId, businessId, branchId: saleBranchId || undefined, shiftId: openShift?.id, kind: "sale", description: currentProduct ? currentProduct.name + " sale" : "Sale", amountMinor, subtotalMinor: saleSubtotalMinor, discountMinor: saleDiscountMinor, taxRateBasisPoints: saleTaxBasisPoints, taxMinor: saleTaxMinor, promotionLabel: salePromotion.trim() || undefined, receiptReference, currency: saleCurrency, createdAt: now, syncStatus: "local", customerId: customer?.id, productId: currentProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus });
         if (currentProduct) {
           await db.products.update(currentProduct.id, { quantity: currentProduct.quantity - quantity, updatedAt: now, syncStatus: "local" });
@@ -436,6 +437,7 @@ function Workspace() {
     const refundBranchId = sale.branchId ?? primaryBranchId;
     const refundShift = sale.paymentStatus === "credit" || returnMethod !== "Cash" ? undefined : await db.cashShifts.where("businessId").equals(businessId).filter(shift => shift.status === "open" && (shift.branchId ?? primaryBranchId) === refundBranchId).first();
     if (sale.paymentStatus !== "credit" && returnMethod === "Cash" && !refundShift) return fail("Open the cash register before recording a cash refund.");
+    if (sale.paymentStatus !== "credit" && returnMethod === "Cash" && refundShift?.currency !== sale.currency) return fail("Refund currency must match the open register currency (" + (refundShift?.currency ?? "") + ").");
     await db.transaction("rw", [db.entries, db.products, db.inventoryMovements, db.cashShifts], async () => {
       await db.entries.add({
         id: newId(), businessId, branchId: (refundBranchId) || undefined, shiftId: refundShift?.id, kind: "refund",
@@ -467,6 +469,7 @@ function Workspace() {
     const expenseBranchId = (selectedBranchId === "all" ? primaryBranchId : selectedBranchId) || undefined;
     const openShift = expenseMethod === "Cash" ? await db.cashShifts.where("businessId").equals(businessId).filter(shift => shift.status === "open" && (shift.branchId ?? primaryBranchId) === (expenseBranchId ?? primaryBranchId)).first() : undefined;
     if (expenseMethod === "Cash" && !openShift) return fail("Open the cash register before recording a cash expense.");
+    if (expenseMethod === "Cash" && openShift.currency !== expenseCurrency) return fail("Expense currency must match the open register currency (" + openShift.currency + ").");
     await db.entries.add({ id: newId(), businessId, branchId: expenseBranchId, shiftId: openShift?.id, kind: "expense", description: expenseName.trim(), amountMinor: Math.round(amount * 100), currency: expenseCurrency, createdAt: new Date().toISOString(), syncStatus: "local", paymentMethod: expenseMethod });
     setExpenseName(""); setExpenseAmount(""); setSection("overview");
   }
@@ -526,6 +529,7 @@ function Workspace() {
       paymentRows = await Promise.all([...allocations].map(async ([branchId, allocatedAmount]) => {
         const openShift = paymentMethod === "Cash" ? await db.cashShifts.where("businessId").equals(businessId).filter(shift => shift.status === "open" && (shift.branchId ?? primaryBranchId) === branchId).first() : undefined;
         if (paymentMethod === "Cash" && !openShift) throw new Error("Open the cash register for branch payments before recording a cash receipt.");
+        if (paymentMethod === "Cash" && openShift.currency !== paymentCurrency) throw new Error("Payment currency must match the open register currency (" + openShift.currency + ").");
         return { id: newId(), businessId, branchId: branchId || undefined, shiftId: openShift?.id, kind: "payment" as const, description: "Payment from " + (person?.name ?? "customer"), amountMinor: allocatedAmount, currency: paymentCurrency, createdAt: now, syncStatus: "local" as const, customerId: paymentCustomer, paymentMethod };
       }));
     } catch (reason) { return fail(reason instanceof Error ? reason.message : "Cash register is not open for this payment."); }
