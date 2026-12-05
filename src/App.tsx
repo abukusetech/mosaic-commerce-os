@@ -470,7 +470,7 @@ function Workspace() {
     setPaymentAmount(""); setSection("customers");
   }
   async function removeProduct(product: Product) {
-    if (records.some(entry => entry.productId === product.id) || movementRecords.some(movement => movement.productId === product.id)) return fail("This product has transaction or stock movement history. Keep it in the catalogue to preserve the audit trail.");
+    if ((entries ?? []).some(entry => entry.productId === product.id) || (movementRows ?? []).some(movement => movement.productId === product.id)) return fail("This product has transaction or stock movement history. Keep it in the catalogue to preserve the audit trail.");
     if (!window.confirm("Delete " + product.name + "?")) return;
     await db.transaction("rw", db.products, db.entries, db.inventoryMovements, async () => {
       await db.entries.where("productId").equals(product.id).filter(row => row.businessId === businessId).modify({ productId: undefined, syncStatus: "local" });
@@ -480,7 +480,7 @@ function Workspace() {
     await queueRemoteDelete("products", product.id, businessId);
   }
   async function removeCustomer(customer: Customer) {
-    if (records.some(entry => entry.customerId === customer.id)) return fail("This customer has transaction history. Keep the customer record to preserve statements and account balances.");
+    if ((entries ?? []).some(entry => entry.customerId === customer.id)) return fail("This customer has transaction history. Keep the customer record to preserve statements and account balances.");
     if (!window.confirm("Delete " + customer.name + "?")) return;
     await db.transaction("rw", db.customers, db.entries, async () => {
       await db.entries.where("customerId").equals(customer.id).filter(row => row.businessId === businessId).modify({ customerId: undefined, syncStatus: "local" });
