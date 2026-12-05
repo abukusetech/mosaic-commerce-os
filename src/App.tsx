@@ -248,7 +248,6 @@ function Workspace() {
   const selectedReturnSale = returnableSales.find(entry => entry.id === returnSaleId);
   const linkedReturns = selectedReturnSale ? records.filter(entry => entry.kind === "refund" && entry.relatedEntryId === selectedReturnSale.id) : [];
   const remainingReturnAmount = selectedReturnSale ? Math.max(0, selectedReturnSale.amountMinor - linkedReturns.reduce((sum, entry) => sum + entry.amountMinor, 0)) : 0;
-  const returnProduct = selectedReturnSale?.productId ? stock.find(product=>product.id===selectedReturnSale.productId) : stock.find(product=>product.id===returnProductId);
   const selectedReturnLine = selectedReturnSale?.saleLines?.find(line=>line.productId===returnProductId);
   const returnLineQuantity = selectedReturnSale?.productId ? selectedReturnSale.quantity ?? 0 : selectedReturnLine?.quantity ?? 0;
   const returnLineProductId = selectedReturnSale?.productId ?? selectedReturnLine?.productId;
