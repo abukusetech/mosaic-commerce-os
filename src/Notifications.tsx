@@ -46,6 +46,7 @@ function median(values: number[]) {
 export default function Notifications() {
   const { businessId, branches, activeBranchId } = useBusiness();
   const [preferences, setPreferences] = useState<Preferences>(defaults);
+  const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const [permission, setPermission] = useState<NotificationPermission>(() => "Notification" in window ? Notification.permission : "denied");
   const lastSaleRef = useRef<string | null>(null);
 
@@ -58,17 +59,21 @@ export default function Notifications() {
   const batches = useLiveQuery(() => db.inventoryBatches.where("businessId").equals(businessId).toArray(), [businessId], []) ?? [];
 
   useEffect(() => {
+    setPreferencesLoaded(false);
     try {
       const saved = localStorage.getItem("mosaic-notification-preferences:" + businessId);
       setPreferences(saved ? { ...defaults, ...JSON.parse(saved) } : defaults);
     } catch {
       setPreferences(defaults);
+    } finally {
+      setPreferencesLoaded(true);
     }
   }, [businessId]);
 
   useEffect(() => {
+    if (!preferencesLoaded) return;
     try { localStorage.setItem("mosaic-notification-preferences:" + businessId, JSON.stringify(preferences)); } catch { /* Preferences remain usable for this session. */ }
-  }, [businessId, preferences]);
+  }, [businessId, preferences, preferencesLoaded]);
 
   const primaryBranch = branches.find(branch => branch.is_primary)?.id ?? branches[0]?.id ?? "";
   const inBranch = <T extends { branchId?: string }>(row: T) => activeBranchId === "all" || (row.branchId ?? primaryBranch) === activeBranchId;
