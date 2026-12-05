@@ -309,7 +309,7 @@ function Workspace() {
         if (product) {
           const now = new Date().toISOString();
           await db.products.update(product.id, { quantity: product.quantity + entry.quantity, updatedAt: now, syncStatus: "local" });
-          await db.inventoryMovements.add({ id: newId(), branchId: (selectedBranchId === "all" ? primaryBranchId : selectedBranchId) || undefined, productId: product.id, productName: product.name, type: "return", quantityDelta: entry.quantity, note: "Reversal of deleted sale " + entry.id.slice(0, 8), occurredAt: now, createdAt: now, syncStatus: "local" });
+          await db.inventoryMovements.add({ id: newId(), branchId: product.branchId ?? primaryBranchId || undefined, productId: product.id, productName: product.name, type: "return", quantityDelta: entry.quantity, note: "Reversal of deleted sale " + entry.id.slice(0, 8), occurredAt: now, createdAt: now, syncStatus: "local" });
         }
       }
       await db.entries.delete(entry.id);
@@ -334,10 +334,10 @@ function Workspace() {
     const customer = people.find(person => person.id === saleCustomer);
     await db.transaction("rw", db.entries, db.products, db.inventoryMovements, async () => {
       const now = new Date().toISOString();
-      await db.entries.add({ id: newId(), branchId: (selectedBranchId === "all" ? primaryBranchId : selectedBranchId) || undefined, kind: "sale", description: selectedProduct ? selectedProduct.name + " sale" : "Sale", amountMinor: Math.round(amount * 100), currency: saleCurrency, createdAt: now, syncStatus: "local", customerId: customer?.id, productId: selectedProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus });
+      await db.entries.add({ id: newId(), branchId: (selectedBranchId === "all" ? (selectedProduct?.branchId ?? customer?.branchId ?? primaryBranchId) : selectedBranchId) || undefined, kind: "sale", description: selectedProduct ? selectedProduct.name + " sale" : "Sale", amountMinor: Math.round(amount * 100), currency: saleCurrency, createdAt: now, syncStatus: "local", customerId: customer?.id, productId: selectedProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus });
       if (selectedProduct) {
         await db.products.update(selectedProduct.id, { quantity: selectedProduct.quantity - quantity, updatedAt: now, syncStatus: "local" });
-        await db.inventoryMovements.add({ id: newId(), branchId: (selectedBranchId === "all" ? primaryBranchId : selectedBranchId) || undefined, productId: selectedProduct.id, productName: selectedProduct.name, type: "sale", quantityDelta: -quantity, note: "Sale recorded", occurredAt: now, createdAt: now, syncStatus: "local" });
+        await db.inventoryMovements.add({ id: newId(), branchId: selectedProduct.branchId ?? primaryBranchId || undefined, productId: selectedProduct.id, productName: selectedProduct.name, type: "sale", quantityDelta: -quantity, note: "Sale recorded", occurredAt: now, createdAt: now, syncStatus: "local" });
       }
     });
     setSaleAmount(""); setSaleProduct(""); setSaleCustomer(""); setSaleQuantity("1"); setSaleStatus("paid");
@@ -356,7 +356,7 @@ function Workspace() {
     const product: Product = { id: newId(), branchId: (selectedBranchId === "all" ? primaryBranchId : selectedBranchId) || undefined, name: productName.trim(), sku: productSku.trim(), quantity: qty, reorderLevel: reorder, unit: productUnit.trim() || "units", costMinor: Math.round(cost * 100), priceMinor: Math.round(price * 100), currency: productCurrency, createdAt: now, updatedAt: now, syncStatus: "local" };
     await db.transaction("rw", db.products, db.inventoryMovements, async () => {
       await db.products.add(product);
-      if (qty > 0) await db.inventoryMovements.add({ id: newId(), productId: product.id, productName: product.name, type: "opening", quantityDelta: qty, note: "Opening stock", occurredAt: now, createdAt: now, syncStatus: "local" });
+      if (qty > 0) await db.inventoryMovements.add({ id: newId(), branchId: product.branchId, productId: product.id, productName: product.name, type: "opening", quantityDelta: qty, note: "Opening stock", occurredAt: now, createdAt: now, syncStatus: "local" });
     });
     setProductName(""); setProductSku(""); setProductQty("0"); setProductReorderLevel("5"); setProductCost(""); setProductPrice("");
   }
@@ -370,7 +370,7 @@ function Workspace() {
     const now = new Date().toISOString();
     await db.transaction("rw", db.products, db.inventoryMovements, async () => {
       await db.products.update(product.id, { quantity: product.quantity + delta, updatedAt: now, syncStatus: "local" });
-      await db.inventoryMovements.add({ id: newId(), branchId: (selectedBranchId === "all" ? primaryBranchId : selectedBranchId) || undefined, productId: product.id, productName: product.name, type: "adjustment", quantityDelta: delta, note: adjustmentNote.trim(), occurredAt: now, createdAt: now, syncStatus: "local" });
+      await db.inventoryMovements.add({ id: newId(), branchId: product.branchId ?? primaryBranchId || undefined, productId: product.id, productName: product.name, type: "adjustment", quantityDelta: delta, note: adjustmentNote.trim(), occurredAt: now, createdAt: now, syncStatus: "local" });
     });
     setAdjustmentQuantity(""); setAdjustmentNote(""); setError("");
   }
@@ -385,7 +385,7 @@ function Workspace() {
     event.preventDefault(); setError(""); const amount = Number(paymentAmount);
     if (!paymentCustomer || !Number.isFinite(amount) || amount <= 0) return fail("Choose a customer and enter a valid payment amount.");
     const person = people.find(customer => customer.id === paymentCustomer);
-    await db.entries.add({ id: newId(), branchId: (selectedBranchId === "all" ? primaryBranchId : selectedBranchId) || undefined, kind: "payment", description: "Payment from " + (person?.name ?? "customer"), amountMinor: Math.round(amount * 100), currency: paymentCurrency, createdAt: new Date().toISOString(), syncStatus: "local", customerId: paymentCustomer, paymentMethod });
+    await db.entries.add({ id: newId(), branchId: (selectedBranchId === "all" ? (person?.branchId ?? primaryBranchId) : selectedBranchId) || undefined, kind: "payment", description: "Payment from " + (person?.name ?? "customer"), amountMinor: Math.round(amount * 100), currency: paymentCurrency, createdAt: new Date().toISOString(), syncStatus: "local", customerId: paymentCustomer, paymentMethod });
     setPaymentAmount(""); setSection("customers");
   }
   async function removeProduct(product: Product) {
