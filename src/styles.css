@@ -4136,33 +4136,69 @@ select:not(.record-form select):not(.auth-form select){
 }
 
 
-/* Customer workspace: keep this control as a real, readable dropdown */
-.customer-accounts-workspace .crm-section-switcher{
- display:grid!important;grid-template-columns:minmax(220px,.8fr) minmax(260px,1.2fr)!important;
- align-items:center!important;gap:12px 22px!important;padding:18px 22px!important;
- background:#e9edf0!important;border:1px solid #d3dce2!important;
+/* Customer workspace card: clear hierarchy, readable copy and one genuine dropdown */
+.customer-accounts-workspace .crm-page .crm-overview-layout{
+ display:grid!important;
+ grid-template-columns:minmax(0,1fr)!important;
+ gap:14px!important;
+ align-items:stretch!important;
 }
-.customer-accounts-workspace .customer-workspace-heading{min-width:0}
-.customer-accounts-workspace .customer-workspace-heading label{
- display:block!important;margin:0 0 6px!important;color:#72383d!important;
- font-size:10px!important;font-weight:750!important;letter-spacing:.12em!important;line-height:1.4!important;
+.customer-accounts-workspace .crm-page .crm-overview-layout>.panel{
+ width:100%!important;max-width:none!important;min-width:0!important;
 }
-.customer-accounts-workspace .customer-workspace-heading p{
- margin:0!important;color:#756b68!important;font-size:11px!important;line-height:1.5!important;
+.customer-accounts-workspace .crm-page .crm-section-switcher{
+ display:grid!important;
+ grid-template-columns:minmax(220px,.85fr) minmax(280px,1.15fr)!important;
+ align-items:center!important;
+ justify-content:stretch!important;
+ gap:18px 30px!important;
+ min-height:112px!important;
+ margin:0!important;
+ padding:22px 26px!important;
+ border:1px solid #d9c9bd!important;
+ border-left:4px solid #72383d!important;
+ border-radius:6px!important;
+ background:linear-gradient(110deg,#f7f1eb 0%,#fffefa 72%)!important;
+ box-shadow:0 5px 18px rgba(64,27,27,.055)!important;
 }
-.customer-accounts-workspace .crm-section-switcher>select{
- display:block!important;width:100%!important;min-width:0!important;max-width:none!important;
- min-height:48px!important;padding:10px 42px 10px 14px!important;
- border:1px solid #c9bdb4!important;border-radius:4px!important;
+.customer-accounts-workspace .crm-page .customer-workspace-heading{
+ display:grid!important;gap:7px!important;min-width:0!important;
+}
+.customer-accounts-workspace .crm-page .customer-workspace-heading label{
+ display:block!important;margin:0!important;
+ color:#401b1b!important;font-size:12px!important;
+ font-weight:750!important;letter-spacing:.09em!important;
+ line-height:1.35!important;
+}
+.customer-accounts-workspace .crm-page .customer-workspace-heading p{
+ display:block!important;margin:0!important;max-width:360px!important;
+ color:#71645e!important;font-size:12px!important;
+ font-weight:400!important;line-height:1.55!important;
+}
+.customer-accounts-workspace .crm-page .crm-section-switcher>select{
+ display:block!important;box-sizing:border-box!important;
+ width:100%!important;max-width:none!important;min-width:0!important;
+ height:50px!important;min-height:50px!important;
+ margin:0!important;padding:0 44px 0 15px!important;
+ border:1px solid #bca99d!important;border-radius:4px!important;
  background-color:#fffefa!important;color:#401b1b!important;
- font:600 12px/1.4 'IBM Plex Sans',sans-serif!important;
- white-space:normal!important;text-overflow:ellipsis!important;
+ font-family:'IBM Plex Sans',sans-serif!important;
+ font-size:13px!important;font-weight:600!important;line-height:normal!important;
+ text-align:left!important;white-space:nowrap!important;
 }
-.customer-accounts-workspace .crm-section-switcher>select option{
- padding:10px!important;background:#fffefa!important;color:#401b1b!important;
- font:12px 'IBM Plex Sans',sans-serif!important;
+.customer-accounts-workspace .crm-page .crm-section-switcher>select:focus{
+ outline:2px solid #ab644b!important;outline-offset:2px!important;
+ border-color:#72383d!important;
 }
-@media(max-width:700px){
- .customer-accounts-workspace .crm-section-switcher{grid-template-columns:minmax(0,1fr)!important;gap:10px!important;padding:16px!important}
- .customer-accounts-workspace .crm-section-switcher>select{min-height:46px!important}
+.customer-accounts-workspace .crm-page .crm-section-switcher>select option{
+ padding:10px 12px!important;background:#fffefa!important;color:#401b1b!important;
+ font-size:13px!important;
+}
+@media(max-width:680px){
+ .customer-accounts-workspace .crm-page .crm-section-switcher{
+  grid-template-columns:minmax(0,1fr)!important;gap:12px!important;
+  min-height:0!important;padding:18px!important;
+ }
+ .customer-accounts-workspace .crm-page .customer-workspace-heading p{max-width:none!important}
+ .customer-accounts-workspace .crm-page .crm-section-switcher>select{height:48px!important;min-height:48px!important}
 }
