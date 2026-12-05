@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, type LocalEntry, type Product, type Customer, type Supplier } from "./lib/db";
+import { db } from "./lib/db";
 import { useBusiness } from "./AuthGate";
 import { money } from "./lib/format";
 import { ChartNoAxesCombined, Download, TrendingUp, PackageSearch, Users, Truck } from "lucide-react";
