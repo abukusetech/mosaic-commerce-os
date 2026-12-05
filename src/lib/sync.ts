@@ -1,4 +1,4 @@
-import { db, type Customer, type LocalEntry, type Product, type Supplier, type PurchaseOrder, type InventoryMovement, type SyncQueueItem } from "./db";
+import { db, type Customer, type LocalEntry, type Product, type Supplier, type PurchaseOrder, type InventoryMovement, type SyncQueueItem, type SalesDocument, type CashRegisterShift } from "./db";
 import { supabase } from "./supabase";
 
 type RemoteRow = Record<string, unknown>;
@@ -45,7 +45,7 @@ function entryToRemote(row: LocalEntry, businessId: string) {
     amount_minor: row.amountMinor, currency: row.currency, created_at: row.createdAt,
     customer_id: row.customerId ?? null, product_id: row.productId ?? null, ...(row.relatedEntryId ? { related_entry_id: row.relatedEntryId } : {}), ...(row.supplierId ? { supplier_id: row.supplierId } : {}), ...(row.purchaseOrderId ? { purchase_order_id: row.purchaseOrderId } : {}),
     quantity: row.quantity ?? null, payment_method: row.paymentMethod ?? null,
-    payment_status: row.paymentStatus ?? null, receipt_reference: row.receiptReference ?? null, subtotal_minor: row.subtotalMinor ?? null, discount_minor: row.discountMinor ?? null, tax_rate_basis_points: row.taxRateBasisPoints ?? null, tax_minor: row.taxMinor ?? null, promotion_label: row.promotionLabel ?? null,
+    payment_status: row.paymentStatus ?? null, shift_id: row.shiftId ?? null, sale_lines: row.saleLines ?? null, receipt_reference: row.receiptReference ?? null, subtotal_minor: row.subtotalMinor ?? null, discount_minor: row.discountMinor ?? null, tax_rate_basis_points: row.taxRateBasisPoints ?? null, tax_minor: row.taxMinor ?? null, promotion_label: row.promotionLabel ?? null,
   };
 }
 function productFromRemote(row: RemoteRow): Product {
@@ -75,8 +75,21 @@ function entryFromRemote(row: RemoteRow): LocalEntry {
     purchaseOrderId: row.purchase_order_id ? String(row.purchase_order_id) : undefined,
     quantity: row.quantity == null ? undefined : number(row.quantity),
     paymentMethod: row.payment_method ? String(row.payment_method) : undefined,
-    paymentStatus: row.payment_status as LocalEntry["paymentStatus"], receiptReference: row.receipt_reference ? String(row.receipt_reference) : undefined, subtotalMinor: row.subtotal_minor == null ? undefined : number(row.subtotal_minor), discountMinor: row.discount_minor == null ? undefined : number(row.discount_minor), taxRateBasisPoints: row.tax_rate_basis_points == null ? undefined : number(row.tax_rate_basis_points), taxMinor: row.tax_minor == null ? undefined : number(row.tax_minor), promotionLabel: row.promotion_label ? String(row.promotion_label) : undefined,
+    paymentStatus: row.payment_status as LocalEntry["paymentStatus"], shiftId: row.shift_id ? String(row.shift_id) : undefined, saleLines: Array.isArray(row.sale_lines) ? row.sale_lines as LocalEntry["saleLines"] : undefined, receiptReference: row.receipt_reference ? String(row.receipt_reference) : undefined, subtotalMinor: row.subtotal_minor == null ? undefined : number(row.subtotal_minor), discountMinor: row.discount_minor == null ? undefined : number(row.discount_minor), taxRateBasisPoints: row.tax_rate_basis_points == null ? undefined : number(row.tax_rate_basis_points), taxMinor: row.tax_minor == null ? undefined : number(row.tax_minor), promotionLabel: row.promotion_label ? String(row.promotion_label) : undefined,
   };
+}
+
+function salesDocumentToRemote(row: SalesDocument) {
+  return { id:row.id,business_id:row.businessId,branch_id:row.branchId??null,document_type:row.type,reference:row.reference,status:row.status,customer_id:row.customerId??null,currency:row.currency,lines:row.lines,subtotal_minor:row.subtotalMinor,discount_minor:row.discountMinor,tax_rate_basis_points:row.taxRateBasisPoints,tax_minor:row.taxMinor,total_minor:row.totalMinor,notes:row.notes,valid_until:row.validUntil??null,created_at:row.createdAt,updated_at:row.updatedAt };
+}
+function salesDocumentFromRemote(row: RemoteRow): SalesDocument {
+  return { id:String(row.id),businessId:String(row.business_id),branchId:row.branch_id?String(row.branch_id):undefined,type:row.document_type as SalesDocument["type"],reference:String(row.reference),status:row.status as SalesDocument["status"],customerId:row.customer_id?String(row.customer_id):undefined,currency:String(row.currency),lines:Array.isArray(row.lines)?row.lines as SalesDocument["lines"]:[],subtotalMinor:number(row.subtotal_minor),discountMinor:number(row.discount_minor),taxRateBasisPoints:number(row.tax_rate_basis_points),taxMinor:number(row.tax_minor),totalMinor:number(row.total_minor),notes:String(row.notes??""),validUntil:row.valid_until?String(row.valid_until):undefined,createdAt:iso(row.created_at),updatedAt:iso(row.updated_at),syncStatus:"synced" };
+}
+function cashShiftToRemote(row: CashRegisterShift) {
+  return { id:row.id,business_id:row.businessId,branch_id:row.branchId??null,reference:row.reference,opened_at:row.openedAt,closed_at:row.closedAt??null,opening_float_minor:row.openingFloatMinor,expected_cash_minor:row.expectedCashMinor??null,counted_cash_minor:row.countedCashMinor??null,difference_minor:row.differenceMinor??null,opening_note:row.openingNote,closing_note:row.closingNote??null,status:row.status };
+}
+function cashShiftFromRemote(row: RemoteRow): CashRegisterShift {
+  return { id:String(row.id),businessId:String(row.business_id),branchId:row.branch_id?String(row.branch_id):undefined,reference:String(row.reference),openedAt:iso(row.opened_at),closedAt:row.closed_at?iso(row.closed_at):undefined,openingFloatMinor:number(row.opening_float_minor),expectedCashMinor:row.expected_cash_minor==null?undefined:number(row.expected_cash_minor),countedCashMinor:row.counted_cash_minor==null?undefined:number(row.counted_cash_minor),differenceMinor:row.difference_minor==null?undefined:number(row.difference_minor),openingNote:String(row.opening_note??""),closingNote:row.closing_note?String(row.closing_note):undefined,status:row.status as CashRegisterShift["status"],syncStatus:"synced" };
 }
 
 export async function synchronizeBusiness(businessId: string) {
@@ -85,8 +98,8 @@ export async function synchronizeBusiness(businessId: string) {
   if (userError) throw userError;
   if (!user) throw new Error("Sign in before synchronizing business records.");
 
-  const [products, customers, entries, suppliers, orders, movements, queue] = await Promise.all([
-    db.products.where("businessId").equals(businessId).toArray(), db.customers.where("businessId").equals(businessId).toArray(), db.entries.where("businessId").equals(businessId).toArray(), db.suppliers.where("businessId").equals(businessId).toArray(), db.purchaseOrders.where("businessId").equals(businessId).toArray(), db.inventoryMovements.where("businessId").equals(businessId).toArray(), db.syncQueue.where("businessId").equals(businessId).toArray(),
+  const [products, customers, entries, suppliers, orders, movements, documents, shifts, queue] = await Promise.all([
+    db.products.where("businessId").equals(businessId).toArray(), db.customers.where("businessId").equals(businessId).toArray(), db.entries.where("businessId").equals(businessId).toArray(), db.suppliers.where("businessId").equals(businessId).toArray(), db.purchaseOrders.where("businessId").equals(businessId).toArray(), db.inventoryMovements.where("businessId").equals(businessId).toArray(), db.salesDocuments.where("businessId").equals(businessId).toArray(), db.cashShifts.where("businessId").equals(businessId).toArray(), db.syncQueue.where("businessId").equals(businessId).toArray(),
   ]);
 
   for (const item of queue) {
@@ -117,6 +130,12 @@ export async function synchronizeBusiness(businessId: string) {
     if (returnsSchemaError) throw new Error("Apply the MOSAIC Stage 2 sales returns and supplier payments migration before synchronizing returns or supplier payments. Your local records are safe.");
   }
 
+  if (documents.some(row=>row.syncStatus!=="synced") || shifts.some(row=>row.syncStatus!=="synced") || entries.some(row=>row.shiftId)) {
+    const {error:salesOpsSchemaError}=await supabase.from("commerce_entries").select("shift_id,sale_lines").limit(1);
+    if(salesOpsSchemaError) throw new Error("Apply the MOSAIC sales desk and register migration before syncing POS and shift records. Local data is safe.");
+  }
+  const localDocuments=documents.filter(row=>row.syncStatus!=="synced");
+  const localShifts=shifts.filter(row=>row.syncStatus!=="synced");
   const localProducts = products.filter(row => row.syncStatus !== "synced");
   const localCustomers = customers.filter(row => row.syncStatus !== "synced");
   const localEntries = entries.filter(row => row.syncStatus !== "synced");
@@ -149,59 +168,67 @@ export async function synchronizeBusiness(businessId: string) {
     if (error) throw error;
     await db.inventoryMovements.bulkPut(localMovements.map(row => ({ ...row, businessId, syncStatus: "synced" as const })));
   }
+  if (localDocuments.length) {
+    const {error}=await supabase.from("sales_documents").upsert(localDocuments.map(salesDocumentToRemote));if(error)throw error;
+    await db.salesDocuments.bulkPut(localDocuments.map(row=>({...row,syncStatus:"synced" as const})));
+  }
+  if (localShifts.length) {
+    const {error}=await supabase.from("cash_register_shifts").upsert(localShifts.map(cashShiftToRemote));if(error)throw error;
+    await db.cashShifts.bulkPut(localShifts.map(row=>({...row,syncStatus:"synced" as const})));
+  }
   if (localEntries.length) {
     const { error } = await supabase.from("commerce_entries").upsert(localEntries.map(row => entryToRemote(row, businessId)));
     if (error) throw error;
     await db.entries.bulkPut(localEntries.map(row => ({ ...row, syncStatus: "synced" as const })));
   }
 
-  const [remoteProducts, remoteCustomers, remoteEntries, remoteSuppliers, remoteOrders, remoteMovements] = await Promise.all([
+  const [remoteProducts, remoteCustomers, remoteEntries, remoteSuppliers, remoteOrders, remoteMovements, remoteDocuments, remoteShifts] = await Promise.all([
     supabase.from("products").select("*").eq("business_id", businessId),
     supabase.from("customers").select("*").eq("business_id", businessId),
     supabase.from("commerce_entries").select("*").eq("business_id", businessId),
     supabase.from("suppliers").select("*").eq("business_id", businessId),
     supabase.from("purchase_orders").select("*").eq("business_id", businessId),
-    supabase.from("inventory_movements").select("*").eq("business_id", businessId),
+    supabase.from("inventory_movements").select("*").eq("business_id", businessId),\n    supabase.from("sales_documents").select("*").eq("business_id", businessId),\n    supabase.from("cash_register_shifts").select("*").eq("business_id", businessId),
   ]);
   if (remoteProducts.error) throw remoteProducts.error;
   if (remoteCustomers.error) throw remoteCustomers.error;
   if (remoteEntries.error) throw remoteEntries.error;
   if (remoteSuppliers.error) throw remoteSuppliers.error;
   if (remoteOrders.error) throw remoteOrders.error;
-  if (remoteMovements.error) throw remoteMovements.error;
+  if (remoteMovements.error) throw remoteMovements.error;\n  if (remoteDocuments.error) throw remoteDocuments.error;\n  if (remoteShifts.error) throw remoteShifts.error;
 
   const pendingProductIds = new Set(products.filter(row => row.syncStatus !== "synced").map(row => row.id));
   const pendingCustomerIds = new Set(customers.filter(row => row.syncStatus !== "synced").map(row => row.id));
   const pendingEntryIds = new Set(entries.filter(row => row.syncStatus !== "synced").map(row => row.id));
   const pendingSupplierIds = new Set(suppliers.filter(row => row.syncStatus !== "synced").map(row => row.id));
   const pendingOrderIds = new Set(orders.filter(row => row.syncStatus !== "synced").map(row => row.id));
-  const pendingMovementIds = new Set(movements.filter(row => row.syncStatus !== "synced").map(row => row.id));
+  const pendingMovementIds = new Set(movements.filter(row => row.syncStatus !== "synced").map(row => row.id));\n  const pendingDocumentIds = new Set(documents.filter(row=>row.syncStatus!=="synced").map(row=>row.id));\n  const pendingShiftIds = new Set(shifts.filter(row=>row.syncStatus!=="synced").map(row=>row.id));
 
 
-  await db.transaction("rw", [db.products, db.customers, db.entries, db.suppliers, db.purchaseOrders, db.inventoryMovements], async () => {
+  await db.transaction("rw", [db.products, db.customers, db.entries, db.suppliers, db.purchaseOrders, db.inventoryMovements, db.salesDocuments, db.cashShifts], async () => {
     const remoteProductIds = new Set((remoteProducts.data ?? []).map(row => String(row.id)));
     const remoteCustomerIds = new Set((remoteCustomers.data ?? []).map(row => String(row.id)));
     const remoteEntryIds = new Set((remoteEntries.data ?? []).map(row => String(row.id)));
     const remoteSupplierIds = new Set((remoteSuppliers.data ?? []).map(row => String(row.id)));
     const remoteOrderIds = new Set((remoteOrders.data ?? []).map(row => String(row.id)));
-    const remoteMovementIds = new Set((remoteMovements.data ?? []).map(row => String(row.id)));
+    const remoteMovementIds = new Set((remoteMovements.data ?? []).map(row => String(row.id)));\n    const remoteDocumentIds=new Set((remoteDocuments.data??[]).map(row=>String(row.id)));\n    const remoteShiftIds=new Set((remoteShifts.data??[]).map(row=>String(row.id)));
     for (const row of remoteProducts.data ?? []) if (!pendingProductIds.has(String(row.id))) await db.products.put(productFromRemote(row as RemoteRow));
     for (const row of remoteCustomers.data ?? []) if (!pendingCustomerIds.has(String(row.id))) await db.customers.put(customerFromRemote(row as RemoteRow));
     for (const row of remoteEntries.data ?? []) if (!pendingEntryIds.has(String(row.id))) await db.entries.put(entryFromRemote(row as RemoteRow));
     for (const row of remoteSuppliers.data ?? []) if (!pendingSupplierIds.has(String(row.id))) await db.suppliers.put(supplierFromRemote(row as RemoteRow));
     for (const row of remoteOrders.data ?? []) if (!pendingOrderIds.has(String(row.id))) await db.purchaseOrders.put(orderFromRemote(row as RemoteRow));
-    for (const row of remoteMovements.data ?? []) if (!pendingMovementIds.has(String(row.id))) await db.inventoryMovements.put(movementFromRemote(row as RemoteRow));
+    for (const row of remoteMovements.data ?? []) if (!pendingMovementIds.has(String(row.id))) await db.inventoryMovements.put(movementFromRemote(row as RemoteRow));\n    for(const row of remoteDocuments.data??[])if(!pendingDocumentIds.has(String(row.id)))await db.salesDocuments.put(salesDocumentFromRemote(row as RemoteRow));\n    for(const row of remoteShifts.data??[])if(!pendingShiftIds.has(String(row.id)))await db.cashShifts.put(cashShiftFromRemote(row as RemoteRow));
     await db.products.where("businessId").equals(businessId).filter(row => row.syncStatus === "synced" && !remoteProductIds.has(row.id)).delete();
     await db.customers.where("businessId").equals(businessId).filter(row => row.syncStatus === "synced" && !remoteCustomerIds.has(row.id)).delete();
     await db.entries.where("businessId").equals(businessId).filter(row => row.syncStatus === "synced" && !remoteEntryIds.has(row.id)).delete();
     await db.suppliers.where("businessId").equals(businessId).filter(row => row.syncStatus === "synced" && !remoteSupplierIds.has(row.id)).delete();
     await db.purchaseOrders.where("businessId").equals(businessId).filter(row => row.syncStatus === "synced" && !remoteOrderIds.has(row.id)).delete();
-    await db.inventoryMovements.where("businessId").equals(businessId).filter(row => row.syncStatus === "synced" && !remoteMovementIds.has(row.id)).delete();
+    await db.inventoryMovements.where("businessId").equals(businessId).filter(row => row.syncStatus === "synced" && !remoteMovementIds.has(row.id)).delete();\n    await db.salesDocuments.where("businessId").equals(businessId).filter(row=>row.syncStatus==="synced"&&!remoteDocumentIds.has(row.id)).delete();\n    await db.cashShifts.where("businessId").equals(businessId).filter(row=>row.syncStatus==="synced"&&!remoteShiftIds.has(row.id)).delete();
   });
 
   return {
-    uploaded: localProducts.length + localCustomers.length + localEntries.length + localSuppliers.length + localOrders.length + localMovements.length,
-    downloaded: (remoteProducts.data?.length ?? 0) + (remoteCustomers.data?.length ?? 0) + (remoteEntries.data?.length ?? 0) + (remoteSuppliers.data?.length ?? 0) + (remoteOrders.data?.length ?? 0) + (remoteMovements.data?.length ?? 0),
+    uploaded: localProducts.length + localCustomers.length + localEntries.length + localSuppliers.length + localOrders.length + localMovements.length + localDocuments.length + localShifts.length,
+    downloaded: (remoteProducts.data?.length ?? 0) + (remoteCustomers.data?.length ?? 0) + (remoteEntries.data?.length ?? 0) + (remoteSuppliers.data?.length ?? 0) + (remoteOrders.data?.length ?? 0) + (remoteMovements.data?.length ?? 0) + (remoteDocuments.data?.length ?? 0) + (remoteShifts.data?.length ?? 0),
     pendingDeletes: queue.length,
   };
 }
