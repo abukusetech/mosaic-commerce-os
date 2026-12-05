@@ -96,3 +96,32 @@ test("notification visibility respects the signed-in workspace role", async () =
   assert.match(source, /filter\(canAccessCategory\)/);
   assert.match(source, /canManageBusiness && preferences\.summaries/);
 });
+
+
+test("Stage 17 onboarding captures a broad business profile and validates structure counts", async () => {
+  const auth = await read("../src/AuthGate.tsx");
+  assert.match(auth, /STAGE 17 \/ BUSINESS CONFIGURATION/);
+  for (const field of ["industry", "business_size", "employee_count", "branch_count", "shop_count", "warehouse_count", "operating_model", "country", "departments"]) {
+    assert.match(auth, new RegExp(field));
+  }
+  assert.match(auth, /Number\.isInteger\(employees\)/);
+  assert.match(auth, /Number\.isInteger\(branchTotal\)/);
+});
+
+test("Stage 17 provisioning creates real branch and warehouse records without creating staff accounts", async () => {
+  const auth = await read("../src/AuthGate.tsx");
+  assert.match(auth, /from\("business_branches"\)\.insert\(branchRows\)/);
+  assert.match(auth, /from\("inventory_warehouses"\)\.insert\(warehouseRows\)/);
+  assert.match(auth, /business_profile:profile/);
+  assert.match(auth, /Employee count is saved as business information/);
+  assert.doesNotMatch(auth, /auth\.admin\.createUser/);
+});
+
+test("Stage 17 business profile migration and settings editor are present", async () => {
+  const migration = await read("../supabase/migrations/20261207100000_stage_17_business_onboarding.sql");
+  const settings = await read("../src/BusinessAdministration.tsx");
+  assert.match(migration, /add column if not exists business_profile jsonb/);
+  assert.match(settings, /saveOnboardingProfile/);
+  assert.match(settings, /Save business configuration/);
+  assert.match(settings, /business_profile:next/);
+});
