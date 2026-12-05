@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Boxes, Package, Warehouse, ArrowLeftRight, ClipboardCheck, AlertTriangle, CalendarClock, Barcode, Plus, RefreshCw } from "lucide-react";
-import { db, type Product, type InventoryBatch, type InventoryWarehouse, type InventorySerial, type InventoryTransfer, type StockCount } from "./lib/db";
+import { db, type Product, type InventoryBatch, type InventoryTransfer, type StockCount } from "./lib/db";
 import { money, dateLabel } from "./lib/format";
 
 type Props = { businessId:string; branchId:string|"all"; defaultCurrency:string; role:string };
@@ -11,7 +11,7 @@ export default function Inventory({businessId,branchId,defaultCurrency,role}:Pro
  const scope=branchId==="all"?"":branchId;
  const [tab,setTab]=useState<"catalogue"|"warehouses"|"batches"|"serials"|"transfers"|"counts"|"alerts">("catalogue");
  const [error,setError]=useState(""); const [success,setSuccess]=useState("");
- const [name,setName]=useState(""); const [sku,setSku]=useState(""); const [barcode,setBarcode]=useState(""); const [qty,setQty]=useState("0"); const [reorder,setReorder]=useState("5"); const [unit,setUnit]=useState("units"); const [cost,setCost]=useState(""); const [price,setPrice]=useState(""); const [currency,setCurrency]=useState(defaultCurrency); const [category,setCategory]=useState(""); const [brand,setBrand]=useState(""); const [specs,setSpecs]=useState(""); const [variations,setVariations]=useState(""); const [tracking,setTracking]=useState<"none"|"batch"|"serial">("none");
+ const [name,setName]=useState(""); const [sku,setSku]=useState(""); const [barcode,setBarcode]=useState(""); const [qty,setQty]=useState("0"); const [reorder,setReorder]=useState("5"); const [unit,setUnit]=useState("units"); const [cost,setCost]=useState(""); const [price,setPrice]=useState(""); const [currency]=useState(defaultCurrency); const [category,setCategory]=useState(""); const [brand,setBrand]=useState(""); const [specs,setSpecs]=useState(""); const [variations,setVariations]=useState(""); const [tracking,setTracking]=useState<"none"|"batch"|"serial">("none");
  const [adjustProduct,setAdjustProduct]=useState(""); const [adjustQty,setAdjustQty]=useState(""); const [adjustReason,setAdjustReason]=useState(""); const [adjustMode,setAdjustMode]=useState<"add"|"remove">("add");
  const [warehouseName,setWarehouseName]=useState(""); const [warehouseCode,setWarehouseCode]=useState(""); const [warehouseLocation,setWarehouseLocation]=useState("");
  const [batchProduct,setBatchProduct]=useState(""); const [batchNumber,setBatchNumber]=useState(""); const [batchQty,setBatchQty]=useState(""); const [batchExpiry,setBatchExpiry]=useState(""); const [batchCost,setBatchCost]=useState(""); const [batchWarehouse,setBatchWarehouse]=useState("");
