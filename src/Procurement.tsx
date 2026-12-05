@@ -240,6 +240,6 @@ export default function Procurement() {
       <div className="panel-title"><div><span className="eyebrow">PAYMENT REGISTER</span><h2>Supplier payments</h2></div><span className="chart-unit">{supplierPayments.length} payments</span></div>
       {!supplierPayments.length ? <div className="empty-state compact-empty"><p>No supplier payments recorded yet.</p></div> : <div className="data-list">{supplierPayments.slice().sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).map(payment=><div className="data-row" key={payment.id}><div><strong>{payment.description}</strong><small>{dateLabel(payment.createdAt)} · {payment.paymentMethod ?? "Method not specified"}</small></div><strong className="expense-amount">−{money(payment.amountMinor,payment.currency)}</strong></div>)}</div>}
     </section>
-    <section className="panel"><div className="panel-title"><div><span className="eyebrow">PURCHASING VALUE</span><h2>Recorded order value</h2></div></div><p className="muted">{totalOrdered} across recorded orders, shown separately by currency.</p></section>
+    <section className="panel procurement-value"><div className="panel-title"><div><span className="eyebrow">PURCHASING VALUE</span><h2>Recorded order value</h2></div></div><p className="muted">{totalOrdered} across recorded orders, shown separately by currency.</p></section>
   </div>;
 }
