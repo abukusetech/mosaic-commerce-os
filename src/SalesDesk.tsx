@@ -79,7 +79,7 @@ export default function SalesDesk() {
     if(Number(posTax)<0||Number(posTax)>100){setError("Tax must be between 0 and 100 percent.");return;}
     if(posStatus==="credit"&&!posCustomer){setError("Select a customer for a credit sale.");return;}
     if(posPayment==="Cash"&&posStatus!=="credit"&&!openShift){setError("Open the cash register before recording a cash sale.");return;}
-    if(posPayment==="Cash"&&posStatus!=="credit"&&openShift?.currency!==posCurrency){setError("The POS currency must match the open register currency ("+openShift.currency+").");return;}
+    if(posPayment==="Cash"&&posStatus!=="credit"&&openShift&&openShift.currency!==posCurrency){setError("The POS currency must match the open register currency ("+openShift.currency+").");return;}
     const now=new Date().toISOString();const saleId=id();const receiptReference=ref("MOS");
     try{
       await db.transaction("rw",[db.entries,db.products,db.inventoryMovements,db.cashShifts],async()=>{
