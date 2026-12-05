@@ -796,3 +796,17 @@ button{font:inherit}
 .sidebar-info-button:hover{color:var(--clay)}
 .sidebar-info-button svg{width:17px;height:17px;flex:none}
 @media(prefers-reduced-motion:reduce){.workspace-loading-track span{animation:none;width:65%}}
+
+
+.connection-state{display:inline-flex;align-items:center;margin-top:7px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:700}.connection-state.online{color:#386d4b}.connection-state.offline{color:#9b5b32}
+.sync-history-heading{margin-top:28px}
+.security-status-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0}.security-status-grid>div{display:flex;align-items:center;gap:10px;padding:14px;border:1px solid var(--line,#ddd);min-width:0}.security-status-grid>div>svg{flex:0 0 auto}.security-status-grid>div>span:nth-child(2){display:flex;flex:1;flex-direction:column;min-width:0}.security-status-grid strong{font-size:13px}.security-status-grid small{font-size:11px;color:var(--muted,#666);overflow-wrap:anywhere}.security-good,.security-pending{font-size:10px;font-weight:700;text-transform:uppercase;white-space:nowrap}.security-good{color:#386d4b}.security-pending{color:#9b5b32}.mfa-enrollment{display:grid;gap:12px;max-width:420px;margin:20px 0;padding:18px;border:1px solid var(--line,#ddd)}.mfa-enrollment img{width:220px;height:220px;max-width:100%;object-fit:contain;background:#fff;padding:8px}.mfa-enrollment label{display:grid;gap:6px}.report-builder-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}.report-data-table{width:100%;border-collapse:collapse;font-size:12px}.report-data-table th,.report-data-table td{padding:10px 12px;border-bottom:1px solid var(--line,#ddd);text-align:left;vertical-align:top}.report-data-table th{font-size:10px;text-transform:uppercase;letter-spacing:.06em;background:var(--surface-soft,#f5f3ef)}.table-scroll{overflow-x:auto}.report-disclaimer{margin:12px 0 24px}
+@media(max-width:760px){.security-status-grid{grid-template-columns:1fr}.report-builder-grid{grid-template-columns:1fr 1fr}}
+@media print{
+ @page{size:A4 landscape;margin:14mm}
+ body{background:#fff!important;color:#111!important}
+ .sidebar,.workspace-header,.account-strip,.sidebar-info-button,.workspace-header-actions,.report-builder-controls,.button,.sync-message,.form-error,.footer,.site-header{display:none!important}
+ .app-shell,.workspace,.reports-page,.report-builder,.panel{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;background:#fff!important}
+ .report-table-panel{break-inside:auto}.report-data-table{font-size:9px}.report-data-table th,.report-data-table td{padding:5px;border:1px solid #bbb;color:#111!important}
+ .metric{break-inside:avoid}.metric strong{color:#111!important}.muted,.eyebrow{color:#333!important}
+}
