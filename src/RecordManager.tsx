@@ -65,7 +65,22 @@ export default function RecordManager(){
   const next={...parsed,id:selected.id,businessId,syncStatus:"local" as const};
   if("updatedAt" in next)next.updatedAt=new Date().toISOString();
   setBusy(true);
-  try{await (db.table(tableId) as any).put(next);setMessage("Record saved locally and queued for cloud synchronization.");}
+  try{
+   const oldQuantity=Number(selected.quantity??0),newQuantity=Number(next.quantity??0);
+   if((tableId==="products"||tableId==="inventoryBalances")&&"quantity" in next&&oldQuantity!==newQuantity){
+    if(newQuantity<0)throw new Error("Stock quantity cannot be negative.");
+    const productId=tableId==="products"?selected.id:String(next.productId??"");
+    const product=tableId==="products"?next:await db.products.get(productId);
+    if(!product)throw new Error("The linked product for this stock balance was not found.");
+    const now=new Date().toISOString();
+    const movement={id:crypto.randomUUID(),businessId,productId,productName:String(product.name??"Product"),type:"adjustment" as const,quantityDelta:newQuantity-oldQuantity,note:"Manual stock correction through record management",occurredAt:now,createdAt:now,branchId:typeof next.branchId==="string"?next.branchId:undefined,warehouseId:typeof next.warehouseId==="string"?next.warehouseId:undefined,syncStatus:"local" as const};
+    await db.transaction("rw",[db.table(tableId),db.inventoryMovements],async()=>{
+     await (db.table(tableId) as any).put(next);
+     await db.inventoryMovements.add(movement);
+    });
+   }else await (db.table(tableId) as any).put(next);
+   setMessage("Record saved locally and queued for cloud synchronization.");
+  }
   catch(e){setError(e instanceof Error?e.message:"Could not save this record.");}
   finally{setBusy(false);}
  }
