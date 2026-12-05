@@ -638,3 +638,7 @@ button{font:inherit}
 .intelligence-page .analytics-filter select{min-width:0}
 .intelligence-page .report-controls>label:not(.analytics-filter){min-width:130px}
 @media(max-width:560px){.finance-section-filter,.inventory-section-filter{grid-template-columns:1fr;gap:7px}.intelligence-page .analytics-filter{max-width:none;width:100%}}
+
+.reports-period-filter{display:grid;gap:5px;min-width:190px;color:#72383d;font-size:11px;font-weight:650}
+.reports-period-filter select{width:100%;min-height:42px;padding:0 38px 0 12px;border:1px solid #cfc4bd;border-radius:3px;background:#fffdfa;color:#401b1b;font:500 13px 'IBM Plex Sans',sans-serif}
+.reports-period-filter select:focus{outline:2px solid #ab644b;outline-offset:2px}
