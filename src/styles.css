@@ -2586,3 +2586,5 @@ select:not(.record-form select):not(.auth-form select){
  .procurement-workspace .purchase-order-foot{align-items:flex-start;gap:10px}
  .procurement-workspace .purchase-order-foot>div:last-child{justify-content:flex-start}
 }
+
+.procurement-workspace .procurement-overview{grid-column:1/-1!important}
