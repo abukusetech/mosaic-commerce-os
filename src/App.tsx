@@ -12,7 +12,7 @@ import Reports from "./Reports";
 import TeamManagement from "./TeamManagement";
 import SalesDesk from "./SalesDesk";
 import Inventory from "./Inventory";
-import CustomerCRM from "./CustomerCRM";
+import CustomerCRM from "./CustomerCRM";\nimport Finance from "./Finance";\nimport Intelligence from "./Intelligence";
 
 const FULL_NAME = "Merchant Operations, Sales, Analytics & Intelligence Core";
 const newId = () => crypto.randomUUID();
@@ -143,7 +143,7 @@ function SalesChart({ entries, currency }: { entries: LocalEntry[]; currency: st
   </section>;
 }
 
-type Section = "overview" | "status" | "sales" | "salesdesk" | "returns" | "inventory" | "procurement" | "reports" | "team" | "customers" | "expenses" | "ledger" | "data" | "settings";
+type Section = "overview" | "status" | "sales" | "salesdesk" | "returns" | "inventory" | "procurement" | "reports" | "intelligence" | "team" | "customers" | "finance" | "expenses" | "ledger" | "data" | "settings";
 
 function Workspace() {
   const { businessId, businessName, defaultCurrency, enabledCurrencies, role, saveCurrencySettings, branches, createBranch, activeBranchId, setActiveBranchId } = useBusiness();
@@ -671,9 +671,9 @@ function Workspace() {
 
   const filteredEntries = useMemo(() => records.filter(entry => (entry.description + " " + (entry.paymentMethod ?? "")).toLowerCase().includes(query.toLowerCase())), [records, query]);
   const nav: { id: Section; label: string; icon: typeof LayoutDashboard }[] = [
-    { id: "overview", label: "Overview", icon: LayoutDashboard }, { id: "status", label: "Platform status", icon: ShieldCheck }, { id: "sales", label: "Sales", icon: ShoppingBag }, { id: "salesdesk", label: "Sales desk & register", icon: ReceiptText }, { id: "returns", label: "Sales returns", icon: Undo2 }, { id: "inventory", label: "Inventory", icon: Boxes }, { id: "procurement", label: "Procurement", icon: Truck }, { id: "reports", label: "Reports", icon: ChartNoAxesCombined }, { id: "team", label: "Team access", icon: Users }, { id: "customers", label: "Customers", icon: Users }, { id: "expenses", label: "Expenses", icon: Wallet }, { id: "ledger", label: "Ledger", icon: ReceiptText }, { id: "data", label: "Data & backup", icon: ShieldCheck }, ...(role === "owner" ? [{ id: "settings" as Section, label: "Business settings", icon: Wallet }] : [])
+    { id: "overview", label: "Overview", icon: LayoutDashboard }, { id: "status", label: "Platform status", icon: ShieldCheck }, { id: "sales", label: "Sales", icon: ShoppingBag }, { id: "salesdesk", label: "Sales desk & register", icon: ReceiptText }, { id: "returns", label: "Sales returns", icon: Undo2 }, { id: "inventory", label: "Inventory", icon: Boxes }, { id: "procurement", label: "Procurement", icon: Truck }, { id: "reports", label: "Financial reports", icon: ChartNoAxesCombined }, { id: "intelligence", label: "Business intelligence", icon: ChartLine }, { id: "team", label: "Team access", icon: Users }, { id: "customers", label: "Customers", icon: Users }, { id: "finance", label: "Financial management", icon: Wallet }, { id: "ledger", label: "Ledger", icon: ReceiptText }, { id: "data", label: "Data & backup", icon: ShieldCheck }, ...(role === "owner" ? [{ id: "settings" as Section, label: "Business settings", icon: Wallet }] : [])
   ];
-  const heading: Record<Section, string> = { overview: "Business overview", status: "Platform status", sales: "Record a sale", salesdesk: "Sales desk & register", returns: "Sales returns", inventory: "Inventory", procurement: "Procurement & suppliers", reports: "Financial reports", team: "Team access & permissions", customers: "Customer accounts", expenses: "Record an expense", ledger: "Business ledger", data: "Data & backup", settings: "Business settings" };
+  const heading: Record<Section, string> = { overview: "Business overview", status: "Platform status", sales: "Record a sale", salesdesk: "Sales desk & register", returns: "Sales returns", inventory: "Inventory", procurement: "Procurement & suppliers", reports: "Financial reports", intelligence: "Business intelligence", finance: "Financial management", team: "Team access & permissions", customers: "Customer accounts", expenses: "Record an expense", ledger: "Business ledger", data: "Data & backup", settings: "Business settings" };
 
   return <><Seo title={heading[section] + " | MOSAIC"} description="MOSAIC merchant operations and sales workspace."/><div className="app-shell">
     <aside className="sidebar"><Brand/><span className="side-label">MANAGEMENT</span>{nav.map(item => <button type="button" key={item.id} className={section === item.id ? "workspace-nav active" : "workspace-nav"} onClick={() => { setSection(item.id); setError(""); }}><item.icon/> {item.label}</button>)}<div className="sidebar-bottom"><Link to="/"><CircleHelp/> Platform information</Link><span className="sidebar-caption">MOSAIC / {FULL_NAME}</span></div></aside>
@@ -779,7 +779,7 @@ function Workspace() {
         </form>}
       </section>}
       {section === "procurement" && <><Procurement/><ProcurementPlus businessId={businessId} branchId={selectedBranchId} primaryBranchId={primaryBranchId} role={role} currencies={enabledCurrencies}/></>}
-      {section === "reports" && <Reports/>}
+      {section === "reports" && <Reports/>}\n      {section === "finance" && <Finance/>}\n      {section === "intelligence" && <Intelligence/>}
       {section === "team" && <TeamManagement/>}
       {section === "inventory" && <Inventory businessId={businessId} branchId={selectedBranchId} primaryBranchId={primaryBranchId} defaultCurrency={defaultCurrency} role={role}/>}{section === "customers" && <><CustomerCRM businessId={businessId} branchId={selectedBranchId} primaryBranchId={primaryBranchId} currencies={enabledCurrencies}/>
 <section className="panel"><div className="panel-title"><div><span className="eyebrow">OUTSTANDING CREDIT</span><h2>Customers who owe you</h2><p className="muted">Credit purchases less payments received, grouped by currency.</p></div><span className="chart-unit">{people.filter(p=>[...customerBalances(records,p.id).values()].some(v=>v>0)).length} accounts owing</span></div>
