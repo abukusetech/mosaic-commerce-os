@@ -48,7 +48,7 @@ export default function Notifications() {
   const [preferences, setPreferences] = useState<Preferences>(defaults);
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const [permission, setPermission] = useState<NotificationPermission>(() => "Notification" in window ? Notification.permission : "denied");
-  const lastSaleRef = useRef<string | null>(null);
+  const seenNoticeIdsRef = useRef<Set<string> | null>(null);
 
   const entries = useLiveQuery(() => db.entries.where("businessId").equals(businessId).toArray(), [businessId], []) ?? [];
   const products = useLiveQuery(() => db.products.where("businessId").equals(businessId).toArray(), [businessId], []) ?? [];
@@ -195,14 +195,20 @@ export default function Notifications() {
     return [...totals].map(([currency, values]) => ({ currency, ...values }));
   }, [entries, activeBranchId, primaryBranch]);
 
-  const newestSale = entries.filter(entry => inBranch(entry) && entry.kind === "sale").sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   useEffect(() => {
-    if (!newestSale) return;
-    if (lastSaleRef.current && lastSaleRef.current !== newestSale.id && preferences.sales && permission === "granted") {
-      new Notification("MOSAIC · Sale recorded", { body: newestSale.description + " · " + money(newestSale.amountMinor, newestSale.currency) });
+    const currentIds = new Set(notices.map(item => item.id));
+    if (seenNoticeIdsRef.current === null) {
+      seenNoticeIdsRef.current = currentIds;
+      return;
     }
-    lastSaleRef.current = newestSale.id;
-  }, [newestSale?.id, preferences.sales, permission]);
+    if (permission === "granted" && "Notification" in window) {
+      for (const item of notices) {
+        if (seenNoticeIdsRef.current.has(item.id)) continue;
+        try { new Notification("MOSAIC · " + item.title, { body: item.detail }); } catch { /* In-app alerts remain available if the browser blocks a notification. */ }
+      }
+    }
+    seenNoticeIdsRef.current = currentIds;
+  }, [notices, permission]);
 
   async function enableBrowserAlerts() {
     if (!("Notification" in window)) return;
