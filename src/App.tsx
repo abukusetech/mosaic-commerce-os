@@ -520,11 +520,14 @@ function Workspace() {
     }
     if (remaining > 0) return fail("The payment could not be matched to the customer's outstanding credit records.");
     const now = new Date().toISOString();
-    const paymentRows = await Promise.all([...allocations].map(async ([branchId, allocatedAmount]) => {
-      const openShift = paymentMethod === "Cash" ? await db.cashShifts.where("businessId").equals(businessId).filter(shift => shift.status === "open" && (shift.branchId ?? primaryBranchId) === branchId).first() : undefined;
-      if (paymentMethod === "Cash" && !openShift) throw new Error("Open the cash register for branch payments before recording a cash receipt.");
-      return { id: newId(), businessId, branchId: branchId || undefined, shiftId: openShift?.id, kind: "payment" as const, description: "Payment from " + (person?.name ?? "customer"), amountMinor: allocatedAmount, currency: paymentCurrency, createdAt: now, syncStatus: "local" as const, customerId: paymentCustomer, paymentMethod };
-    }));
+    let paymentRows;
+    try {
+      paymentRows = await Promise.all([...allocations].map(async ([branchId, allocatedAmount]) => {
+        const openShift = paymentMethod === "Cash" ? await db.cashShifts.where("businessId").equals(businessId).filter(shift => shift.status === "open" && (shift.branchId ?? primaryBranchId) === branchId).first() : undefined;
+        if (paymentMethod === "Cash" && !openShift) throw new Error("Open the cash register for branch payments before recording a cash receipt.");
+        return { id: newId(), businessId, branchId: branchId || undefined, shiftId: openShift?.id, kind: "payment" as const, description: "Payment from " + (person?.name ?? "customer"), amountMinor: allocatedAmount, currency: paymentCurrency, createdAt: now, syncStatus: "local" as const, customerId: paymentCustomer, paymentMethod };
+      }));
+    } catch (reason) { return fail(reason instanceof Error ? reason.message : "Cash register is not open for this payment."); }
     await db.entries.bulkAdd(paymentRows);
     setPaymentAmount(""); setSection("customers");
   }
