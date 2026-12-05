@@ -393,7 +393,23 @@ function Workspace() {
     const outstanding = customerBalances(records, paymentCustomer).get(paymentCurrency) ?? 0;
     if (outstanding <= 0) return fail("This customer has no outstanding balance in " + paymentCurrency + ".");
     if (amountMinor > outstanding) return fail("The payment exceeds the outstanding " + paymentCurrency + " balance of " + money(outstanding, paymentCurrency) + ".");
-    await db.entries.add({ id: newId(), businessId, branchId: (selectedBranchId === "all" ? (person?.branchId ?? primaryBranchId) : selectedBranchId) || undefined, kind: "payment", description: "Payment from " + (person?.name ?? "customer"), amountMinor, currency: paymentCurrency, createdAt: new Date().toISOString(), syncStatus: "local", customerId: paymentCustomer, paymentMethod });
+    let remaining = amountMinor;
+    const allocations = new Map<string, number>();
+    for (const item of customerCreditSales(records, paymentCustomer).filter(row => row.sale.currency === paymentCurrency)) {
+      if (remaining <= 0) break;
+      const applied = Math.min(remaining, item.remainingMinor);
+      const branchKey = item.sale.branchId ?? primaryBranchId;
+      allocations.set(branchKey, (allocations.get(branchKey) ?? 0) + applied);
+      remaining -= applied;
+    }
+    if (remaining > 0) return fail("The payment could not be matched to the customer's outstanding credit records.");
+    const now = new Date().toISOString();
+    await db.entries.bulkAdd([...allocations].map(([branchId, allocatedAmount]) => ({
+      id: newId(), businessId, branchId: branchId || undefined, kind: "payment" as const,
+      description: "Payment from " + (person?.name ?? "customer"), amountMinor: allocatedAmount,
+      currency: paymentCurrency, createdAt: now, syncStatus: "local" as const,
+      customerId: paymentCustomer, paymentMethod
+    })));
     setPaymentAmount(""); setSection("customers");
   }
   async function removeProduct(product: Product) {
@@ -552,27 +568,34 @@ function Workspace() {
 }
 
 function customerBalances(entries: LocalEntry[], customerId: string) {
-  const credit=new Map<string,number>();
-  const payments=new Map<string,number>();
-  for(const entry of entries.filter(e=>e.customerId===customerId)){
-    if(entry.kind==="sale"&&entry.paymentStatus==="credit")credit.set(entry.currency,(credit.get(entry.currency)||0)+entry.amountMinor);
-    if(entry.kind==="payment")payments.set(entry.currency,(payments.get(entry.currency)||0)+entry.amountMinor);
+  const credit = new Map<string, number>();
+  const payments = new Map<string, number>();
+  const keyFor = (entry: LocalEntry) => entry.currency + "::" + (entry.branchId ?? "unassigned");
+  for (const entry of entries.filter(item => item.customerId === customerId)) {
+    const key = keyFor(entry);
+    if (entry.kind === "sale" && entry.paymentStatus === "credit") credit.set(key, (credit.get(key) ?? 0) + entry.amountMinor);
+    if (entry.kind === "payment") payments.set(key, (payments.get(key) ?? 0) + entry.amountMinor);
   }
-  const totals=new Map<string,number>();
-  for(const [currency,amount] of credit) totals.set(currency,Math.max(0,amount-(payments.get(currency)||0)));
+  const totals = new Map<string, number>();
+  for (const [key, amount] of credit) {
+    const [currency] = key.split("::");
+    totals.set(currency, (totals.get(currency) ?? 0) + Math.max(0, amount - (payments.get(key) ?? 0)));
+  }
   return totals;
 }
 function customerCreditSales(entries: LocalEntry[], customerId: string) {
   const customerEntries = entries.filter(entry => entry.customerId === customerId);
-  const paidByCurrency = new Map<string, number>();
+  const paidByAccount = new Map<string, number>();
+  const keyFor = (entry: LocalEntry) => entry.currency + "::" + (entry.branchId ?? "unassigned");
   for (const entry of customerEntries) {
-    if (entry.kind === "payment") paidByCurrency.set(entry.currency, (paidByCurrency.get(entry.currency) ?? 0) + entry.amountMinor);
+    if (entry.kind === "payment") paidByAccount.set(keyFor(entry), (paidByAccount.get(keyFor(entry)) ?? 0) + entry.amountMinor);
   }
   const sales = customerEntries.filter(entry => entry.kind === "sale" && entry.paymentStatus === "credit").sort((a,b) => a.createdAt.localeCompare(b.createdAt));
   return sales.map(sale => {
-    const available = paidByCurrency.get(sale.currency) ?? 0;
+    const key = keyFor(sale);
+    const available = paidByAccount.get(key) ?? 0;
     const applied = Math.min(sale.amountMinor, available);
-    paidByCurrency.set(sale.currency, available - applied);
+    paidByAccount.set(key, available - applied);
     return { sale, remainingMinor: sale.amountMinor - applied };
   }).filter(item => item.remainingMinor > 0);
 }
