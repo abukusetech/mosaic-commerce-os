@@ -11,48 +11,6 @@ const periodNames: Record<Period, string> = {
   "last-week": "Last week", "this-month": "This month", "last-month": "Last month"
 };
 function bounds(period: Period) {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const monday = (date: Date) => { const result = new Date(date); result.setDate(result.getDate() - ((result.getDay() + 6) % 7)); return result; };
-  let from = new Date(today), to = new Date(today);
-  if (period === "yesterday") { from.setDate(from.getDate() - 1); to = new Date(from); }
-  if (period === "this-week") from = monday(today);
-  if (period === "last-week") { to = monday(today); to.setDate(to.getDate() - 1); from = monday(to); }
-  if (period === "this-month") from = new Date(today.getFullYear(), today.getMonth(), 1);
-  if (period === "last-month") { from = new Date(today.getFullYear(), today.getMonth() - 1, 1); to = new Date(today.getFullYear(), today.getMonth(), 0); }
-  to.setHours(23, 59, 59, 999);
-  return { from, to };
-}
-function csvCell(value: string | number) {
-  const text = String(value);
-  return '"' + text.replace(/"/g, '""') + '"';
-}
-export default function Reports() {
-  const { businessId, enabledCurrencies, defaultCurrency, branches, activeBranchId } = useBusiness();
-  const [period, setPeriod] = useState<Period>("this-week");
-  const [currency, setCurrency] = useState(defaultCurrency);
-  const entries = useLiveQuery(() => db.entries.where("businessId").equals(businessId).toArray().then(rows => rows.sort((a,b) => b.createdAt.localeCompare(a.createdAt))), [businessId], []) ?? [];
-  const primaryBranchId = branches.find(branch => branch.is_primary)?.id ?? branches[0]?.id ?? "";
-  const branchEntries = useMemo(() => activeBranchId === "all" ? entries : entries.filter(entry => (entry.branchId ?? primaryBranchId) === activeBranchId), [entries, activeBranchId, primaryBranchId]);
-  const range = useMemo(() => bounds(period), [period]);
-  const filtered = useMemo(() => branchEntries.filter(entry => entry.currency === currency && new Date(entry.createdAt) >= range.from && new Date(entry.createdAt) <= range.to), [branchEntries, currency, range]);
-  const sales = filtered.filter(entry => entry.kind === "sale");
-  const expenses = filtered.filter(entry => entry.kind === "expense");
-  const payments = filtered.filter(entry => entry.kind === "payment");
-  const refunds = filtered.filter(entry => entry.kind === "refund");
-  const supplierPayments = filtered.filter(entry => entry.kind === "supplier_payment");
-  const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const currentStart = new Date(today); currentStart.setDate(currentStart.getDate() - 6);
-    const previousStart = new Date(today); previousStart.setDate(previousStart.getDate() - 13);
-    const previousEnd = new Date(today); previousEnd.setDate(previousEnd.getDate() - 7); previousEnd.setHours(23, 59, 59, 999);
-    const matchingSales = branchEntries.filter(entry => entry.kind === "sale" && entry.currency === currency);
-    const currentSales = matchingSales.filter(entry => new Date(entry.createdAt) >= currentStart && new Date(entry.createdAt) <= now);
-    const currentTotal = currentSales.reduce((sum, entry) => sum + entry.amountMinor, 0);
-    const previousTotal = matchingSales.filter(entry => new Date(entry.createdAt) >= previousStart && new Date(entry.createdAt) <= previousEnd).reduce((sum, entry) => sum + entry.amountMinor, 0);
-    const activeDays = new Set(currentSales.map(entry => new Date(entry.createdAt).toDateString())).size;
-    return { currentTotal, previousTotal, projectedWeek: currentTotal, activeDays, change: previousTotal > 0 ? ((currentTotal - previousTotal) / previousTotal) * 100 : null };
-  }, [branchEntries, currency]);
   const totalSales = sales.reduce((sum, entry) => sum + entry.amountMinor, 0);
   const totalExpenses = expenses.reduce((sum, entry) => sum + entry.amountMinor, 0);
   const paidSales = sales.filter(entry => entry.paymentStatus !== "credit").reduce((sum, entry) => sum + entry.amountMinor, 0);
