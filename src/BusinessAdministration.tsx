@@ -56,9 +56,11 @@ export default function BusinessAdministration(){
    supabase.from("business_fx_conversions").select("id,from_currency,to_currency,source_amount_minor,target_amount_minor,fee_minor,reference_rate,applied_rate,realized_gain_loss_minor,occurred_at,note").eq("business_id",businessId).order("occurred_at",{ascending:false}).limit(100)
   ]);
   if(businessError)throw businessError;
-  if(rateError)throw rateError;\n  if(conversionError)throw conversionError;
+  if(rateError)throw rateError;
+  if(conversionError)throw conversionError;
   setProfile({...emptyProfile,...business,default_tax_rate_basis_points:Number(business.default_tax_rate_basis_points??0)});
-  setRates((rateRows??[]) as ExchangeRate[]);\n  setConversions((conversionRows??[]) as FxConversion[]);
+  setRates((rateRows??[]) as ExchangeRate[]);
+  setConversions((conversionRows??[]) as FxConversion[]);
  }
  useEffect(()=>{void load().catch(e=>setError(e instanceof Error?e.message:"Could not load business settings."));},[businessId]);
  useEffect(()=>{setCurrencyDraft(enabledCurrencies);setDefaultDraft(defaultCurrency);setBase(defaultCurrency);},[enabledCurrencies,defaultCurrency]);
