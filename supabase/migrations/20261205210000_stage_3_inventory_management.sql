@@ -1,3 +1,7 @@
+alter table public.inventory_movements drop constraint if exists inventory_movements_movement_type_check;
+alter table public.inventory_movements add constraint inventory_movements_movement_type_check
+  check (movement_type in ('opening','purchase','sale','adjustment','return','waste','transfer','count'));
+
 alter table public.products
   add column if not exists barcode text,
   add column if not exists category text,
