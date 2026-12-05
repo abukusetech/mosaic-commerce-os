@@ -8,7 +8,7 @@ const number = (value: unknown) => Number(value ?? 0);
 
 function productToRemote(row: Product, businessId: string) {
   return {
-    id: row.id, business_id: businessId, name: row.name, sku: row.sku,
+    id: row.id, business_id: businessId, branch_id: row.branchId ?? null, name: row.name, sku: row.sku,
     quantity: row.quantity, reorder_level: row.reorderLevel ?? 5, unit: row.unit, cost_minor: row.costMinor,
     price_minor: row.priceMinor, currency: row.currency,
     created_at: row.createdAt, updated_at: row.updatedAt,
@@ -16,32 +16,32 @@ function productToRemote(row: Product, businessId: string) {
 }
 function customerToRemote(row: Customer, businessId: string) {
   return {
-    id: row.id, business_id: businessId, name: row.name, phone: row.phone,
+    id: row.id, business_id: businessId, branch_id: row.branchId ?? null, name: row.name, phone: row.phone,
     notes: row.notes, created_at: row.createdAt,
   };
 }
 function movementToRemote(row: InventoryMovement, businessId: string) {
-  return { id: row.id, business_id: businessId, product_id: row.productId ?? null, product_name: row.productName, movement_type: row.type, quantity_delta: row.quantityDelta, note: row.note, occurred_at: row.occurredAt, created_at: row.createdAt };
+  return { id: row.id, business_id: businessId, branch_id: row.branchId ?? null, product_id: row.productId ?? null, product_name: row.productName, movement_type: row.type, quantity_delta: row.quantityDelta, note: row.note, occurred_at: row.occurredAt, created_at: row.createdAt };
 }
 function movementFromRemote(row: RemoteRow): InventoryMovement {
-  return { id: String(row.id), productId: row.product_id ? String(row.product_id) : undefined, productName: String(row.product_name), type: row.movement_type as InventoryMovement["type"], quantityDelta: number(row.quantity_delta), note: String(row.note ?? ""), occurredAt: iso(row.occurred_at), createdAt: iso(row.created_at), syncStatus: "synced" };
+  return { id: String(row.id), productId: row.product_id ? String(row.product_id) : undefined, productName: String(row.product_name), type: row.movement_type as InventoryMovement["type"], quantityDelta: number(row.quantity_delta), note: String(row.note ?? ""), occurredAt: iso(row.occurred_at), createdAt: iso(row.created_at), branchId: row.branch_id ? String(row.branch_id) : undefined, syncStatus: "synced" };
 }
 function supplierToRemote(row: Supplier, businessId: string) {
-  return { id: row.id, business_id: businessId, name: row.name, contact_name: row.contactName, phone: row.phone, email: row.email, address: row.address, notes: row.notes, created_at: row.createdAt, updated_at: row.updatedAt };
+  return { id: row.id, business_id: businessId, branch_id: row.branchId ?? null, name: row.name, contact_name: row.contactName, phone: row.phone, email: row.email, address: row.address, notes: row.notes, created_at: row.createdAt, updated_at: row.updatedAt };
 }
 function orderToRemote(row: PurchaseOrder, businessId: string) {
-  return { id: row.id, business_id: businessId, supplier_id: row.supplierId, reference: row.reference, status: row.status, currency: row.currency, notes: row.notes, items: row.lines, ordered_at: row.orderedAt ?? null, received_at: row.receivedAt ?? null, created_at: row.createdAt, updated_at: row.updatedAt };
+  return { id: row.id, business_id: businessId, branch_id: row.branchId ?? null, supplier_id: row.supplierId, reference: row.reference, status: row.status, currency: row.currency, notes: row.notes, items: row.lines, ordered_at: row.orderedAt ?? null, received_at: row.receivedAt ?? null, created_at: row.createdAt, updated_at: row.updatedAt };
 }
 function supplierFromRemote(row: RemoteRow): Supplier {
-  return { id: String(row.id), name: String(row.name), contactName: String(row.contact_name ?? ""), phone: String(row.phone ?? ""), email: String(row.email ?? ""), address: String(row.address ?? ""), notes: String(row.notes ?? ""), createdAt: iso(row.created_at), updatedAt: iso(row.updated_at), syncStatus: "synced" };
+  return { id: String(row.id), name: String(row.name), contactName: String(row.contact_name ?? ""), phone: String(row.phone ?? ""), email: String(row.email ?? ""), address: String(row.address ?? ""), notes: String(row.notes ?? ""), createdAt: iso(row.created_at), updatedAt: iso(row.updated_at), branchId: row.branch_id ? String(row.branch_id) : undefined, syncStatus: "synced" };
 }
 function orderFromRemote(row: RemoteRow): PurchaseOrder {
   const items = Array.isArray(row.items) ? row.items as PurchaseOrder["lines"] : [];
-  return { id: String(row.id), reference: String(row.reference), supplierId: String(row.supplier_id ?? ""), status: row.status as PurchaseOrder["status"], currency: String(row.currency ?? "USD"), notes: String(row.notes ?? ""), lines: items, orderedAt: row.ordered_at ? iso(row.ordered_at) : undefined, receivedAt: row.received_at ? iso(row.received_at) : undefined, createdAt: iso(row.created_at), updatedAt: iso(row.updated_at), syncStatus: "synced" };
+  return { id: String(row.id), reference: String(row.reference), supplierId: String(row.supplier_id ?? ""), status: row.status as PurchaseOrder["status"], currency: String(row.currency ?? "USD"), notes: String(row.notes ?? ""), lines: items, orderedAt: row.ordered_at ? iso(row.ordered_at) : undefined, receivedAt: row.received_at ? iso(row.received_at) : undefined, createdAt: iso(row.created_at), updatedAt: iso(row.updated_at), branchId: row.branch_id ? String(row.branch_id) : undefined, syncStatus: "synced" };
 }
 function entryToRemote(row: LocalEntry, businessId: string) {
   return {
-    id: row.id, business_id: businessId, kind: row.kind, description: row.description,
+    id: row.id, business_id: businessId, branch_id: row.branchId ?? null, kind: row.kind, description: row.description,
     amount_minor: row.amountMinor, currency: row.currency, created_at: row.createdAt,
     customer_id: row.customerId ?? null, product_id: row.productId ?? null,
     quantity: row.quantity ?? null, payment_method: row.paymentMethod ?? null,
