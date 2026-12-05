@@ -38,7 +38,8 @@ export default function Procurement() {
   const people = inBranch(suppliers ?? []);
   const purchaseOrders = inBranch(orders ?? []);
   const stock = inBranch(products ?? []);
-  const supplierPayments = inBranch((ledgerEntries ?? []).filter(entry => entry.kind === "supplier_payment"));
+  const allSupplierPayments = (ledgerEntries ?? []).filter(entry => entry.kind === "supplier_payment");
+  const supplierPayments = inBranch(allSupplierPayments);
   const orderTotalMinor = (order: PurchaseOrder) => order.lines.reduce((sum, line) => sum + Math.round(line.quantity * line.unitCostMinor), 0);
   const orderPaidMinor = (order: PurchaseOrder) => supplierPayments.filter(payment => payment.purchaseOrderId === order.id).reduce((sum, payment) => sum + payment.amountMinor, 0);
   const orderDueMinor = (order: PurchaseOrder) => Math.max(0, orderTotalMinor(order) - orderPaidMinor(order));
@@ -134,7 +135,7 @@ export default function Procurement() {
   }
 
   async function removeSupplier(supplier: Supplier) {
-    if (purchaseOrders.some(order => order.supplierId === supplier.id) || supplierPayments.some(payment => payment.supplierId === supplier.id)) return setError("This supplier has purchasing or payment history. Keep the supplier record to preserve accounts payable records.");
+    if ((orders ?? []).some(order => order.supplierId === supplier.id) || allSupplierPayments.some(payment => payment.supplierId === supplier.id)) return setError("This supplier has purchasing or payment history. Keep the supplier record to preserve accounts payable records.");
     if (!window.confirm("Delete supplier " + supplier.name + "?")) return;
     await db.suppliers.delete(supplier.id);
     await queueRemoteDelete("suppliers", supplier.id, businessId);
