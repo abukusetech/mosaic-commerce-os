@@ -204,9 +204,6 @@ function Workspace() {
   const [productUnit, setProductUnit] = useState("units");
   const [productCost, setProductCost] = useState("");
   const [productPrice, setProductPrice] = useState("");
-  const [customerName, setCustomerName] = useState("");
-  const [customerPhone, setCustomerPhone] = useState("");
-  const [customerNotes, setCustomerNotes] = useState("");
   const [paymentCustomer, setPaymentCustomer] = useState("");
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
@@ -533,12 +530,6 @@ function Workspace() {
   void setAdjustmentDirection;
   void setProductUnit;
 
-  async function addCustomer(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError("");
-    if (!customerName.trim()) return fail("Enter the customer's name.");
-    await db.customers.add({ id: newId(), businessId, branchId: (selectedBranchId === "all" ? primaryBranchId : selectedBranchId) || undefined, name: customerName.trim(), phone: customerPhone.trim(), notes: customerNotes.trim(), createdAt: new Date().toISOString(), syncStatus: "local" });
-    setCustomerName(""); setCustomerPhone(""); setCustomerNotes("");
-  }
   async function recordPayment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); const amount = Number(paymentAmount);
     if (!paymentCustomer || !Number.isFinite(amount) || amount <= 0) return fail("Choose a customer and enter a valid payment amount.");
