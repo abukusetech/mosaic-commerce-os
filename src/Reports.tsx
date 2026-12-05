@@ -96,7 +96,7 @@ export default function Reports() {
       <div className="panel-title"><div><span className="eyebrow">MANAGEMENT INFORMATION</span><h2>Financial performance</h2></div><ChartNoAxesCombined/></div>
       <p className="muted">A period-based view of recorded sales, expenses and customer receipts. Figures are calculated from saved ledger entries, not estimates.</p>
       <div className="report-controls">
-        <div className="analytics-controls">{(Object.keys(periodNames) as Period[]).map(key => <button type="button" key={key} className={period === key ? "period-button active" : "period-button"} onClick={() => setPeriod(key)}>{periodNames[key]}</button>)}</div>
+        <label className="reports-period-filter">Reporting period<select value={period} onChange={event => setPeriod(event.target.value as Period)}>{(Object.keys(periodNames) as Period[]).map(key => <option key={key} value={key}>{periodNames[key]}</option>)}</select></label>
         <label>Currency<select value={currency} onChange={event => setCurrency(event.target.value)}>{[...new Set([...enabledCurrencies, ...entries.map(entry => entry.currency)])].map(code => <option key={code}>{code}</option>)}</select></label>
       </div>
       <div className="report-period"><span>{range.from.toLocaleDateString()} – {range.to.toLocaleDateString()}</span><button className="button button-outline" type="button" onClick={exportCsv}><Download size={15}/> Export CSV</button></div>
