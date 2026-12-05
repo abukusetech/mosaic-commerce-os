@@ -575,3 +575,5 @@ button{font:inherit}
 .branch-performance-row:hover,.branch-performance-row.selected{background:#F1EDE6}
 
 .dashboard-migration-note{font-size:10px;color:var(--clay);max-width:190px;line-height:1.4}
+
+.dashboard-branch-form{grid-column:1/-1;margin:0 0 16px!important}.dashboard-branch-form .record-form{max-width:720px}.dashboard-branch-form .backup-actions{margin-top:4px}
