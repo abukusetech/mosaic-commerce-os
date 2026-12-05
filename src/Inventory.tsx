@@ -7,8 +7,8 @@ import { money, dateLabel } from "./lib/format";
 type Props = { businessId:string; branchId:string|"all"; primaryBranchId:string; defaultCurrency:string; role:string };
 const uid=()=>crypto.randomUUID();
 const today=()=>new Date().toISOString().slice(0,10);
-export default function Inventory({businessId,branchId,defaultCurrency,role}:Props){
- const scope=branchId==="all"?"":branchId;
+export default function Inventory({businessId,branchId,primaryBranchId,defaultCurrency,role}:Props){
+ const scope=branchId==="all"?"":branchId; const recordBranchId=branchId==="all"?primaryBranchId:branchId;
  const [tab,setTab]=useState<"catalogue"|"warehouses"|"batches"|"serials"|"transfers"|"counts"|"alerts">("catalogue");
  const [error,setError]=useState(""); const [success,setSuccess]=useState("");
  const [name,setName]=useState(""); const [sku,setSku]=useState(""); const [barcode,setBarcode]=useState(""); const [qty,setQty]=useState("0"); const [reorder,setReorder]=useState("5"); const [unit,setUnit]=useState("units"); const [cost,setCost]=useState(""); const [price,setPrice]=useState(""); const [currency]=useState(defaultCurrency); const [category,setCategory]=useState(""); const [brand,setBrand]=useState(""); const [specs,setSpecs]=useState(""); const [variations,setVariations]=useState(""); const [tracking,setTracking]=useState<"none"|"batch"|"serial">("none");
