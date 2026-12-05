@@ -55,7 +55,7 @@ export default function SalesDesk() {
   const tax=Math.round(Math.max(0,subtotal-discount)*taxRate/10000);
   const total=Math.max(0,subtotal-discount)+tax;
   const shiftEntries=useMemo(()=>openShift ? entries.filter(e=>e.shiftId===openShift.id) : [],[entries,openShift]);
-  const expectedCash=(openShift?.openingFloatMinor ?? 0)+shiftEntries.filter(e=>e.paymentStatus!=="credit" && e.paymentMethod==="Cash" && e.kind==="sale").reduce((n,e)=>n+e.amountMinor,0)-shiftEntries.filter(e=>(e.kind==="refund" || e.kind==="expense") && e.paymentMethod==="Cash").reduce((n,e)=>n+e.amountMinor,0);
+  const expectedCash=(openShift?.openingFloatMinor ?? 0)+shiftEntries.filter(e=>e.currency===openShift?.currency && e.paymentMethod==="Cash" && (e.kind==="sale" && e.paymentStatus!=="credit" || e.kind==="payment")).reduce((n,e)=>n+e.amountMinor,0)-shiftEntries.filter(e=>e.currency===openShift?.currency && (e.kind==="refund" || e.kind==="expense" || e.kind==="supplier_payment") && e.paymentMethod==="Cash").reduce((n,e)=>n+e.amountMinor,0);
   function addPosItem(){
     const product=products.find(p=>p.id===posProduct);const quantity=Number(posQuantity);
     if(!product||!Number.isFinite(quantity)||quantity<=0){setError("Choose a product and enter a valid quantity.");return;}
@@ -69,7 +69,7 @@ export default function SalesDesk() {
     if(posDiscountMinor>posSubtotal){setError("Discount cannot exceed the sale subtotal.");return;}
     if(Number(posTax)<0||Number(posTax)>100){setError("Tax must be between 0 and 100 percent.");return;}
     if(posStatus==="credit"&&!posCustomer){setError("Select a customer for a credit sale.");return;}
-    if(posPayment==="Cash"&&!openShift){setError("Open the cash register before recording a cash sale.");return;}
+    if(posPayment==="Cash"&&!openShift){setError("Open the cash register before recording a cash sale.");return;}\n    if(posPayment==="Cash"&&openShift.currency!==posCurrency){setError("The POS currency must match the open register currency ("+openShift.currency+").");return;}
     const now=new Date().toISOString();const saleId=id();const receiptReference=ref("MOS");
     try{
       await db.transaction("rw",[db.entries,db.products,db.inventoryMovements,db.cashShifts],async()=>{
@@ -110,7 +110,7 @@ export default function SalesDesk() {
   async function openRegister(event:FormEvent){
     event.preventDefault();setError("");if(openShift){setError("A register shift is already open for this branch.");return;}
     const amount=Math.round(Number(openingFloat)*100);if(!Number.isFinite(amount)||amount<0){setError("Enter a valid opening float.");return;}
-    const now=new Date().toISOString();await db.cashShifts.add({id:id(),businessId,branchId,reference:ref("SHIFT"),openedAt:now,openingFloatMinor:amount,openingNote:openingNote.trim(),status:"open",syncStatus:"local"});setOpeningFloat("0");setOpeningNote("");setMessage("Cash register opened.");
+    const now=new Date().toISOString();await db.cashShifts.add({id:id(),businessId,branchId,reference:ref("SHIFT"),currency:defaultCurrency,openedAt:now,openingFloatMinor:amount,openingNote:openingNote.trim(),status:"open",syncStatus:"local"});setOpeningFloat("0");setOpeningNote("");setMessage("Cash register opened.");
   }
   async function closeRegister(event:FormEvent){
     event.preventDefault();if(!openShift)return;const counted=Math.round(Number(countedCash)*100);if(!Number.isFinite(counted)||counted<0){setError("Enter the physical cash counted.");return;}
@@ -138,9 +138,9 @@ export default function SalesDesk() {
       </form>
     </section>
     <section className="panel form-panel"><div className="panel-title"><div><span className="eyebrow">CASH CONTROL</span><h2>Register and shift reconciliation</h2></div><Wallet/></div>
-      {openShift ? <><div className="backup-summary"><div><span>Shift reference</span><strong>{openShift.reference}</strong></div><div><span>Opened</span><strong>{dateLabel(openShift.openedAt)}</strong></div><div><span>Opening float</span><strong>{money(openShift.openingFloatMinor,defaultCurrency)}</strong></div><div><span>Expected cash</span><strong>{money(expectedCash,defaultCurrency)}</strong></div></div><form className="record-form" onSubmit={closeRegister}><label>Physical cash counted<input required type="number" min="0" step="0.01" value={countedCash} onChange={e=>setCountedCash(e.target.value)} placeholder="0.00"/></label><label>Closing notes<textarea rows={2} value={closingNote} onChange={e=>setClosingNote(e.target.value)}/></label><button className="button button-primary" type="submit">Close shift and reconcile</button></form></> :
+      {openShift ? <><div className="backup-summary"><div><span>Shift reference</span><strong>{openShift.reference}</strong></div><div><span>Opened</span><strong>{dateLabel(openShift.openedAt)}</strong></div><div><span>Opening float</span><strong>{money(openShift.openingFloatMinor,openShift.currency)}</strong></div><div><span>Expected cash</span><strong>{money(expectedCash,openShift.currency)}</strong></div></div><form className="record-form" onSubmit={closeRegister}><label>Physical cash counted<input required type="number" min="0" step="0.01" value={countedCash} onChange={e=>setCountedCash(e.target.value)} placeholder="0.00"/></label><label>Closing notes<textarea rows={2} value={closingNote} onChange={e=>setClosingNote(e.target.value)}/></label><button className="button button-primary" type="submit">Close shift and reconcile</button></form></> :
       <form className="record-form" onSubmit={openRegister}><div className="form-grid"><label>Opening cash float<input required type="number" min="0" step="0.01" value={openingFloat} onChange={e=>setOpeningFloat(e.target.value)}/></label><label>Opening note<input value={openingNote} onChange={e=>setOpeningNote(e.target.value)} placeholder="Till handover or opening count"/></label></div><button className="button button-primary" type="submit">Open cash register</button></form>}
-      {shifts.slice(0,8).map(s=><div className="entry-row" key={s.id}><div className="entry-main"><strong>{s.reference}</strong><small>{dateLabel(s.openedAt)} · {s.status}</small></div>{s.status==="closed"&&<strong>{money(s.differenceMinor??0,defaultCurrency)} variance</strong>}</div>)}
+      {shifts.slice(0,8).map(s=><div className="entry-row" key={s.id}><div className="entry-main"><strong>{s.reference}</strong><small>{dateLabel(s.openedAt)} · {s.status}</small></div>{s.status==="closed"&&<strong>{money(s.differenceMinor??0,s.currency)} variance</strong>}</div>)}
     </section>
     <section className="panel form-panel"><div className="panel-title"><div><span className="eyebrow">SALES DOCUMENTS</span><h2>Quotations, pro forma invoices and orders</h2></div><FileText/></div>
       <form className="record-form" onSubmit={saveDocument}>
