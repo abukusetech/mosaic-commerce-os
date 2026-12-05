@@ -172,6 +172,7 @@ function Workspace() {
   const [query, setQuery] = useState("");
   const [saleAmount, setSaleAmount] = useState("");
   const [saleProduct, setSaleProduct] = useState("");
+  const [saleBarcode, setSaleBarcode] = useState("");
   const [saleCustomer, setSaleCustomer] = useState("");
   const [saleQuantity, setSaleQuantity] = useState("1");
   const [salePayment, setSalePayment] = useState("Cash");
@@ -358,6 +359,18 @@ function Workspace() {
       setError(""); window.alert("Business currency settings saved.");
     } catch (reason) { fail(reason instanceof Error ? reason.message : "Could not save currency settings."); }
   }
+  function resolveSaleBarcode(value: string) {
+    const code = value.trim().toLowerCase();
+    if (!code) return;
+    const match = stock.find(product => product.sku.trim().toLowerCase() === code);
+    if (!match) return fail("No product matches barcode or SKU " + value.trim() + ".");
+    setSaleProduct(match.id);
+    setSaleCurrency(match.currency);
+    setSaleAmount((match.priceMinor * Math.max(1, Number(saleQuantity) || 1) / 100).toFixed(2));
+    setSaleBarcode("");
+    setError("");
+  }
+
   async function recordSale(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
     const amountMinor = saleTotalMinor; const quantity = Number(saleQuantity);
@@ -671,6 +684,7 @@ function Workspace() {
         </aside>
       </div>}
       {section === "sales" && <section className="panel form-panel"><div className="panel-title"><div><span className="eyebrow">TRANSACTION ENTRY</span><h2>New sale</h2></div><ShoppingBag/></div><form className="record-form" onSubmit={recordSale}>
+        <label>Barcode / SKU<input value={saleBarcode} onChange={event=>setSaleBarcode(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"){event.preventDefault();resolveSaleBarcode(saleBarcode);}}} placeholder="Scan barcode or enter product SKU"/></label>
         <label>Product<select value={saleProduct} onChange={event => setSaleProduct(event.target.value)}><option value="">Sale without catalogue item</option>{stock.map(product => <option key={product.id} value={product.id}>{product.name} · {product.quantity} {product.unit} available</option>)}</select></label>
         <div className="form-grid"><label>Quantity<input type="number" min="0.001" step="0.001" value={saleQuantity} onChange={event => setSaleQuantity(event.target.value)}/></label><label>Sale amount<select value={saleCurrency} onChange={event => setSaleCurrency(event.target.value)}>{enabledCurrencies.map(code => <option key={code}>{code}</option>)}</select><input type="number" min="0.01" step="0.01" required value={saleAmount} onChange={event => setSaleAmount(event.target.value)} placeholder="0.00"/></label></div>
         <div className="form-grid"><label>Discount amount ({saleCurrency})<input type="number" min="0" max={saleAmount || undefined} step="0.01" value={saleDiscount} onChange={event=>setSaleDiscount(event.target.value)}/></label><label>Tax rate (%)<input type="number" min="0" max="100" step="0.01" value={saleTaxRate} onChange={event=>setSaleTaxRate(event.target.value)}/></label></div>
