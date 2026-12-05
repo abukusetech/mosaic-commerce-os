@@ -64,7 +64,7 @@ export default function TeamManagement(){
    setCurrentUserId(userData.user?.id??"");
    const ownProfile=(profileRows??[]).find(row=>row.id===userData.user?.id);setMyFullName(ownProfile?.full_name??"");setMyPhone(ownProfile?.phone??"");
    setMembers((memberRows??[]) as Member[]);
-   setProfiles(Object.fromEntries((profileRows??[]).map(row=>[row.id,{full_name:row.full_name??"",phone:row.phone??""]])));
+   setProfiles(Object.fromEntries((profileRows??[]).map(row=>[row.id,{full_name:row.full_name??"",phone:row.phone??""}])));
    setInvitations((inviteRows??[]) as Invitation[]);
    setActivity((activityRows??[]) as Activity[]);
   }
