@@ -389,7 +389,11 @@ function Workspace() {
     event.preventDefault(); setError(""); const amount = Number(paymentAmount);
     if (!paymentCustomer || !Number.isFinite(amount) || amount <= 0) return fail("Choose a customer and enter a valid payment amount.");
     const person = people.find(customer => customer.id === paymentCustomer);
-    await db.entries.add({ id: newId(), businessId, branchId: (selectedBranchId === "all" ? (person?.branchId ?? primaryBranchId) : selectedBranchId) || undefined, kind: "payment", description: "Payment from " + (person?.name ?? "customer"), amountMinor: Math.round(amount * 100), currency: paymentCurrency, createdAt: new Date().toISOString(), syncStatus: "local", customerId: paymentCustomer, paymentMethod });
+    const amountMinor = Math.round(amount * 100);
+    const outstanding = customerBalances(records, paymentCustomer).get(paymentCurrency) ?? 0;
+    if (outstanding <= 0) return fail("This customer has no outstanding balance in " + paymentCurrency + ".");
+    if (amountMinor > outstanding) return fail("The payment exceeds the outstanding " + paymentCurrency + " balance of " + money(outstanding, paymentCurrency) + ".");
+    await db.entries.add({ id: newId(), businessId, branchId: (selectedBranchId === "all" ? (person?.branchId ?? primaryBranchId) : selectedBranchId) || undefined, kind: "payment", description: "Payment from " + (person?.name ?? "customer"), amountMinor, currency: paymentCurrency, createdAt: new Date().toISOString(), syncStatus: "local", customerId: paymentCustomer, paymentMethod });
     setPaymentAmount(""); setSection("customers");
   }
   async function removeProduct(product: Product) {
