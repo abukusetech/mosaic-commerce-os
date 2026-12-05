@@ -403,3 +403,19 @@ button{font:inherit}
 .report-chart{min-height:220px}
 @media(max-width:800px){.report-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.report-controls{align-items:stretch;flex-direction:column}.report-controls label{width:100%}.report-period{align-items:flex-start;flex-direction:column}.report-period .button{width:100%;justify-content:center}.report-metrics,.report-metrics-secondary{grid-template-columns:1fr}}
+
+
+/* Team access and account recovery */
+.team-page{display:grid;gap:17px}
+.team-page>.panel{margin-top:0}
+.team-account-id{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:20px;padding:15px 16px;border:1px solid #E7E0D8;background:#F8F6F1}
+.team-account-id>div{display:grid;gap:6px;min-width:0}
+.team-account-id strong{font:500 11px 'IBM Plex Mono',monospace;color:#401B1B;overflow-wrap:anywhere}
+.team-account-id .button{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;min-height:36px}
+.team-member-row{gap:14px}
+.team-member-info{min-width:0;display:grid;gap:5px}
+.team-member-info>strong{font-size:11px;overflow-wrap:anywhere}
+.team-member-actions{display:flex;align-items:center;gap:9px}
+.team-member-actions select{min-height:34px;max-width:120px;border:1px solid #D7D0C8;background:#fffefa;padding:0 8px;color:#401B1B;font:500 10px 'IBM Plex Sans',sans-serif}
+.auth-forgot-link{display:block;margin:13px 0 0 auto;font-size:11px;color:#72383D}
+@media(max-width:560px){.team-account-id{align-items:flex-start;flex-direction:column}.team-account-id .button{width:100%;justify-content:center}.team-member-row{align-items:flex-start}.team-member-actions{flex-shrink:0}}
