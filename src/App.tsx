@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useRef, type FormEvent, type ChangeEvent } from "react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
-import { Activity, Boxes, CircleHelp, CreditCard, LayoutDashboard, Plus, ShoppingBag, Wallet, ChartLine, Users, ReceiptText, Search, Trash2, Package, Download, Upload, ShieldCheck, Pencil, RefreshCw, Printer, Truck, ChartNoAxesCombined } from "lucide-react";
+import { Activity, Boxes, CircleHelp, CreditCard, LayoutDashboard, Plus, ShoppingBag, Wallet, ChartLine, Users, ReceiptText, Search, Trash2, Package, Download, Upload, ShieldCheck, Pencil, RefreshCw, Printer, Truck, ChartNoAxesCombined, Undo2 } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type LocalEntry, type Product, type Customer, type Supplier, type PurchaseOrder, type InventoryMovement } from "./lib/db";
 import { money, dateLabel } from "./lib/format";
@@ -139,7 +139,7 @@ function SalesChart({ entries, currency }: { entries: LocalEntry[]; currency: st
   </section>;
 }
 
-type Section = "overview" | "status" | "sales" | "inventory" | "procurement" | "reports" | "team" | "customers" | "expenses" | "ledger" | "data" | "settings";
+type Section = "overview" | "status" | "sales" | "returns" | "inventory" | "procurement" | "reports" | "team" | "customers" | "expenses" | "ledger" | "data" | "settings";
 
 function Workspace() {
   const { businessId, businessName, defaultCurrency, enabledCurrencies, role, saveCurrencySettings, branches, createBranch, activeBranchId, setActiveBranchId } = useBusiness();
@@ -176,6 +176,11 @@ function Workspace() {
   const [saleQuantity, setSaleQuantity] = useState("1");
   const [salePayment, setSalePayment] = useState("Cash");
   const [saleStatus, setSaleStatus] = useState<"paid" | "credit">("paid");
+  const [returnSaleId, setReturnSaleId] = useState("");
+  const [returnAmount, setReturnAmount] = useState("");
+  const [returnQuantity, setReturnQuantity] = useState("");
+  const [returnReason, setReturnReason] = useState("");
+  const [returnMethod, setReturnMethod] = useState("Cash");
   const [expenseName, setExpenseName] = useState("");
   const [expenseAmount, setExpenseAmount] = useState("");
   const [expenseMethod, setExpenseMethod] = useState("Cash");
@@ -228,6 +233,11 @@ function Workspace() {
 
   const lowStock = stock.filter(product => product.quantity <= (product.reorderLevel ?? 5));
   const selectedProduct = stock.find(product => product.id === saleProduct);
+  const returnableSales = records.filter(entry => entry.kind === "sale").sort((a,b) => b.createdAt.localeCompare(a.createdAt));
+  const selectedReturnSale = returnableSales.find(entry => entry.id === returnSaleId);
+  const linkedReturns = selectedReturnSale ? records.filter(entry => entry.kind === "refund" && entry.relatedEntryId === selectedReturnSale.id) : [];
+  const remainingReturnAmount = selectedReturnSale ? Math.max(0, selectedReturnSale.amountMinor - linkedReturns.reduce((sum, entry) => sum + entry.amountMinor, 0)) : 0;
+  const remainingReturnQuantity = selectedReturnSale?.quantity ? Math.max(0, selectedReturnSale.quantity - linkedReturns.reduce((sum, entry) => sum + (entry.quantity ?? 0), 0)) : 0;
   useEffect(() => { localStorage.setItem("mosaic-dashboard-columns:"+businessId, dashboardColumns); }, [dashboardColumns]);
   useEffect(() => { localStorage.setItem("mosaic-dashboard-widgets:"+businessId, JSON.stringify(visibleWidgets)); }, [visibleWidgets]);
   const dashboardBounds = useMemo(() => {
@@ -251,6 +261,7 @@ function Workspace() {
   }, [dashboardRange,customStart,customEnd]);
   const dashboardRecords = useMemo(() => records.filter(entry => { const time = new Date(entry.createdAt).getTime(); return time >= dashboardBounds.start.getTime() && time < dashboardBounds.end.getTime(); }), [records,dashboardBounds]);
   const dashboardSales = dashboardRecords.filter(entry => entry.kind === "sale");
+  const dashboardRefunds = dashboardRecords.filter(entry => entry.kind === "refund");
   const dashboardExpenses = dashboardRecords.filter(entry => entry.kind === "expense");
   const previousDashboardRecords = useMemo(() => {
     const duration = dashboardBounds.end.getTime()-dashboardBounds.start.getTime();
@@ -472,9 +483,9 @@ function Workspace() {
 
   const filteredEntries = useMemo(() => records.filter(entry => (entry.description + " " + (entry.paymentMethod ?? "")).toLowerCase().includes(query.toLowerCase())), [records, query]);
   const nav: { id: Section; label: string; icon: typeof LayoutDashboard }[] = [
-    { id: "overview", label: "Overview", icon: LayoutDashboard }, { id: "status", label: "Platform status", icon: ShieldCheck }, { id: "sales", label: "Sales", icon: ShoppingBag }, { id: "inventory", label: "Inventory", icon: Boxes }, { id: "procurement", label: "Procurement", icon: Truck }, { id: "reports", label: "Reports", icon: ChartNoAxesCombined }, { id: "team", label: "Team access", icon: Users }, { id: "customers", label: "Customers", icon: Users }, { id: "expenses", label: "Expenses", icon: Wallet }, { id: "ledger", label: "Ledger", icon: ReceiptText }, { id: "data", label: "Data & backup", icon: ShieldCheck }, ...(role === "owner" ? [{ id: "settings" as Section, label: "Business settings", icon: Wallet }] : [])
+    { id: "overview", label: "Overview", icon: LayoutDashboard }, { id: "status", label: "Platform status", icon: ShieldCheck }, { id: "sales", label: "Sales", icon: ShoppingBag }, { id: "returns", label: "Sales returns", icon: Undo2 }, { id: "inventory", label: "Inventory", icon: Boxes }, { id: "procurement", label: "Procurement", icon: Truck }, { id: "reports", label: "Reports", icon: ChartNoAxesCombined }, { id: "team", label: "Team access", icon: Users }, { id: "customers", label: "Customers", icon: Users }, { id: "expenses", label: "Expenses", icon: Wallet }, { id: "ledger", label: "Ledger", icon: ReceiptText }, { id: "data", label: "Data & backup", icon: ShieldCheck }, ...(role === "owner" ? [{ id: "settings" as Section, label: "Business settings", icon: Wallet }] : [])
   ];
-  const heading: Record<Section, string> = { overview: "Business overview", status: "Platform status", sales: "Record a sale", inventory: "Inventory", procurement: "Procurement & suppliers", reports: "Financial reports", team: "Team access & permissions", customers: "Customer accounts", expenses: "Record an expense", ledger: "Business ledger", data: "Data & backup", settings: "Business settings" };
+  const heading: Record<Section, string> = { overview: "Business overview", status: "Platform status", sales: "Record a sale", returns: "Sales returns", inventory: "Inventory", procurement: "Procurement & suppliers", reports: "Financial reports", team: "Team access & permissions", customers: "Customer accounts", expenses: "Record an expense", ledger: "Business ledger", data: "Data & backup", settings: "Business settings" };
 
   return <><Seo title={heading[section] + " | MOSAIC"} description="MOSAIC merchant operations and sales workspace."/><div className="app-shell">
     <aside className="sidebar"><Brand/><span className="side-label">MANAGEMENT</span>{nav.map(item => <button type="button" key={item.id} className={section === item.id ? "workspace-nav active" : "workspace-nav"} onClick={() => { setSection(item.id); setError(""); }}><item.icon/> {item.label}</button>)}<div className="sidebar-bottom"><Link to="/"><CircleHelp/> Platform information</Link><span className="sidebar-caption">MOSAIC / {FULL_NAME}</span></div></aside>
