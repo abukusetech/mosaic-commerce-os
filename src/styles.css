@@ -521,3 +521,27 @@ button{font:inherit}
   .performance-summary strong{font-size:12px}
   .performance-labels{font-size:8px}
 }
+
+
+.dashboard-grid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(265px,.82fr);gap:16px;align-items:start}
+.dashboard-primary,.dashboard-rail{min-width:0;display:grid;gap:0}
+.dashboard-primary>.metric-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.dashboard-primary>.panel{margin-top:16px}
+.dashboard-rail>.panel{margin-top:0;margin-bottom:16px}
+.dashboard-widget>.panel-title>svg{width:18px;height:18px;color:#D8B9F3;stroke-width:1.5}
+.dashboard-rank-list{display:grid;margin-top:13px}
+.dashboard-rank-row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:9px;align-items:center;padding:12px 0;border-top:1px solid rgba(236,218,255,.14)}
+.dashboard-rank-row>span{font-size:9px;color:#D8B9F3}
+.dashboard-rank-row>div{display:grid;gap:4px;min-width:0}
+.dashboard-rank-row strong{font-size:10px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dashboard-rank-row small{font-size:9px;color:#D2BDE8}
+.dashboard-rank-row>b{font-size:9px;color:#F5EFFF;text-align:right;white-space:nowrap}
+.dashboard-empty-note{font-size:10px;line-height:1.7;color:#D9C9E9;margin:16px 0 4px}
+.payment-mix-list{display:grid;gap:15px;margin-top:18px}
+.payment-mix-row{display:grid;gap:7px}
+.payment-mix-row>div:first-child{display:flex;justify-content:space-between;gap:10px;font-size:10px;color:#E8DDF5}
+.payment-mix-row strong{font-size:10px;color:#fff}
+.payment-mix-track{height:6px;background:rgba(230,208,255,.16);border-radius:8px;overflow:hidden}
+.payment-mix-track span{display:block;height:100%;background:#D9B9F4;border-radius:8px}
+@media(max-width:1050px){.dashboard-grid{grid-template-columns:minmax(0,1fr)}.dashboard-rail{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.dashboard-rail>.panel{margin:0}.dashboard-rail>.panel:last-child{grid-column:1/-1}}
+@media(max-width:720px){.dashboard-primary>.metric-grid{grid-template-columns:1fr}.dashboard-rail{grid-template-columns:1fr}.dashboard-rail>.panel:last-child{grid-column:auto}}
