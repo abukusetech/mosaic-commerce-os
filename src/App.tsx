@@ -398,7 +398,7 @@ function Workspace() {
     if (saleStatus === "credit" && !saleCustomer) return fail("Choose the customer who is receiving this credit sale.");
     const customer = people.find(person => person.id === saleCustomer);
     try {
-      await db.transaction("rw", [db.entries, db.products, db.inventoryMovements, db.cashShifts], async () => {
+      await db.transaction("rw", [db.entries, db.products, db.inventoryMovements, db.cashShifts, db.inventoryBatches, db.inventorySerials, db.inventoryBalances], async () => {
         const now = new Date().toISOString();
         const currentProduct = selectedProduct ? await db.products.get(selectedProduct.id) : undefined;
         if (selectedProduct && (!currentProduct || currentProduct.businessId !== businessId)) throw new Error("The selected product is no longer available in this business.");
@@ -412,6 +412,22 @@ function Workspace() {
         if (salePayment === "Cash" && saleStatus !== "credit" && openShift?.currency !== saleCurrency) throw new Error("Sale currency must match the open register currency (" + (openShift?.currency ?? "") + ").");
         await db.entries.add({ id: saleId, businessId, branchId: saleBranchId || undefined, shiftId: openShift?.id, kind: "sale", description: currentProduct ? currentProduct.name + " sale" : "Sale", amountMinor, subtotalMinor: saleSubtotalMinor, discountMinor: saleDiscountMinor, taxRateBasisPoints: saleTaxBasisPoints, taxMinor: saleTaxMinor, promotionLabel: salePromotion.trim() || undefined, receiptReference, currency: saleCurrency, createdAt: now, syncStatus: "local", customerId: customer?.id, productId: currentProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus });
         if (currentProduct) {
+          if(currentProduct.trackingMode==="batch"){
+            let remaining=quantity;
+            const lots=await db.inventoryBatches.where("businessId").equals(businessId).filter(batch=>batch.productId===currentProduct.id&&batch.quantity>0).toArray();
+            lots.sort((a,b)=>(a.expiryDate??"9999-12-31").localeCompare(b.expiryDate??"9999-12-31")||a.receivedAt.localeCompare(b.receivedAt));
+            if(lots.reduce((sum,batch)=>sum+batch.quantity,0)<quantity)throw new Error("Tracked batch quantities are insufficient for this sale. Receive or reconcile batches first.");
+            for(const batch of lots){if(remaining<=0)break;const used=Math.min(batch.quantity,remaining);await db.inventoryBatches.update(batch.id,{quantity:batch.quantity-used,syncStatus:"local"});remaining-=used;}
+          }
+          if(currentProduct.trackingMode==="serial"){
+            if(!Number.isInteger(quantity))throw new Error("Serial-tracked products must be sold in whole units.");
+            const available=await db.inventorySerials.where("businessId").equals(businessId).filter(serial=>serial.productId===currentProduct.id&&serial.status==="available").toArray();
+            if(available.length<quantity)throw new Error("There are not enough available serial numbers for this sale.");
+            for(const serial of available.slice(0,quantity))await db.inventorySerials.update(serial.id,{status:"sold",syncStatus:"local"});
+          }
+          let toAllocate=quantity;
+          const balances=await db.inventoryBalances.where("businessId").equals(businessId).filter(balance=>balance.productId===currentProduct.id&&balance.quantity>0).toArray();
+          for(const balance of balances){if(toAllocate<=0)break;const used=Math.min(balance.quantity,toAllocate);await db.inventoryBalances.update(balance.id,{quantity:balance.quantity-used,updatedAt:now,syncStatus:"local"});toAllocate-=used;}
           await db.products.update(currentProduct.id, { quantity: currentProduct.quantity - quantity, updatedAt: now, syncStatus: "local" });
           await db.inventoryMovements.add({ id: newId(), businessId, branchId: currentProduct.branchId ?? primaryBranchId, productId: currentProduct.id, productName: currentProduct.name, type: "sale", quantityDelta: -quantity, note: "Sale recorded", occurredAt: now, createdAt: now, syncStatus: "local" });
         }
