@@ -147,8 +147,7 @@ function SalesChart({ entries, currency }: { entries: LocalEntry[]; currency: st
     }));
   }, [period, entries, currency]);
   const total = points.reduce((sum, point) => sum + point.amount, 0);
-  const average = points.length ? Math.round(total / points.length) : 0;
-  const max = Math.max(1, ...points.map(point => point.amount));
+  const average = points.length ? Math.round(total / points.length) : 0;  const max = Math.max(1, ...points.map(point => point.amount));
   const coordinates = points.map((point, index) => {
     const x = points.length === 1 ? 380 : 42 + index * (676 / (points.length - 1));
     const y = 190 - (point.amount / max) * 145;
@@ -297,8 +296,7 @@ function Workspace() {
       if (end.getTime() <= start.getTime()) { end = new Date(start); end.setDate(end.getDate()+1); }
     }
     return { start, end };
-  }, [dashboardRange,customStart,customEnd]);
-  const dashboardRecords = useMemo(() => records.filter(entry => { const time = new Date(entry.createdAt).getTime(); return time >= dashboardBounds.start.getTime() && time < dashboardBounds.end.getTime(); }), [records,dashboardBounds]);
+  }, [dashboardRange,customStart,customEnd]);  const dashboardRecords = useMemo(() => records.filter(entry => { const time = new Date(entry.createdAt).getTime(); return time >= dashboardBounds.start.getTime() && time < dashboardBounds.end.getTime(); }), [records,dashboardBounds]);
   const dashboardSales = dashboardRecords.filter(entry => entry.kind === "sale");
   const dashboardRefunds = dashboardRecords.filter(entry => entry.kind === "refund");
   const dashboardSupplierPayments = dashboardRecords.filter(entry => entry.kind === "supplier_payment");
@@ -447,8 +445,7 @@ function Workspace() {
           const available=await db.inventorySerials.where("businessId").equals(businessId).filter(serial=>serial.productId===currentProduct.id&&serial.status==="available").toArray();
           if(available.length<quantity)throw new Error("There are not enough available serial numbers for this sale.");
           soldSerialIds=available.slice(0,quantity).map(serial=>serial.id);
-        }
-        await db.entries.add({ id: saleId, businessId, branchId: saleBranchId || undefined, shiftId: openShift?.id, kind: "sale", description: currentProduct ? currentProduct.name + " sale" : "Sale", category: currentProduct?.category || "Sales revenue", amountMinor, subtotalMinor: saleSubtotalMinor, discountMinor: saleDiscountMinor, taxRateBasisPoints: saleTaxBasisPoints, taxMinor: saleTaxMinor, promotionLabel: salePromotion.trim() || undefined, receiptReference, currency: saleCurrency, createdAt: now, syncStatus: "local", customerId: customer?.id, productId: currentProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus, serialIds:soldSerialIds });
+        }        await db.entries.add({ id: saleId, businessId, branchId: saleBranchId || undefined, shiftId: openShift?.id, kind: "sale", description: currentProduct ? currentProduct.name + " sale" : "Sale", category: currentProduct?.category || "Sales revenue", amountMinor, subtotalMinor: saleSubtotalMinor, discountMinor: saleDiscountMinor, taxRateBasisPoints: saleTaxBasisPoints, taxMinor: saleTaxMinor, promotionLabel: salePromotion.trim() || undefined, receiptReference, currency: saleCurrency, createdAt: now, syncStatus: "local", customerId: customer?.id, productId: currentProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus, serialIds:soldSerialIds });
         if (currentProduct) {
           if(currentProduct.trackingMode==="batch"){
             let remaining=quantity;
@@ -597,8 +594,7 @@ function Workspace() {
     const customerEntries = (entries ?? []).filter(entry => entry.customerId === customer.id).sort((a,b) => a.createdAt.localeCompare(b.createdAt));
     const balances = new Map<string, number>();
     const rows: (string | number)[][] = [
-      ["MOSAIC customer statement", customer.name],
-      ["Phone", customer.phone || "Not provided"],
+      ["MOSAIC customer statement", customer.name],      ["Phone", customer.phone || "Not provided"],
       ["Generated", new Date().toLocaleString()],
       [],
       ["Date", "Reference", "Description", "Currency", "Charges", "Payments received", "Credit adjustments", "Cash refunds", "Running balance"]
@@ -703,7 +699,7 @@ function Workspace() {
 
   const filteredEntries = useMemo(() => records.filter(entry => (entry.description + " " + (entry.paymentMethod ?? "")).toLowerCase().includes(query.toLowerCase())), [records, query]);
   const navAll: { id: Section; label: string; icon: typeof LayoutDashboard }[] = [
-    { id: "overview", label: "Overview", icon: LayoutDashboard }, { id: "status", label: "Platform status", icon: ShieldCheck }, { id: "sales", label: "Sales", icon: ShoppingBag }, { id: "salesdesk", label: "Sales desk & register", icon: ReceiptText }, { id: "returns", label: "Sales returns", icon: Undo2 }, { id: "inventory", label: "Inventory", icon: Boxes }, { id: "procurement", label: "Procurement", icon: Truck }, { id: "reports", label: "Financial reports", icon: ChartNoAxesCombined }, { id: "notifications", label: "Notifications", icon: Bell }, { id: "intelligence", label: "Business intelligence", icon: ChartLine }, { id: "team", label: "Team access", icon: Users }, { id: "security", label: "Account security", icon: ShieldCheck }, { id: "customers", label: "Customers", icon: Users }, { id: "records", label: "Record management", icon: Database }, { id: "finance", label: "Financial management", icon: Wallet }, { id: "ledger", label: "Ledger", icon: ReceiptText }, { id: "data", label: "Data & backup", icon: ShieldCheck }, ...((role === "owner" || role === "admin") ? [{ id: "settings" as Section, label: "Business settings", icon: Wallet }] : [])
+    { id: "overview", label: "Overview", icon: LayoutDashboard }, { id: "status", label: "Platform information", icon: ShieldCheck }, { id: "sales", label: "Sales", icon: ShoppingBag }, { id: "salesdesk", label: "Sales desk & register", icon: ReceiptText }, { id: "returns", label: "Sales returns", icon: Undo2 }, { id: "inventory", label: "Inventory", icon: Boxes }, { id: "procurement", label: "Procurement", icon: Truck }, { id: "reports", label: "Financial reports", icon: ChartNoAxesCombined }, { id: "notifications", label: "Notifications", icon: Bell }, { id: "intelligence", label: "Business intelligence", icon: ChartLine }, { id: "team", label: "Team access", icon: Users }, { id: "security", label: "Account security", icon: ShieldCheck }, { id: "customers", label: "Customers", icon: Users }, { id: "records", label: "Record management", icon: Database }, { id: "finance", label: "Financial management", icon: Wallet }, { id: "ledger", label: "Ledger", icon: ReceiptText }, { id: "data", label: "Data & backup", icon: ShieldCheck }, ...((role === "owner" || role === "admin") ? [{ id: "settings" as Section, label: "Business settings", icon: Wallet }] : [])
   ];
   const nav = navAll.filter(item => {
     if (role === "owner" || role === "admin") return true;
@@ -712,7 +708,7 @@ function Workspace() {
     if (role === "stock_controller") return ["overview","status","inventory","procurement","notifications","security"].includes(item.id);
     return ["overview","status","sales","inventory","customers","notifications","security"].includes(item.id);
   });
-  const heading: Record<Section, string> = { overview: "Business overview", status: "Platform status", sales: "Record a sale", salesdesk: "Sales desk & register", returns: "Sales returns", inventory: "Inventory", procurement: "Procurement & suppliers", reports: "Financial reports", notifications: "Notifications and automation", intelligence: "Business intelligence", finance: "Financial management", team: "Team access & permissions", customers: "Customer accounts", records: "Business record management", expenses: "Record an expense", ledger: "Business ledger", data: "Data & backup", settings: "Business settings", security: "Account security" };
+  const heading: Record<Section, string> = { overview: "Business overview", status: "Platform information", sales: "Record a sale", salesdesk: "Sales desk & register", returns: "Sales returns", inventory: "Inventory", procurement: "Procurement & suppliers", reports: "Financial reports", notifications: "Notifications and automation", intelligence: "Business intelligence", finance: "Financial management", team: "Team access & permissions", customers: "Customer accounts", records: "Business record management", expenses: "Record an expense", ledger: "Business ledger", data: "Data & backup", settings: "Business settings", security: "Account security" };
 
   return <><Seo title={heading[section] + " | MOSAIC"} description="MOSAIC merchant operations and sales workspace."/><div className="app-shell">
     <aside className="sidebar"><Brand/><span className="side-label">MANAGEMENT</span>{nav.map(item => <button type="button" key={item.id} className={section === item.id ? "workspace-nav active" : "workspace-nav"} onClick={() => { setSection(item.id); setError(""); }}><item.icon/> {item.label}</button>)}<div className="sidebar-bottom"><button type="button" className="sidebar-info-button" onClick={() => { setSection("status"); setError(""); }}><CircleHelp/> Platform information</button><span className="sidebar-caption">MOSAIC / {FULL_NAME}</span></div></aside>
@@ -722,13 +718,14 @@ function Workspace() {
       {editingEntry && <div className="entry-edit-backdrop"><section className="panel entry-edit-panel" role="dialog" aria-modal="true" aria-labelledby="edit-entry-title"><div className="panel-title"><div><span className="eyebrow">LEDGER CORRECTION</span><h2 id="edit-entry-title">Edit activity</h2></div><button className="icon-action" type="button" aria-label="Close editor" onClick={() => setEditingEntry(null)}>×</button></div><form className="record-form" onSubmit={saveEntryEdit}><label>Description<input required value={editDescription} onChange={event => setEditDescription(event.target.value)}/></label><div className="form-grid"><label>Amount<input required type="number" min="0" step="0.01" value={editAmount} onChange={event => setEditAmount(event.target.value)}/></label><label>Currency<select value={editCurrency} onChange={event => setEditCurrency(event.target.value)}>{[...new Set([...enabledCurrencies, editingEntry.currency])].map(code => <option key={code}>{code}</option>)}</select></label></div><div className="backup-actions"><button className="button button-primary" type="submit">Save changes</button><button className="button button-outline" type="button" onClick={() => setEditingEntry(null)}>Cancel</button></div></form></section></div>}
       {section === "status" && <div className="platform-status-page">
         <section className="panel platform-status-intro">
-          <span className="eyebrow">MOSAIC / WORKSPACE STATUS</span>
-          <h2>Platform capabilities and development</h2>
-          <p>A concise record of what is available in the merchant workspace, what is still being developed, and what is required before cloud features can be used fully.</p>
+          <span className="eyebrow">MOSAIC / PLATFORM INFORMATION</span>
+          <h2>One operating platform for the work behind commerce</h2>
+          <p>MOSAIC means Merchant Operations, Sales, Analytics & Intelligence Core. It brings sales, inventory, procurement, customer accounts, finance, team administration and business insights into one workspace. It is designed for independent merchants and growing businesses, from specialist shops and supermarkets to wholesalers, distributors and multi-location operators.</p>
+          <p>Use MOSAIC to record daily activity, keep business records connected, understand performance and manage operations across branches. Records can be kept on the device when offline and synchronized manually when a connection is available.</p>
           <button className="button button-outline" type="button" onClick={() => setSection("overview")}>Back to workspace overview</button>
         </section>
         <section className="panel platform-status-section">
-          <div className="panel-title"><div><span className="eyebrow">AVAILABLE IN THE WORKSPACE</span><h2>Built and available</h2></div></div>
+          <div className="panel-title"><div><span className="eyebrow">WHAT MOSAIC DOES</span><h2>Capabilities in the platform</h2></div></div>
           <div className="platform-capability-list">
             <article className="platform-capability"><span className="platform-capability-index">01</span><div><h3>Procurement</h3><p>Supplier directory and contact details, multi-item purchase orders, draft, ordered, received and cancelled statuses. Receiving an order updates inventory.</p></div></article>
             <article className="platform-capability"><span className="platform-capability-index">02</span><div><h3>Advanced inventory</h3><p>Custom reorder thresholds, stock adjustments with reasons, movement history for opening stock, sales, purchases and adjustments, plus fractional quantities for weight- and volume-based products.</p></div></article>
@@ -737,9 +734,9 @@ function Workspace() {
           </div>
         </section>
         <section className="panel platform-status-section">
-          <div className="panel-title"><div><span className="eyebrow">DEVELOPMENT ROADMAP</span><h2>In progress</h2></div></div>
-          <div className="platform-roadmap"><div><h3>Stage 17 database setup</h3><p>The onboarding profile migration is included in the Stage 17 feature branch but has not been applied to Supabase. Apply supabase/migrations/20261207100000_stage_17_business_onboarding.sql before testing new business registration or opening business settings on this branch.</p></div>
-            <div><h3>Production security verification</h3><p>All 17 Stage 1–10 Supabase migrations are applied. Row Level Security is enabled on all 23 public tables. Separate-account isolation and role tests still need to be exercised with real employee accounts. MFA challenges are implemented for enrolled users, but database-level AAL2 enforcement is not yet applied.</p></div>
+          <div className="panel-title"><div><span className="eyebrow">CURRENT LIMITATIONS</span><h2>What is still being developed</h2></div></div>
+          <div className="platform-roadmap"><div><h3>Onboarding and business setup</h3><p>The Stage 17 business profile migration has been applied to the connected MOSAIC production database. New-business onboarding includes business type, operating model, size, employee headcount, outlets, branches, warehouses, departments and location details. The full signup and onboarding journey still requires end-to-end browser testing.</p></div>
+            <div><h3>Production security verification</h3><p>All 19 tracked Supabase migrations, including the Stage 17 business-profile migration, have been applied to the connected MOSAIC production project. Row Level Security is enabled on all 23 public tables. Separate-account isolation and role tests still need to be exercised with real employee accounts. MFA challenges are implemented for enrolled users, but database-level AAL2 enforcement is not yet applied.</p></div>
             <div><h3>Payment provider integrations</h3><p>Direct payment collection and provider connections are not yet available.</p></div>
             <div><h3>Background synchronization and conflict resolution</h3><p>Manual synchronization, sync history, retry controls and protection against overwriting newer cloud versions are available. Automatic background sync, a guided conflict-resolution workspace and multi-device concurrency testing remain under development.</p></div>
             <div><h3>External service integrations</h3><p>Automatic email delivery, payment-provider connections and subscription billing require external provider configuration and are not active.</p></div>
@@ -747,9 +744,8 @@ function Workspace() {
           </div>
         </section>
         <section className="panel platform-status-notice">
-          <span className="eyebrow">DATABASE STATUS</span>
-          <h2>Production schema updated</h2>
-          <p>All 17 pending migrations have been applied to the connected MOSAIC Supabase production project and verified in migration history. The required inventory, procurement, finance, team, administration, multi-currency and audit-log tables are present. Stage 11–16 application changes add local report, notification and diagnostic capabilities; no new Supabase schema migration has been applied. The local database currently uses IndexedDB schema v13.</p>
+          <span className="eyebrow">DATABASE STATUS</span>          <h2>Database and platform foundations</h2>
+          <p>The Stage 17 business-profile migration was successfully applied to the connected MOSAIC Supabase production project. The migration history should be checked after any future schema update. The required inventory, procurement, finance, team, administration, multi-currency and audit-log tables are present. Stage 11–16 application changes add local report, notification and diagnostic capabilities; no new Supabase schema migration has been applied. The local database currently uses IndexedDB schema v13.</p>
           <p>Separate-account permission tests, invitation acceptance, MFA recovery, and end-to-end multi-device synchronization still require functional verification. The Supabase Security Advisor reports leaked-password protection disabled and a privileged invitation-acceptance function that needs continued review. Local browser diagnostics do not replace central error monitoring or APM. Supabase backup retention, restore testing, API rate-limit configuration and provider security settings must be verified in the project dashboard before production launch.</p>
         </section>
         <Suspense fallback={pageFallback}><DiagnosticsPanel/></Suspense>
@@ -898,6 +894,3 @@ function ThankYou() { return <><Seo title="Thank you | MOSAIC" description="Than
 
 export default function App() {
   const location = useLocation();
-  useEffect(() => { window.scrollTo(0, 0); }, [location.pathname]);
-  return <Routes><Route path="/" element={<Landing/>}/><Route path="/app/*" element={<AuthGate><Workspace/></AuthGate>}/><Route path="/terms" element={<Legal/>}/><Route path="/privacy" element={<Legal privacy/>}/><Route path="/thank-you" element={<ThankYou/>}/><Route path="*" element={<NotFound/>}/></Routes>;
-}
