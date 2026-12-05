@@ -91,6 +91,25 @@ export default function Procurement() {
     setNotes(""); setLines([blankLine()]); setTab("orders");
   }
 
+  async function recordSupplierPayment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError("");
+    const order = selectedPaymentOrder;
+    const amount = Number(paymentAmount);
+    const amountMinor = Math.round(amount * 100);
+    if (!order) return setError("Choose a received purchase order.");
+    if (!Number.isFinite(amount) || amount <= 0) return setError("Enter a valid payment amount.");
+    const due = orderDueMinor(order);
+    if (amountMinor > due) return setError("The payment exceeds the outstanding order balance of " + money(due, order.currency) + ".");
+    const now = new Date().toISOString();
+    await db.entries.add({
+      id: makeId(), businessId, branchId: order.branchId ?? branchId, kind: "supplier_payment",
+      description: "Supplier payment · " + order.reference + (paymentNote.trim() ? " · " + paymentNote.trim() : ""),
+      amountMinor, currency: order.currency, createdAt: now, syncStatus: "local",
+      supplierId: order.supplierId, purchaseOrderId: order.id, paymentMethod
+    });
+    setPaymentAmount(""); setPaymentNote(""); setPaymentOrderId("");
+  }
+
   async function setOrdered(order: PurchaseOrder) {
     const updated = { ...order, status: "ordered" as const, orderedAt: new Date().toISOString(), updatedAt: new Date().toISOString(), syncStatus: "local" as const };
     await db.purchaseOrders.put(updated);
@@ -115,7 +134,7 @@ export default function Procurement() {
   }
 
   async function removeSupplier(supplier: Supplier) {
-    if (purchaseOrders.some(order => order.supplierId === supplier.id)) return setError("This supplier has purchase orders. Keep the supplier record to preserve purchasing history.");
+    if (purchaseOrders.some(order => order.supplierId === supplier.id) || supplierPayments.some(payment => payment.supplierId === supplier.id)) return setError("This supplier has purchasing or payment history. Keep the supplier record to preserve accounts payable records.");
     if (!window.confirm("Delete supplier " + supplier.name + "?")) return;
     await db.suppliers.delete(supplier.id);
     await queueRemoteDelete("suppliers", supplier.id, businessId);
