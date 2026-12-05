@@ -254,7 +254,7 @@ export async function synchronizeBusiness(businessId: string) {
 
   if(inventoryExtrasReady){
     const groups=[
-      {table:"inventory_warehouses",rows:warehouses,dbTable:db.inventoryWarehouses},
+      {table:"inventory_warehouses",rows:warehouses,dbTable:db.inventoryWarehouses},\n      {table:"inventory_balances",rows:balances,dbTable:db.inventoryBalances},
       {table:"inventory_batches",rows:batches,dbTable:db.inventoryBatches},
       {table:"inventory_serials",rows:serials,dbTable:db.inventorySerials},
       {table:"inventory_transfers",rows:transfers,dbTable:db.inventoryTransfers},
@@ -271,7 +271,7 @@ export async function synchronizeBusiness(businessId: string) {
     }
     const remoteExtras=await Promise.all(groups.map(group=>supabase!.from(group.table).select("*").eq("business_id",businessId)));
     for(const result of remoteExtras)if(result.error)throw result.error;
-    await db.transaction("rw",[db.inventoryWarehouses,db.inventoryBatches,db.inventorySerials,db.inventoryTransfers,db.stockCounts],async()=>{
+    await db.transaction("rw",[db.inventoryWarehouses,db.inventoryBalances,db.inventoryBatches,db.inventorySerials,db.inventoryTransfers,db.stockCounts],async()=>{
       for(let i=0;i<groups.length;i++){
         const group=groups[i];const rows=remoteExtras[i].data??[];
         const pendingIds=new Set(group.rows.filter(row=>row.syncStatus!=="synced").map(row=>row.id));
