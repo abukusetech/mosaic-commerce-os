@@ -80,3 +80,10 @@ test("platform status distinguishes implemented foundations from external servic
   assert.match(app, /central error monitoring or APM/);
   assert.match(app, /Scheduled email delivery/);
 });
+
+test("browser alerts wait for initial business data before notifying", async () => {
+  const source = await read("../src/Notifications.tsx");
+  assert.match(source, /const dataReady =/);
+  assert.match(source, /if \(!dataReady\) return/);
+  assert.match(source, /new Notification\("MOSAIC · " \+ item.title/);
+});
