@@ -107,7 +107,7 @@ export default function BusinessAdministration(){
   if(deleteError)setError(deleteError.message);else{setRates(rows=>rows.filter(row=>row.id!==item.id));setMessage("Exchange-rate record deleted.");}
   setBusy(false);
  }
- const currencyDigits=(code:string)=>new Intl.NumberFormat("en",{style:"currency",currency:code}).resolvedOptions().maximumFractionDigits;
+ const currencyDigits=(code:string)=>new Intl.NumberFormat("en",{style:"currency",currency:code}).resolvedOptions().maximumFractionDigits??2;
  async function addConversion(event:FormEvent){
   event.preventDefault();if(!supabase||!canManage)return;
   const source=Number(sourceAmount),target=Number(targetAmount),reference=Number(referenceRate),fee=Number(conversionFee||0);
