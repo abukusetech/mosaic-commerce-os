@@ -22,9 +22,13 @@ grant select,insert,update,delete on public.business_fx_conversions to authentic
 create policy "Finance permission reads FX conversions" on public.business_fx_conversions
   for select to authenticated using (private.has_business_permission(business_id,'finance.read'));
 create policy "Finance permission creates FX conversions" on public.business_fx_conversions
-  for insert to authenticated with check (private.has_business_permission(business_id,'finance.write'));
+  for insert to authenticated with check (private.has_business_permission(business_id,'finance.write') and created_by=(select auth.uid()));
 create policy "Finance permission updates FX conversions" on public.business_fx_conversions
   for update to authenticated using (private.has_business_permission(business_id,'finance.write'))
   with check (private.has_business_permission(business_id,'finance.write'));
 create policy "Admins delete FX conversions" on public.business_fx_conversions
   for delete to authenticated using (private.is_business_admin(business_id));
+
+drop trigger if exists mosaic_activity_log on public.business_fx_conversions;
+create trigger mosaic_activity_log after insert or update or delete on public.business_fx_conversions
+  for each row execute function private.capture_business_activity();
