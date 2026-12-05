@@ -2,7 +2,6 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useBusiness } from "./AuthGate";
 import { supabase } from "./lib/supabase";
 import { Building2, Coins, GitBranch, Save, Plus, Trash2, Pencil, RefreshCw } from "lucide-react";
-import { db } from "./lib/db";
 
 type BusinessProfile = {
   name:string; address:string; contact_email:string; contact_phone:string; tax_identifier:string;
@@ -58,9 +57,16 @@ export default function BusinessAdministration(){
   if(!supabase||role!=="owner"||deleteConfirmation!==businessName)return;
   setDeletingAccount(true);setError("");setMessage("");
   try{
-   const {error:deleteError}=await supabase.functions.invoke("delete-business-account",{body:{business_id:businessId,confirmation:businessName}});
-   if(deleteError)throw deleteError;
-   await Promise.all(db.tables.map(table=>table.filter((row:any)=>row?.businessId===businessId).delete()));
+   const {data:deleteData,error:deleteError}=await supabase.functions.invoke("delete-business-account",{body:{business_id:businessId,confirmation:businessName}});
+   if(deleteError){
+    let detail=deleteError.message;
+    const context=(deleteError as any).context;
+    if(context&&typeof context.json==="function"){
+     try{const payload=await context.json();if(typeof payload?.error==="string")detail=payload.error;else if(typeof payload?.message==="string")detail=payload.message;}catch{/* retain the SDK error */}
+    }
+    throw new Error(detail);
+   }
+   if(!deleteData?.success)throw new Error("The server did not confirm account deletion.");
    await supabase.auth.signOut({scope:"local"});
    window.location.assign("/");
   }catch(e){setError(e instanceof Error?e.message:"Business account deletion failed. No success was confirmed.");setDeletingAccount(false);}
