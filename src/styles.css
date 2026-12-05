@@ -3351,3 +3351,196 @@ select:not(.record-form select):not(.auth-form select){
  .administration-page .branch-inline-form{grid-template-columns:1fr 1fr}
  .administration-page .branch-inline-form .button{grid-column:1/-1;justify-self:start}
 }
+
+
+/* Business settings page: deliberate section map and consistent form rhythm */
+.administration-page{
+ display:grid!important;
+ grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+ grid-template-areas:
+  "operating operating"
+  "identity documents"
+  "currencies branches"
+  "forex forex"
+  "notice notice"!important;
+ gap:16px!important;
+ align-items:stretch!important;
+ width:100%!important;max-width:none!important;min-width:0;
+}
+.administration-page>section.panel:nth-of-type(1){grid-area:operating}
+.administration-page>section.panel:nth-of-type(2){grid-area:identity}
+.administration-page>section.panel:nth-of-type(3){grid-area:documents}
+.administration-page>section.panel:nth-of-type(4){grid-area:currencies}
+.administration-page>section.panel:nth-of-type(5){grid-area:forex}
+.administration-page>section.panel:nth-of-type(6){grid-area:branches}
+.administration-page>.backup-notice{grid-area:notice}
+.administration-page>section.panel{
+ display:flex!important;flex-direction:column!important;
+ min-width:0!important;width:100%!important;height:100%;
+ margin:0!important;padding:21px!important;
+ border:1px solid #e5d9cf!important;border-radius:8px!important;
+ background:linear-gradient(145deg,#fffefa 0%,#faf6f0 100%)!important;
+ box-shadow:0 5px 18px rgba(64,27,27,.055)!important;
+}
+.administration-page>section.panel>.panel-title{
+ display:flex!important;align-items:center!important;justify-content:space-between!important;
+ gap:12px!important;margin:0 0 15px!important;padding:0 0 13px!important;
+ border-bottom:1px solid #e9dfd6!important;
+}
+.administration-page>section.panel>.panel-title>div{min-width:0}
+.administration-page>section.panel>.panel-title .eyebrow{
+ display:block;margin-bottom:5px;font-size:8px!important;letter-spacing:.14em!important;
+ color:#9a6b59!important;font-weight:750;
+}
+.administration-page>section.panel>.panel-title h2{
+ margin:0!important;font-size:19px!important;line-height:1.2!important;
+ letter-spacing:-.025em;color:#401b1b;
+}
+.administration-page>section.panel>.panel-title>svg{
+ flex:none;width:36px!important;height:36px!important;padding:8px;
+ border-radius:6px;background:#f1e5dc;color:#72383d;
+}
+.administration-page>section.panel>.muted{
+ max-width:900px;margin:0 0 14px!important;font-size:10px!important;line-height:1.65!important;color:#79675d;
+}
+.administration-page .record-form{
+ display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ gap:13px 15px!important;align-content:start;
+ max-width:none!important;width:100%;margin:0!important;min-width:0;
+}
+.administration-page .record-form>label,
+.administration-page .record-form .form-grid>label{
+ display:flex!important;flex-direction:column!important;gap:6px!important;
+ min-width:0!important;font-size:9px!important;font-weight:650!important;
+ line-height:1.4;color:#57443c;
+}
+.administration-page .record-form input,
+.administration-page .record-form select,
+.administration-page .record-form textarea{
+ display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;
+ min-height:40px!important;padding:9px 11px!important;
+ border:1px solid #dcd0c6!important;border-radius:4px!important;
+ background:#fff!important;color:#401b1b!important;
+ font:10px/1.4 'IBM Plex Sans',sans-serif!important;
+ box-shadow:inset 0 1px 2px rgba(64,27,27,.025);
+}
+.administration-page .record-form textarea{min-height:76px!important;resize:vertical}
+.administration-page .record-form input:focus,
+.administration-page .record-form select:focus,
+.administration-page .record-form textarea:focus{
+ outline:2px solid rgba(171,100,75,.2)!important;border-color:#ab644b!important;
+}
+.administration-page .record-form>.form-grid{
+ display:grid!important;grid-column:1/-1!important;
+ grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important;
+ min-width:0;margin:0!important;
+}
+.administration-page .record-form>label:has(textarea),
+.administration-page .record-form>button{grid-column:1/-1!important}
+.administration-page .record-form>button{
+ justify-self:start!important;min-height:39px!important;margin-top:2px!important;
+ padding:9px 15px!important;border-radius:4px!important;
+}
+.administration-page .record-form>label>span.muted{font-size:8px!important;font-weight:400}
+.administration-page .record-form>label:has(textarea)+label:has(textarea){margin-top:0}
+.administration-page .record-form>label:has(textarea){grid-column:1/-1!important}
+.administration-page .record-form .form-grid>label{width:100%}
+.administration-page .data-list{
+ display:grid!important;gap:0!important;min-width:0;width:100%;margin:12px 0!important;
+ padding:0!important;
+}
+.administration-page .data-list>.data-row{
+ display:flex!important;align-items:center!important;justify-content:space-between!important;
+ gap:12px!important;min-width:0;padding:11px 2px!important;margin:0!important;
+ border-bottom:1px solid #eee5dd!important;
+}
+.administration-page .data-row>div:first-child{min-width:0}
+.administration-page .data-row strong{display:block;font-size:10px!important;line-height:1.4;overflow-wrap:anywhere}
+.administration-page .data-row small{display:block;margin-top:3px;font-size:8px!important;line-height:1.45;color:#88766b;overflow-wrap:anywhere}
+.administration-page .data-row .icon-action{flex:none}
+.administration-page .fx-conversion-panel{
+ display:block!important;min-width:0;width:100%;margin:15px 0 0!important;padding:15px!important;
+ border:1px solid #e5d9cf!important;border-radius:6px!important;
+ background:#f6f0e9!important;
+}
+.administration-page .fx-conversion-panel>.eyebrow{
+ display:block;margin-bottom:11px;font-size:8px!important;letter-spacing:.13em!important;
+ color:#9a6b59!important;font-weight:750;
+}
+.administration-page .fx-conversion-panel .form-grid{
+ display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ gap:12px!important;margin:0!important;
+}
+.administration-page .fx-conversion-panel .record-form{
+ display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ gap:12px!important;margin:0!important;
+}
+.administration-page .fx-conversion-panel .record-form>.form-grid{grid-column:1/-1!important}
+.administration-page .fx-conversion-panel .record-form>label:has(textarea),
+.administration-page .fx-conversion-panel .record-form>button{grid-column:1/-1!important}
+.administration-page .fx-conversion-result{
+ display:grid!important;gap:5px!important;margin-top:13px!important;padding:13px!important;
+ border:1px solid #e6d9ce!important;border-radius:5px!important;background:#fffefa!important;
+}
+.administration-page .fx-conversion-result span,
+.administration-page .fx-conversion-result small{font-size:9px!important;line-height:1.55;color:#79675d}
+.administration-page .fx-conversion-result strong{
+ font:500 20px/1.2 var(--serif)!important;color:#401b1b;overflow-wrap:anywhere;
+}
+.administration-page .fx-conversion-panel>p.muted{font-size:9px!important;line-height:1.6!important;margin:11px 0 0!important}
+.administration-page .branch-create-form{
+ display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+ gap:11px!important;margin-top:auto!important;padding-top:14px!important;
+ border-top:1px solid #e9dfd6!important;
+}
+.administration-page .branch-create-form>.form-grid{grid-column:1!important}
+.administration-page .branch-inline-form{
+ display:grid!important;grid-template-columns:minmax(0,1fr) minmax(80px,.45fr) auto!important;
+ gap:8px!important;width:100%;min-width:0;
+}
+.administration-page .branch-inline-form input{
+ min-width:0!important;width:100%!important;min-height:36px!important;padding:8px!important;
+ border:1px solid #dcd0c6!important;border-radius:4px!important;background:#fff!important;
+}
+.administration-page>.backup-notice{
+ display:block!important;min-width:0;margin:0!important;padding:14px 17px!important;
+ border:1px solid #e5d9cf!important;border-left:3px solid #ab644b!important;
+ border-radius:5px!important;background:#f6f0e9!important;box-shadow:none!important;
+}
+.administration-page>.backup-notice strong{font-size:10px!important;color:#401b1b}
+.administration-page>.backup-notice p{max-width:100%!important;margin:5px 0 0!important;font-size:9px!important;line-height:1.65!important;color:#79675d}
+
+@media(max-width:1050px){
+ .administration-page{
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+  grid-template-areas:
+   "operating operating"
+   "identity documents"
+   "currencies branches"
+   "forex forex"
+   "notice notice"!important;
+  gap:12px!important;
+ }
+ .administration-page>section.panel{padding:17px!important}
+}
+@media(max-width:700px){
+ .administration-page{
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+  grid-template-areas:"operating" "identity" "documents" "currencies" "forex" "branches" "notice"!important;
+  gap:11px!important;
+ }
+ .administration-page>section.panel{padding:15px!important}
+ .administration-page .record-form,
+ .administration-page .record-form>.form-grid,
+ .administration-page .fx-conversion-panel .form-grid,
+ .administration-page .fx-conversion-panel .record-form{
+  grid-template-columns:minmax(0,1fr)!important;
+ }
+ .administration-page .record-form>.form-grid,
+ .administration-page .fx-conversion-panel .record-form>.form-grid{grid-column:1!important}
+ .administration-page .record-form>label:has(textarea),
+ .administration-page .record-form>button,
+ .administration-page .fx-conversion-panel .record-form>button{grid-column:1!important}
+ .administration-page .branch-inline-form{grid-template-columns:minmax(0,1fr) minmax(0,.7fr)!important}
+ .administration-page .branch-inline-form .button{grid-column:1/-1!important;justify-self:start}
+}
