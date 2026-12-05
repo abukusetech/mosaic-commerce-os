@@ -102,8 +102,12 @@ export default function Procurement() {
     const due = orderDueMinor(order);
     if (amountMinor > due) return setError("The payment exceeds the outstanding order balance of " + money(due, order.currency) + ".");
     const now = new Date().toISOString();
+    const paymentBranchId = order.branchId ?? branchId;
+    const openShift = paymentMethod === "Cash" ? await db.cashShifts.where("businessId").equals(businessId).filter(shift => shift.status === "open" && (shift.branchId ?? primaryBranchId) === (paymentBranchId ?? primaryBranchId)).first() : undefined;
+    if (paymentMethod === "Cash" && !openShift) return setError("Open the cash register before recording a cash supplier payment.");
+    if (paymentMethod === "Cash" && openShift.currency !== order.currency) return setError("Payment currency must match the open register currency (" + openShift.currency + ").");
     await db.entries.add({
-      id: makeId(), businessId, branchId: order.branchId ?? branchId, kind: "supplier_payment",
+      id: makeId(), businessId, branchId: paymentBranchId, shiftId: openShift?.id, kind: "supplier_payment",
       description: "Supplier payment · " + order.reference + (paymentNote.trim() ? " · " + paymentNote.trim() : ""),
       amountMinor, currency: order.currency, createdAt: now, syncStatus: "local",
       supplierId: order.supplierId, purchaseOrderId: order.id, paymentMethod
