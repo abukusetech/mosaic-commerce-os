@@ -273,6 +273,7 @@ function Workspace() {
   async function runSync() {
     setSyncing(true); setSyncMessage(""); setError("");
     try {
+      if (!branches.length) throw new Error("Apply the MOSAIC business branches migration before cloud sync. Your local records remain available.");
       const result = await synchronizeBusiness(businessId);
       setSyncMessage(`Sync complete. ${result.uploaded} uploaded, ${result.downloaded} available in cloud.`);
     } catch (reason) {
@@ -479,7 +480,7 @@ function Workspace() {
       {section === "overview" && <div className={"dashboard-grid " + (dashboardColumns === "wide" ? "dashboard-grid-wide" : "")}>
         <div className="dashboard-toolbar panel">
           <div><span className="eyebrow">DASHBOARD PERIOD</span><strong>{dashboardPeriodLabel}</strong></div>
-          <label className="performance-filter"><span>Branch</span><select value={selectedBranchId} onChange={event=>setActiveBranchId(event.target.value)}><option value="all">All branches</option>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}{branch.is_primary?" · Main":""}</option>)}</select></label>
+          <label className="performance-filter"><span>Branch</span><select value={selectedBranchId} onChange={event=>setActiveBranchId(event.target.value)}><option value="all">All branches</option>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}{branch.is_primary?" · Main":""}</option>)}</select></label>{!branches.length && <span className="dashboard-migration-note">Branch setup migration required for cloud sync</span>}
           {(role==="owner"||role==="admin") && <button className="button button-outline" type="button" disabled={!branches.length} title={!branches.length?"Apply the business branches migration first":"Add a business branch"} onClick={async()=>{const name=window.prompt("New branch name");if(!name?.trim())return;const code=window.prompt("Branch code (short unique code)",name.trim().replace(/[^a-z0-9]/gi,"").slice(0,8).toUpperCase());if(!code?.trim())return;try{const branch=await createBranch(name,code);setActiveBranchId(branch.id);}catch(reason){fail(reason instanceof Error?reason.message:"Could not create branch.");}}}>Add branch</button>}
           <label className="performance-filter"><span>Date range</span><select value={dashboardRange} onChange={event=>setDashboardRange(event.target.value as typeof dashboardRange)}><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="month">This month</option><option value="quarter">This quarter</option><option value="year">This year</option><option value="custom">Custom range</option></select></label>
           {dashboardRange==="custom" && <div className="dashboard-custom-dates"><label>From<input type="date" value={customStart} max={customEnd} onChange={event=>setCustomStart(event.target.value)}/></label><label>To<input type="date" value={customEnd} min={customStart} onChange={event=>setCustomEnd(event.target.value)}/></label></div>}
