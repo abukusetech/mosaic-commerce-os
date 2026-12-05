@@ -11,7 +11,7 @@ const blankLine = (): DraftLine => ({ productId: "", quantity: "1", unitCost: ""
 const makeId = () => crypto.randomUUID();
 
 export default function Procurement() {
-  const { enabledCurrencies, defaultCurrency } = useBusiness();
+  const { enabledCurrencies, defaultCurrency, role } = useBusiness();
   const [tab, setTab] = useState<"orders" | "suppliers">("orders");
   const [supplierName, setSupplierName] = useState("");
   const [supplierContact, setSupplierContact] = useState("");
@@ -139,7 +139,7 @@ export default function Procurement() {
       </section>
       <section className="panel">
         <div className="panel-title"><div><span className="eyebrow">REGISTERED SUPPLIERS</span><h2>Supplier directory</h2></div><span className="chart-unit">{people.length} suppliers</span></div>
-        {!people.length ? <div className="empty-state compact-empty"><p>No suppliers added yet.</p></div> : <div className="data-list">{people.map(supplier => <div className="data-row" key={supplier.id}><div><strong>{supplier.name}</strong><small>{[supplier.contactName, supplier.phone, supplier.email, supplier.address].filter(Boolean).join(" · ") || "No contact details"}</small></div><div className="data-row-end"><button className="icon-action" type="button" aria-label={"Delete " + supplier.name} onClick={() => void removeSupplier(supplier)}><Trash2 size={15}/></button></div></div>)}</div>}
+        {!people.length ? <div className="empty-state compact-empty"><p>No suppliers added yet.</p></div> : <div className="data-list">{people.map(supplier => <div className="data-row" key={supplier.id}><div><strong>{supplier.name}</strong><small>{[supplier.contactName, supplier.phone, supplier.email, supplier.address].filter(Boolean).join(" · ") || "No contact details"}</small></div><div className="data-row-end">{role !== "staff" && <button className="icon-action" type="button" aria-label={"Delete " + supplier.name} onClick={() => void removeSupplier(supplier)}><Trash2 size={15}/></button>}</div></div>)}</div>}
       </section>
     </> : <>
       <section className="panel form-panel">
