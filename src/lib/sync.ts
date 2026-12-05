@@ -54,7 +54,7 @@ function entryToRemote(row: LocalEntry, businessId: string) {
     amount_minor: row.amountMinor, currency: row.currency, created_at: row.createdAt,
     customer_id: row.customerId ?? null, product_id: row.productId ?? null, ...(row.relatedEntryId ? { related_entry_id: row.relatedEntryId } : {}), ...(row.supplierId ? { supplier_id: row.supplierId } : {}), ...(row.purchaseOrderId ? { purchase_order_id: row.purchaseOrderId } : {}),
     quantity: row.quantity ?? null, payment_method: row.paymentMethod ?? null,
-    payment_status: row.paymentStatus ?? null, shift_id: row.shiftId ?? null, sale_lines: row.saleLines ?? null, serial_ids: row.serialIds ?? null, receipt_reference: row.receiptReference ?? null, subtotal_minor: row.subtotalMinor ?? null, discount_minor: row.discountMinor ?? null, tax_rate_basis_points: row.taxRateBasisPoints ?? null, tax_minor: row.taxMinor ?? null, promotion_label: row.promotionLabel ?? null,
+    payment_status: row.paymentStatus ?? null, shift_id: row.shiftId ?? null, sale_lines: row.saleLines ?? null, serial_ids: row.serialIds ?? null, receipt_reference: row.receiptReference ?? null, subtotal_minor: row.subtotalMinor ?? null, discount_minor: row.discountMinor ?? null, tax_rate_basis_points: row.taxRateBasisPoints ?? null, tax_minor: row.taxMinor ?? null, promotion_label: row.promotionLabel ?? null, ...(row.category ? { category: row.category } : {}),
   };
 }
 function productFromRemote(row: RemoteRow): Product {
@@ -84,7 +84,7 @@ function entryFromRemote(row: RemoteRow): LocalEntry {
     purchaseOrderId: row.purchase_order_id ? String(row.purchase_order_id) : undefined,
     quantity: row.quantity == null ? undefined : number(row.quantity),
     paymentMethod: row.payment_method ? String(row.payment_method) : undefined,
-    paymentStatus: row.payment_status as LocalEntry["paymentStatus"], shiftId: row.shift_id ? String(row.shift_id) : undefined, serialIds: Array.isArray(row.serial_ids) ? row.serial_ids as string[] : undefined, saleLines: Array.isArray(row.sale_lines) ? row.sale_lines as LocalEntry["saleLines"] : undefined, receiptReference: row.receipt_reference ? String(row.receipt_reference) : undefined, subtotalMinor: row.subtotal_minor == null ? undefined : number(row.subtotal_minor), discountMinor: row.discount_minor == null ? undefined : number(row.discount_minor), taxRateBasisPoints: row.tax_rate_basis_points == null ? undefined : number(row.tax_rate_basis_points), taxMinor: row.tax_minor == null ? undefined : number(row.tax_minor), promotionLabel: row.promotion_label ? String(row.promotion_label) : undefined,
+    paymentStatus: row.payment_status as LocalEntry["paymentStatus"], shiftId: row.shift_id ? String(row.shift_id) : undefined, serialIds: Array.isArray(row.serial_ids) ? row.serial_ids as string[] : undefined, saleLines: Array.isArray(row.sale_lines) ? row.sale_lines as LocalEntry["saleLines"] : undefined, receiptReference: row.receipt_reference ? String(row.receipt_reference) : undefined, subtotalMinor: row.subtotal_minor == null ? undefined : number(row.subtotal_minor), discountMinor: row.discount_minor == null ? undefined : number(row.discount_minor), taxRateBasisPoints: row.tax_rate_basis_points == null ? undefined : number(row.tax_rate_basis_points), taxMinor: row.tax_minor == null ? undefined : number(row.tax_minor), promotionLabel: row.promotion_label ? String(row.promotion_label) : undefined, category: row.category ? String(row.category) : undefined,
   };
 }
 
@@ -297,7 +297,7 @@ export async function synchronizeBusiness(businessId: string) {
     {type:"customer_price",table:db.customerPrices},
     {type:"supplier_invoice",table:db.supplierInvoices},
     {type:"purchase_return",table:db.purchaseReturns},
-    {type:"supplier_price_quote",table:db.supplierPriceQuotes},
+    {type:"supplier_price_quote",table:db.supplierPriceQuotes},\n    {type:"financial_account",table:db.financialAccounts},\n    {type:"finance_budget",table:db.financeBudgets},\n    {type:"bank_reconciliation",table:db.bankReconciliations},\n    {type:"financial_period_close",table:db.financialPeriodCloses},
   ];
   let operationalUploaded=0,operationalDownloaded=0;
   const operationalProbe=await supabase.from("business_operational_records").select("id").limit(1);
