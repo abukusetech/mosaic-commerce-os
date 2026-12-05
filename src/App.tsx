@@ -9,6 +9,7 @@ import AuthGate, { useBusiness } from "./AuthGate";
 import Procurement from "./Procurement";
 import Reports from "./Reports";
 import TeamManagement from "./TeamManagement";
+import SalesDesk from "./SalesDesk";
 
 const FULL_NAME = "Merchant Operations, Sales, Analytics & Intelligence Core";
 const newId = () => crypto.randomUUID();
@@ -139,7 +140,7 @@ function SalesChart({ entries, currency }: { entries: LocalEntry[]; currency: st
   </section>;
 }
 
-type Section = "overview" | "status" | "sales" | "returns" | "inventory" | "procurement" | "reports" | "team" | "customers" | "expenses" | "ledger" | "data" | "settings";
+type Section = "overview" | "status" | "sales" | "salesdesk" | "returns" | "inventory" | "procurement" | "reports" | "team" | "customers" | "expenses" | "ledger" | "data" | "settings";
 
 function Workspace() {
   const { businessId, businessName, defaultCurrency, enabledCurrencies, role, saveCurrencySettings, branches, createBranch, activeBranchId, setActiveBranchId } = useBusiness();
@@ -390,7 +391,8 @@ function Workspace() {
         const saleBranchId = currentProduct?.branchId ?? (selectedBranchId === "all" ? customer?.branchId ?? primaryBranchId : selectedBranchId);
         const saleId = newId();
         const receiptReference = "MOS-" + now.slice(0,10).replace(/-/g,"") + "-" + saleId.slice(0,6).toUpperCase();
-        await db.entries.add({ id: saleId, businessId, branchId: saleBranchId || undefined, kind: "sale", description: currentProduct ? currentProduct.name + " sale" : "Sale", amountMinor, subtotalMinor: saleSubtotalMinor, discountMinor: saleDiscountMinor, taxRateBasisPoints: saleTaxBasisPoints, taxMinor: saleTaxMinor, promotionLabel: salePromotion.trim() || undefined, receiptReference, currency: saleCurrency, createdAt: now, syncStatus: "local", customerId: customer?.id, productId: currentProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus });
+        const openShift = await db.cashShifts.where("businessId").equals(businessId).filter(shift => shift.status === "open" && (shift.branchId ?? primaryBranchId) === (saleBranchId ?? primaryBranchId)).first();
+        await db.entries.add({ id: saleId, businessId, branchId: saleBranchId || undefined, shiftId: openShift?.id, kind: "sale", description: currentProduct ? currentProduct.name + " sale" : "Sale", amountMinor, subtotalMinor: saleSubtotalMinor, discountMinor: saleDiscountMinor, taxRateBasisPoints: saleTaxBasisPoints, taxMinor: saleTaxMinor, promotionLabel: salePromotion.trim() || undefined, receiptReference, currency: saleCurrency, createdAt: now, syncStatus: "local", customerId: customer?.id, productId: currentProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus });
         if (currentProduct) {
           await db.products.update(currentProduct.id, { quantity: currentProduct.quantity - quantity, updatedAt: now, syncStatus: "local" });
           await db.inventoryMovements.add({ id: newId(), businessId, branchId: currentProduct.branchId ?? primaryBranchId, productId: currentProduct.id, productName: currentProduct.name, type: "sale", quantityDelta: -quantity, note: "Sale recorded", occurredAt: now, createdAt: now, syncStatus: "local" });
@@ -607,9 +609,9 @@ function Workspace() {
 
   const filteredEntries = useMemo(() => records.filter(entry => (entry.description + " " + (entry.paymentMethod ?? "")).toLowerCase().includes(query.toLowerCase())), [records, query]);
   const nav: { id: Section; label: string; icon: typeof LayoutDashboard }[] = [
-    { id: "overview", label: "Overview", icon: LayoutDashboard }, { id: "status", label: "Platform status", icon: ShieldCheck }, { id: "sales", label: "Sales", icon: ShoppingBag }, { id: "returns", label: "Sales returns", icon: Undo2 }, { id: "inventory", label: "Inventory", icon: Boxes }, { id: "procurement", label: "Procurement", icon: Truck }, { id: "reports", label: "Reports", icon: ChartNoAxesCombined }, { id: "team", label: "Team access", icon: Users }, { id: "customers", label: "Customers", icon: Users }, { id: "expenses", label: "Expenses", icon: Wallet }, { id: "ledger", label: "Ledger", icon: ReceiptText }, { id: "data", label: "Data & backup", icon: ShieldCheck }, ...(role === "owner" ? [{ id: "settings" as Section, label: "Business settings", icon: Wallet }] : [])
+    { id: "overview", label: "Overview", icon: LayoutDashboard }, { id: "status", label: "Platform status", icon: ShieldCheck }, { id: "sales", label: "Sales", icon: ShoppingBag }, { id: "salesdesk", label: "Sales desk & register", icon: ReceiptText }, { id: "returns", label: "Sales returns", icon: Undo2 }, { id: "inventory", label: "Inventory", icon: Boxes }, { id: "procurement", label: "Procurement", icon: Truck }, { id: "reports", label: "Reports", icon: ChartNoAxesCombined }, { id: "team", label: "Team access", icon: Users }, { id: "customers", label: "Customers", icon: Users }, { id: "expenses", label: "Expenses", icon: Wallet }, { id: "ledger", label: "Ledger", icon: ReceiptText }, { id: "data", label: "Data & backup", icon: ShieldCheck }, ...(role === "owner" ? [{ id: "settings" as Section, label: "Business settings", icon: Wallet }] : [])
   ];
-  const heading: Record<Section, string> = { overview: "Business overview", status: "Platform status", sales: "Record a sale", returns: "Sales returns", inventory: "Inventory", procurement: "Procurement & suppliers", reports: "Financial reports", team: "Team access & permissions", customers: "Customer accounts", expenses: "Record an expense", ledger: "Business ledger", data: "Data & backup", settings: "Business settings" };
+  const heading: Record<Section, string> = { overview: "Business overview", status: "Platform status", sales: "Record a sale", salesdesk: "Sales desk & register", returns: "Sales returns", inventory: "Inventory", procurement: "Procurement & suppliers", reports: "Financial reports", team: "Team access & permissions", customers: "Customer accounts", expenses: "Record an expense", ledger: "Business ledger", data: "Data & backup", settings: "Business settings" };
 
   return <><Seo title={heading[section] + " | MOSAIC"} description="MOSAIC merchant operations and sales workspace."/><div className="app-shell">
     <aside className="sidebar"><Brand/><span className="side-label">MANAGEMENT</span>{nav.map(item => <button type="button" key={item.id} className={section === item.id ? "workspace-nav active" : "workspace-nav"} onClick={() => { setSection(item.id); setError(""); }}><item.icon/> {item.label}</button>)}<div className="sidebar-bottom"><Link to="/"><CircleHelp/> Platform information</Link><span className="sidebar-caption">MOSAIC / {FULL_NAME}</span></div></aside>
@@ -694,6 +696,7 @@ function Workspace() {
         <div className="form-grid"><label>Payment method<select value={salePayment} onChange={event => setSalePayment(event.target.value)}>{["Cash","Mobile money","Card","Bank transfer","Other"].map(method => <option key={method}>{method}</option>)}</select></label><label>Payment status<select value={saleStatus} onChange={event => setSaleStatus(event.target.value as "paid" | "credit")}><option value="paid">Paid in full</option><option value="credit">On credit / unpaid</option></select></label></div>
         <p className="form-hint">When a catalogue product is selected, its stock quantity will be reduced after the sale is saved.</p><button className="button button-primary" type="submit"><Plus size={16}/> Save sale</button>
       </form></section>}
+      {section === "salesdesk" && <SalesDesk/>}
       {section === "returns" && <section className="panel form-panel">
         <div className="panel-title"><div><span className="eyebrow">SALES ADJUSTMENT</span><h2>Record a return or refund</h2></div><Undo2/></div>
         <p className="muted">Returns are linked to the original sale, cannot exceed the remaining sale value or quantity, and restore returned stock to inventory.</p>
