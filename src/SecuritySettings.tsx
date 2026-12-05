@@ -6,7 +6,7 @@ import { useBusiness } from "./AuthGate";
 type Factor={id:string;friendly_name:string;status:string;factor_type:string};
 type ActivityLog={id:string;action:string;entity:string;entity_id:string|null;actor_id:string|null;occurred_at:string;metadata:Record<string,unknown>|null};
 export default function SecuritySettings(){
- const {businessId,role}=useBusiness();
+ const {businessId}=useBusiness();
  const [email,setEmail]=useState(""),[emailVerified,setEmailVerified]=useState(false),[factors,setFactors]=useState<Factor[]>([]),[activity,setActivity]=useState<ActivityLog[]>([]);
  const [sessionExpiry,setSessionExpiry]=useState<number|null>(null),[password,setPassword]=useState(""),[code,setCode]=useState(""),[pending,setPending]=useState<{id:string;qr:string;secret:string}|null>(null);
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState("");
