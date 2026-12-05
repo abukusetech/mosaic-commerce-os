@@ -160,7 +160,7 @@ export default function Procurement() {
   }
 
   return <div className="procurement-page">
-    <section className="panel">
+    <section className="panel procurement-overview">
       <div className="panel-title"><div><span className="eyebrow">SUPPLY OPERATIONS</span><h2>Procurement overview</h2></div><Truck/></div>
       <div className="analytics-summary procurement-summary">
         <div><small>Suppliers</small><strong>{people.length}</strong></div>
