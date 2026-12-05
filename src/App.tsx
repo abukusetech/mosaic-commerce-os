@@ -313,7 +313,7 @@ function Workspace() {
         if (product) {
           const now = new Date().toISOString();
           await db.products.update(product.id, { quantity: product.quantity + entry.quantity, updatedAt: now, syncStatus: "local" });
-          await db.inventoryMovements.add({ id: newId(), businessId, branchId: (product.branchId ?? primaryBranchId) || undefined, productId: product.id, productName: product.name, type: "return", quantityDelta: entry.quantity, note: "Reversal of deleted sale " + entry.id.slice(0, 8), occurredAt: now, createdAt: now, syncStatus: "local" });
+          await db.inventoryMovements.add({ id: newId(), businessId, businessId, branchId: (product.branchId ?? primaryBranchId) || undefined, productId: product.id, productName: product.name, type: "return", quantityDelta: entry.quantity, note: "Reversal of deleted sale " + entry.id.slice(0, 8), occurredAt: now, createdAt: now, syncStatus: "local" });
         }
       }
       await db.entries.delete(entry.id);
@@ -338,10 +338,10 @@ function Workspace() {
     const customer = people.find(person => person.id === saleCustomer);
     await db.transaction("rw", db.entries, db.products, db.inventoryMovements, async () => {
       const now = new Date().toISOString();
-      await db.entries.add({ id: newId(), branchId: (selectedBranchId === "all" ? (selectedProduct?.branchId ?? customer?.branchId ?? primaryBranchId) : selectedBranchId) || undefined, kind: "sale", description: selectedProduct ? selectedProduct.name + " sale" : "Sale", amountMinor: Math.round(amount * 100), currency: saleCurrency, createdAt: now, syncStatus: "local", customerId: customer?.id, productId: selectedProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus });
+      await db.entries.add({ id: newId(), businessId, branchId: (selectedBranchId === "all" ? (selectedProduct?.branchId ?? customer?.branchId ?? primaryBranchId) : selectedBranchId) || undefined, kind: "sale", description: selectedProduct ? selectedProduct.name + " sale" : "Sale", amountMinor: Math.round(amount * 100), currency: saleCurrency, createdAt: now, syncStatus: "local", customerId: customer?.id, productId: selectedProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus });
       if (selectedProduct) {
         await db.products.update(selectedProduct.id, { quantity: selectedProduct.quantity - quantity, updatedAt: now, syncStatus: "local" });
-        await db.inventoryMovements.add({ id: newId(), branchId: (selectedProduct.branchId ?? primaryBranchId) || undefined, productId: selectedProduct.id, productName: selectedProduct.name, type: "sale", quantityDelta: -quantity, note: "Sale recorded", occurredAt: now, createdAt: now, syncStatus: "local" });
+        await db.inventoryMovements.add({ id: newId(), businessId, branchId: (selectedProduct.branchId ?? primaryBranchId) || undefined, productId: selectedProduct.id, productName: selectedProduct.name, type: "sale", quantityDelta: -quantity, note: "Sale recorded", occurredAt: now, createdAt: now, syncStatus: "local" });
       }
     });
     setSaleAmount(""); setSaleProduct(""); setSaleCustomer(""); setSaleQuantity("1"); setSaleStatus("paid");
@@ -350,7 +350,7 @@ function Workspace() {
   async function recordExpense(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); const amount = Number(expenseAmount);
     if (!expenseName.trim() || !Number.isFinite(amount) || amount <= 0) return fail("Enter an expense description and a valid amount.");
-    await db.entries.add({ id: newId(), branchId: (selectedBranchId === "all" ? primaryBranchId : selectedBranchId) || undefined, kind: "expense", description: expenseName.trim(), amountMinor: Math.round(amount * 100), currency: expenseCurrency, createdAt: new Date().toISOString(), syncStatus: "local", paymentMethod: expenseMethod });
+    await db.entries.add({ id: newId(), businessId, branchId: (selectedBranchId === "all" ? primaryBranchId : selectedBranchId) || undefined, kind: "expense", description: expenseName.trim(), amountMinor: Math.round(amount * 100), currency: expenseCurrency, createdAt: new Date().toISOString(), syncStatus: "local", paymentMethod: expenseMethod });
     setExpenseName(""); setExpenseAmount(""); setSection("overview");
   }
   async function addProduct(event: FormEvent<HTMLFormElement>) {
@@ -360,7 +360,7 @@ function Workspace() {
     const product: Product = { id: newId(), businessId, branchId: (selectedBranchId === "all" ? primaryBranchId : selectedBranchId) || undefined, name: productName.trim(), sku: productSku.trim(), quantity: qty, reorderLevel: reorder, unit: productUnit.trim() || "units", costMinor: Math.round(cost * 100), priceMinor: Math.round(price * 100), currency: productCurrency, createdAt: now, updatedAt: now, syncStatus: "local" };
     await db.transaction("rw", db.products, db.inventoryMovements, async () => {
       await db.products.add(product);
-      if (qty > 0) await db.inventoryMovements.add({ id: newId(), branchId: product.branchId, productId: product.id, productName: product.name, type: "opening", quantityDelta: qty, note: "Opening stock", occurredAt: now, createdAt: now, syncStatus: "local" });
+      if (qty > 0) await db.inventoryMovements.add({ id: newId(), businessId, branchId: product.branchId, productId: product.id, productName: product.name, type: "opening", quantityDelta: qty, note: "Opening stock", occurredAt: now, createdAt: now, syncStatus: "local" });
     });
     setProductName(""); setProductSku(""); setProductQty("0"); setProductReorderLevel("5"); setProductCost(""); setProductPrice("");
   }
@@ -389,7 +389,7 @@ function Workspace() {
     event.preventDefault(); setError(""); const amount = Number(paymentAmount);
     if (!paymentCustomer || !Number.isFinite(amount) || amount <= 0) return fail("Choose a customer and enter a valid payment amount.");
     const person = people.find(customer => customer.id === paymentCustomer);
-    await db.entries.add({ id: newId(), branchId: (selectedBranchId === "all" ? (person?.branchId ?? primaryBranchId) : selectedBranchId) || undefined, kind: "payment", description: "Payment from " + (person?.name ?? "customer"), amountMinor: Math.round(amount * 100), currency: paymentCurrency, createdAt: new Date().toISOString(), syncStatus: "local", customerId: paymentCustomer, paymentMethod });
+    await db.entries.add({ id: newId(), businessId, branchId: (selectedBranchId === "all" ? (person?.branchId ?? primaryBranchId) : selectedBranchId) || undefined, kind: "payment", description: "Payment from " + (person?.name ?? "customer"), amountMinor: Math.round(amount * 100), currency: paymentCurrency, createdAt: new Date().toISOString(), syncStatus: "local", customerId: paymentCustomer, paymentMethod });
     setPaymentAmount(""); setSection("customers");
   }
   async function removeProduct(product: Product) {
@@ -433,7 +433,7 @@ function Workspace() {
       if (!validRows(data.entries, ["id","kind","description","amountMinor","currency","createdAt","syncStatus"]) || !validRows(data.products, ["id","name","quantity","unit","priceMinor"]) || !validRows(data.customers, ["id","name","createdAt"]) || !validRows(supplierData, ["id","name","createdAt"]) || !validRows(orderData, ["id","reference","supplierId","status","currency","lines"]) || !validRows(movementData, ["id","productName","type","quantityDelta","occurredAt"])) throw new Error("The backup contains invalid records.");
       if (!window.confirm("Restore this backup? Current local records will be replaced.")) { event.target.value = ""; return; }
       await db.transaction("rw", [db.entries, db.products, db.customers, db.suppliers, db.purchaseOrders, db.inventoryMovements], async () => {
-        await db.entries.clear(); await db.products.clear(); await db.customers.clear(); await db.suppliers.clear(); await db.purchaseOrders.clear(); await db.inventoryMovements.clear();
+        await db.entries.where("businessId").equals(businessId).delete(); await db.products.where("businessId").equals(businessId).delete(); await db.customers.where("businessId").equals(businessId).delete(); await db.suppliers.where("businessId").equals(businessId).delete(); await db.purchaseOrders.where("businessId").equals(businessId).delete(); await db.inventoryMovements.where("businessId").equals(businessId).delete();
         await db.entries.bulkAdd((data.entries as LocalEntry[]).map(row => ({ ...row, businessId, syncStatus: "local" as const })));
         await db.products.bulkAdd((data.products as Product[]).map(row => ({ ...row, businessId, syncStatus: "local" as const })));
         await db.customers.bulkAdd((data.customers as Customer[]).map(row => ({ ...row, businessId, syncStatus: "local" as const })));
@@ -547,11 +547,14 @@ function Workspace() {
 }
 
 function customerBalances(entries: LocalEntry[], customerId: string) {
-  const totals=new Map<string,number>();
+  const credit=new Map<string,number>();
+  const payments=new Map<string,number>();
   for(const entry of entries.filter(e=>e.customerId===customerId)){
-    if(entry.kind==="sale"&&entry.paymentStatus==="credit")totals.set(entry.currency,(totals.get(entry.currency)||0)+entry.amountMinor);
-    if(entry.kind==="payment")totals.set(entry.currency,(totals.get(entry.currency)||0)-entry.amountMinor);
+    if(entry.kind==="sale"&&entry.paymentStatus==="credit")credit.set(entry.currency,(credit.get(entry.currency)||0)+entry.amountMinor);
+    if(entry.kind==="payment")payments.set(entry.currency,(payments.get(entry.currency)||0)+entry.amountMinor);
   }
+  const totals=new Map<string,number>();
+  for(const [currency,amount] of credit) totals.set(currency,Math.max(0,amount-(payments.get(currency)||0)));
   return totals;
 }
 function EntryRows({ entries, customers, onEdit, onDelete, onReceipt }: { entries: LocalEntry[]; customers: Customer[]; onEdit: (entry: LocalEntry) => void; onDelete?: (entry: LocalEntry) => void; onReceipt: (entry: LocalEntry) => void }) {
