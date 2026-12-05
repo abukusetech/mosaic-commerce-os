@@ -15,7 +15,7 @@ const emptyProfile:BusinessProfile={name:"",address:"",contact_email:"",contact_
 const inputDate=()=>new Date().toISOString().slice(0,16);
 
 export default function BusinessAdministration(){
- const {businessId,businessName,defaultCurrency,enabledCurrencies,saveCurrencySettings,branches,createBranch,role,updateBusinessName}=useBusiness();
+ const {businessId,businessName,defaultCurrency,enabledCurrencies,saveCurrencySettings,branches,createBranch,updateBranch,removeBranch,role,updateBusinessName}=useBusiness();
  const [profile,setProfile]=useState<BusinessProfile>({...emptyProfile,name:businessName});
  const [currencyDraft,setCurrencyDraft]=useState(enabledCurrencies);
  const [defaultDraft,setDefaultDraft]=useState(defaultCurrency);
@@ -135,14 +135,14 @@ export default function BusinessAdministration(){
   event.preventDefault();if(!supabase||role!=="owner")return;
   setBusy(true);setError("");setMessage("");
   const {error:updateError}=await supabase.from("business_branches").update({name:branchDraft.name.trim(),code:branchDraft.code.trim().toUpperCase()}).eq("business_id",businessId).eq("id",editingBranch);
-  if(updateError)setError(updateError.message);else{setEditingBranch("");setMessage("Branch updated. Refresh the workspace to reload branch labels.");}
+  if(updateError)setError(updateError.message);else{updateBranch(editingBranch,branchDraft.name.trim(),branchDraft.code.trim().toUpperCase());setEditingBranch("");setMessage("Branch updated.");}
   setBusy(false);
  }
  async function removeBranch(id:string){
   if(!supabase||role!=="owner")return;
   if(!window.confirm("Delete this branch? Existing records will be retained and detached from the branch."))return;
   setBusy(true);const {error:deleteError}=await supabase.from("business_branches").delete().eq("business_id",businessId).eq("id",id).eq("is_primary",false);
-  if(deleteError)setError(deleteError.message);else setMessage("Branch deleted. Existing records were not deleted.");
+  if(deleteError)setError(deleteError.message);else{removeBranch(id);setMessage("Branch deleted. Existing records were not deleted.");}
   setBusy(false);
  }
  async function addBranch(event:FormEvent){
