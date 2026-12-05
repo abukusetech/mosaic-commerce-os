@@ -21,6 +21,10 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
+      - name: Dependency security audit
+        run: |
+          npm audit --json > /tmp/mosaic-npm-audit.json || true
+          node -e "const audit = JSON.parse(require('node:fs').readFileSync('/tmp/mosaic-npm-audit.json', 'utf8')); console.log('Dependency vulnerabilities:', JSON.stringify(audit.metadata?.vulnerabilities ?? {})); for (const [name, item] of Object.entries(audit.vulnerabilities ?? {})) console.log(name, item.severity, item.range, JSON.stringify(item.fixAvailable));"
       - name: Platform smoke tests
         run: npm test
       - name: Typecheck
