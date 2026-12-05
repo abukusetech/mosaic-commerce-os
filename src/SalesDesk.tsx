@@ -84,7 +84,7 @@ export default function SalesDesk() {
           await db.products.update(product.id,{quantity:product.quantity-line.quantity,updatedAt:now,syncStatus:"local"});
           await db.inventoryMovements.add({id:id(),businessId,branchId:product.branchId??branchId,productId:product.id,productName:product.name,type:"sale",quantityDelta:-line.quantity,note:"POS sale "+receiptReference,occurredAt:now,createdAt:now,syncStatus:"local"});
         }
-        await db.entries.add({id:saleId,businessId,branchId,shiftId:openShift?.id,kind:"sale",description:"POS sale · "+posCart.map(l=>l.productName).join(", "),amountMinor:posTotal,subtotalMinor:posSubtotal,discountMinor:posDiscountMinor,taxRateBasisPoints:posTaxBasis,taxMinor:posTaxMinor,receiptReference,currency:posCurrency,createdAt:now,syncStatus:"local",customerId:posCustomer||undefined,paymentMethod:posPayment,paymentStatus:posStatus,saleLines:posCart.map(l=>({productId:l.productId,productName:l.productName,quantity:l.quantity}))});
+        await db.entries.add({id:saleId,businessId,branchId,shiftId:openShift?.id,kind:"sale",description:"POS sale · "+posCart.map(l=>l.productName).join(", "),amountMinor:posTotal,subtotalMinor:posSubtotal,discountMinor:posDiscountMinor,taxRateBasisPoints:posTaxBasis,taxMinor:posTaxMinor,receiptReference,currency:posCurrency,createdAt:now,syncStatus:"local",customerId:posCustomer||undefined,paymentMethod:posPayment,paymentStatus:posStatus,saleLines:posCart.map(l=>({productId:l.productId,productName:l.productName,quantity:l.quantity,unitPriceMinor:l.unitPriceMinor}))});
       });
       setMessage("Sale "+receiptReference+" recorded. Receipt is available in the business ledger.");
       setPosCart([]);setPosCustomer("");setPosDiscount("0");setPosTax("0");
