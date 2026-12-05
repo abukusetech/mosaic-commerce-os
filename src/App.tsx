@@ -805,7 +805,7 @@ function Workspace() {
           <button className="button button-primary" type="submit" disabled={!selectedReturnSale || remainingReturnAmount <= 0}>Record return</button>
         </form>}
       </section>}
-      {section === "procurement" && <Suspense fallback={pageFallback}><><Procurement/><ProcurementPlus businessId={businessId} branchId={selectedBranchId} primaryBranchId={primaryBranchId} canApproveTransactions={canApproveTransactions} currencies={enabledCurrencies}/></></Suspense>}
+      {section === "procurement" && <Suspense fallback={pageFallback}><div className="procurement-workspace"><Procurement/><ProcurementPlus businessId={businessId} branchId={selectedBranchId} primaryBranchId={primaryBranchId} canApproveTransactions={canApproveTransactions} currencies={enabledCurrencies}/></div></Suspense>}
       {section === "reports" && <Suspense fallback={pageFallback}><Reports/></Suspense>}
       {section === "notifications" && <Suspense fallback={pageFallback}><Notifications/></Suspense>}
       {section === "finance" && <Suspense fallback={pageFallback}><Finance/></Suspense>}
