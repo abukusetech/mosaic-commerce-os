@@ -2588,3 +2588,43 @@ select:not(.record-form select):not(.auth-form select){
 }
 
 .procurement-workspace .procurement-overview{grid-column:1/-1!important}
+
+
+/* Procurement lower section: pair compact supplier panels without empty full-width rows */
+.procurement-workspace .procurement-returns,
+.procurement-workspace .procurement-quotes,
+.procurement-workspace .procurement-analytics,
+.procurement-workspace .procurement-performance{
+ grid-column:auto!important;
+ width:100%!important;
+ min-width:0!important;
+ align-self:stretch!important;
+}
+.procurement-workspace .procurement-returns,
+.procurement-workspace .procurement-quotes{
+ min-height:0!important;
+}
+.procurement-workspace .procurement-analytics,
+.procurement-workspace .procurement-performance{
+ min-height:210px!important;
+}
+.procurement-workspace .procurement-analytics .analytics-summary{
+ grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ gap:9px!important;
+}
+.procurement-workspace .procurement-analytics .analytics-summary>div{
+ min-height:70px;display:flex;flex-direction:column;justify-content:space-between;
+}
+.procurement-workspace .procurement-performance .data-list{
+ margin-top:0!important;
+}
+.procurement-workspace .procurement-performance .data-row{
+ min-height:62px;align-items:center;
+}
+@media(max-width:720px){
+ .procurement-workspace .procurement-returns,
+ .procurement-workspace .procurement-quotes,
+ .procurement-workspace .procurement-analytics,
+ .procurement-workspace .procurement-performance{grid-column:1!important}
+ .procurement-workspace .procurement-analytics .analytics-summary{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
