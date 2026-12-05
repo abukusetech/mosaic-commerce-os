@@ -188,21 +188,27 @@ export async function synchronizeBusiness(businessId: string) {
     supabase.from("commerce_entries").select("*").eq("business_id", businessId),
     supabase.from("suppliers").select("*").eq("business_id", businessId),
     supabase.from("purchase_orders").select("*").eq("business_id", businessId),
-    supabase.from("inventory_movements").select("*").eq("business_id", businessId),\n    supabase.from("sales_documents").select("*").eq("business_id", businessId),\n    supabase.from("cash_register_shifts").select("*").eq("business_id", businessId),
+    supabase.from("inventory_movements").select("*").eq("business_id", businessId),
+    supabase.from("sales_documents").select("*").eq("business_id", businessId),
+    supabase.from("cash_register_shifts").select("*").eq("business_id", businessId),
   ]);
   if (remoteProducts.error) throw remoteProducts.error;
   if (remoteCustomers.error) throw remoteCustomers.error;
   if (remoteEntries.error) throw remoteEntries.error;
   if (remoteSuppliers.error) throw remoteSuppliers.error;
   if (remoteOrders.error) throw remoteOrders.error;
-  if (remoteMovements.error) throw remoteMovements.error;\n  if (remoteDocuments.error) throw remoteDocuments.error;\n  if (remoteShifts.error) throw remoteShifts.error;
+  if (remoteMovements.error) throw remoteMovements.error;
+  if (remoteDocuments.error) throw remoteDocuments.error;
+  if (remoteShifts.error) throw remoteShifts.error;
 
   const pendingProductIds = new Set(products.filter(row => row.syncStatus !== "synced").map(row => row.id));
   const pendingCustomerIds = new Set(customers.filter(row => row.syncStatus !== "synced").map(row => row.id));
   const pendingEntryIds = new Set(entries.filter(row => row.syncStatus !== "synced").map(row => row.id));
   const pendingSupplierIds = new Set(suppliers.filter(row => row.syncStatus !== "synced").map(row => row.id));
   const pendingOrderIds = new Set(orders.filter(row => row.syncStatus !== "synced").map(row => row.id));
-  const pendingMovementIds = new Set(movements.filter(row => row.syncStatus !== "synced").map(row => row.id));\n  const pendingDocumentIds = new Set(documents.filter(row=>row.syncStatus!=="synced").map(row=>row.id));\n  const pendingShiftIds = new Set(shifts.filter(row=>row.syncStatus!=="synced").map(row=>row.id));
+  const pendingMovementIds = new Set(movements.filter(row => row.syncStatus !== "synced").map(row => row.id));
+  const pendingDocumentIds = new Set(documents.filter(row=>row.syncStatus!=="synced").map(row=>row.id));
+  const pendingShiftIds = new Set(shifts.filter(row=>row.syncStatus!=="synced").map(row=>row.id));
 
 
   await db.transaction("rw", [db.products, db.customers, db.entries, db.suppliers, db.purchaseOrders, db.inventoryMovements, db.salesDocuments, db.cashShifts], async () => {
@@ -211,19 +217,25 @@ export async function synchronizeBusiness(businessId: string) {
     const remoteEntryIds = new Set((remoteEntries.data ?? []).map(row => String(row.id)));
     const remoteSupplierIds = new Set((remoteSuppliers.data ?? []).map(row => String(row.id)));
     const remoteOrderIds = new Set((remoteOrders.data ?? []).map(row => String(row.id)));
-    const remoteMovementIds = new Set((remoteMovements.data ?? []).map(row => String(row.id)));\n    const remoteDocumentIds=new Set((remoteDocuments.data??[]).map(row=>String(row.id)));\n    const remoteShiftIds=new Set((remoteShifts.data??[]).map(row=>String(row.id)));
+    const remoteMovementIds = new Set((remoteMovements.data ?? []).map(row => String(row.id)));
+    const remoteDocumentIds=new Set((remoteDocuments.data??[]).map(row=>String(row.id)));
+    const remoteShiftIds=new Set((remoteShifts.data??[]).map(row=>String(row.id)));
     for (const row of remoteProducts.data ?? []) if (!pendingProductIds.has(String(row.id))) await db.products.put(productFromRemote(row as RemoteRow));
     for (const row of remoteCustomers.data ?? []) if (!pendingCustomerIds.has(String(row.id))) await db.customers.put(customerFromRemote(row as RemoteRow));
     for (const row of remoteEntries.data ?? []) if (!pendingEntryIds.has(String(row.id))) await db.entries.put(entryFromRemote(row as RemoteRow));
     for (const row of remoteSuppliers.data ?? []) if (!pendingSupplierIds.has(String(row.id))) await db.suppliers.put(supplierFromRemote(row as RemoteRow));
     for (const row of remoteOrders.data ?? []) if (!pendingOrderIds.has(String(row.id))) await db.purchaseOrders.put(orderFromRemote(row as RemoteRow));
-    for (const row of remoteMovements.data ?? []) if (!pendingMovementIds.has(String(row.id))) await db.inventoryMovements.put(movementFromRemote(row as RemoteRow));\n    for(const row of remoteDocuments.data??[])if(!pendingDocumentIds.has(String(row.id)))await db.salesDocuments.put(salesDocumentFromRemote(row as RemoteRow));\n    for(const row of remoteShifts.data??[])if(!pendingShiftIds.has(String(row.id)))await db.cashShifts.put(cashShiftFromRemote(row as RemoteRow));
+    for (const row of remoteMovements.data ?? []) if (!pendingMovementIds.has(String(row.id))) await db.inventoryMovements.put(movementFromRemote(row as RemoteRow));
+    for(const row of remoteDocuments.data??[])if(!pendingDocumentIds.has(String(row.id)))await db.salesDocuments.put(salesDocumentFromRemote(row as RemoteRow));
+    for(const row of remoteShifts.data??[])if(!pendingShiftIds.has(String(row.id)))await db.cashShifts.put(cashShiftFromRemote(row as RemoteRow));
     await db.products.where("businessId").equals(businessId).filter(row => row.syncStatus === "synced" && !remoteProductIds.has(row.id)).delete();
     await db.customers.where("businessId").equals(businessId).filter(row => row.syncStatus === "synced" && !remoteCustomerIds.has(row.id)).delete();
     await db.entries.where("businessId").equals(businessId).filter(row => row.syncStatus === "synced" && !remoteEntryIds.has(row.id)).delete();
     await db.suppliers.where("businessId").equals(businessId).filter(row => row.syncStatus === "synced" && !remoteSupplierIds.has(row.id)).delete();
     await db.purchaseOrders.where("businessId").equals(businessId).filter(row => row.syncStatus === "synced" && !remoteOrderIds.has(row.id)).delete();
-    await db.inventoryMovements.where("businessId").equals(businessId).filter(row => row.syncStatus === "synced" && !remoteMovementIds.has(row.id)).delete();\n    await db.salesDocuments.where("businessId").equals(businessId).filter(row=>row.syncStatus==="synced"&&!remoteDocumentIds.has(row.id)).delete();\n    await db.cashShifts.where("businessId").equals(businessId).filter(row=>row.syncStatus==="synced"&&!remoteShiftIds.has(row.id)).delete();
+    await db.inventoryMovements.where("businessId").equals(businessId).filter(row => row.syncStatus === "synced" && !remoteMovementIds.has(row.id)).delete();
+    await db.salesDocuments.where("businessId").equals(businessId).filter(row=>row.syncStatus==="synced"&&!remoteDocumentIds.has(row.id)).delete();
+    await db.cashShifts.where("businessId").equals(businessId).filter(row=>row.syncStatus==="synced"&&!remoteShiftIds.has(row.id)).delete();
   });
 
   return {
