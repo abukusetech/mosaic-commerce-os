@@ -700,17 +700,17 @@ function Workspace() {
             <article className="platform-capability"><span className="platform-capability-index">01</span><div><h3>Procurement</h3><p>Supplier directory and contact details, multi-item purchase orders, draft, ordered, received and cancelled statuses. Receiving an order updates inventory.</p></div></article>
             <article className="platform-capability"><span className="platform-capability-index">02</span><div><h3>Advanced inventory</h3><p>Custom reorder thresholds, stock adjustments with reasons, movement history for opening stock, sales, purchases and adjustments, plus fractional quantities for weight- and volume-based products.</p></div></article>
             <article className="platform-capability"><span className="platform-capability-index">03</span><div><h3>Financial reports</h3><p>Reporting periods for today, yesterday, this week, last week, this month and last month; sales, expenses, customer receipts and credit sales; daily sales analytics and CSV exports.</p></div></article>
-            <article className="platform-capability"><span className="platform-capability-index">04</span><div><h3>Offline records and manual synchronization</h3><p>Local business records, offline backups and manual cloud synchronization workflows include procurement and inventory records. Synchronization is not automatic.</p></div></article>
+            <article className="platform-capability"><span className="platform-capability-index">04</span><div><h3>Offline records and manual synchronization</h3><p>Local business records, offline backups and manual cloud synchronization workflows include procurement and inventory records. Synchronization is not automatic.</p></div></article><article className="platform-capability"><span className="platform-capability-index">05</span><div><h3>Business administration and record control</h3><p>Business profile, branch, receipt and invoice preferences, multi-currency rate history, FX conversion records, employee access controls and a universal record editor are available after the corresponding database migrations are applied.</p></div></article>
           </div>
         </section>
         <section className="panel platform-status-section">
           <div className="panel-title"><div><span className="eyebrow">DEVELOPMENT ROADMAP</span><h2>In progress</h2></div></div>
           <div className="platform-roadmap">
-            <div><h3>Team accounts and permissions</h3><p>Team workspace functionality is present; final database rollout and permission hardening remain.</p></div>
+            <div><h3>Database rollout and verification</h3><p>Stage 8–10 migrations are committed for team invitations, permission enforcement, audit history, business settings, exchange-rate history and FX conversion records. They still need to be applied to the connected Supabase project and tested with separate employee accounts.</p></div>
             <div><h3>Payment provider integrations</h3><p>Direct payment collection and provider connections are not yet available.</p></div>
             <div><h3>Automatic synchronization</h3><p>Background synchronization and reliable conflict resolution across devices remain under development.</p></div>
-            <div><h3>Business forecasting</h3><p>Forecasting and advanced business intelligence are planned for a later release.</p></div>
-            <div><h3>Security hardening</h3><p>Password recovery and additional account-security improvements remain on the roadmap.</p></div>
+            <div><h3>External service integrations</h3><p>Automatic email delivery, payment-provider connections and subscription billing require external provider configuration and are not active.</p></div>
+            <div><h3>Automated operations</h3><p>Background synchronization, conflict resolution and automatic exchange-rate feeds remain under development. Manual synchronization and manually maintained rate history are available.</p></div>
           </div>
         </section>
         <section className="panel platform-status-notice">
