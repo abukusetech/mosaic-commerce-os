@@ -216,6 +216,10 @@ do $$
 declare t text;
 begin
   foreach t in array array['inventory_movements','inventory_warehouses','inventory_balances','inventory_batches','inventory_serials','inventory_transfers','stock_counts'] loop
+    execute format('drop policy if exists "Members can read inventory movements" on public.%I',t);
+    execute format('drop policy if exists "Members can create inventory movements" on public.%I',t);
+    execute format('drop policy if exists "Members can update inventory movements" on public.%I',t);
+    execute format('drop policy if exists "Members can delete inventory movements" on public.%I',t);
     execute format('drop policy if exists "Business members can read inventory records" on public.%I',t);
     execute format('drop policy if exists "Business members can create inventory records" on public.%I',t);
     execute format('drop policy if exists "Business members can update inventory records" on public.%I',t);
