@@ -91,12 +91,14 @@ def cloud_finance_summary(
             "currency":f"eq.{currency.strip().upper()}",
             "order":"created_at.asc,id.asc",
         }
+        date_filters=[]
         if start_date:
-            filters["created_at"]=f"gte.{datetime.combine(start_date,time.min,tzinfo=timezone.utc).isoformat()}"
+            date_filters.append(f"created_at.gte.{datetime.combine(start_date,time.min,tzinfo=timezone.utc).isoformat()}")
         if end_date:
             exclusive_end=end_date+timedelta(days=1)
-            end_filter=f"lt.{datetime.combine(exclusive_end,time.min,tzinfo=timezone.utc).isoformat()}"
-            filters["created_at"]=f"{filters['created_at']},{end_filter}" if "created_at" in filters else end_filter
+            date_filters.append(f"created_at.lt.{datetime.combine(exclusive_end,time.min,tzinfo=timezone.utc).isoformat()}")
+        if date_filters:
+            filters["and"]="("+",".join(date_filters)+")"
         if branch_id:
             filters["branch_id"]=f"eq.{branch_id}"
         rows=client.select_rows("commerce_entries",filters)
