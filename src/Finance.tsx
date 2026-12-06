@@ -4,7 +4,7 @@ import { db, type LocalEntry, type FinancialPaymentAllocation } from "./lib/db";
 import { useBusiness } from "./AuthGate";
 import { money, dateLabel } from "./lib/format";
 import { queueRemoteDelete } from "./lib/sync";
-import { calculateFinanceSummaryWithPython, type PythonFinanceSummary } from "./lib/pythonApi";
+import { calculateFinanceSummaryWithPython, calculateLedgerAgingWithPython, type PythonFinanceSummary, type PythonLedgerAgingSummary } from "./lib/pythonApi";
 import { Download, Wallet, Landmark, ClipboardCheck, CalendarClock } from "lucide-react";
 
 type Account = {id:string;businessId:string;branchId?:string;name:string;type:"cash"|"bank"|"mobile_money"|"petty_cash";currency:string;openingMinor:number;createdAt:string;archived?:boolean;syncStatus?:"local"|"synced"};
@@ -23,7 +23,7 @@ export default function Finance(){
  const [budgetName,setBudgetName]=useState(""); const [budgetCategory,setBudgetCategory]=useState("Other"); const [budgetAmount,setBudgetAmount]=useState(""); const [budgetStart,setBudgetStart]=useState(dateNow()); const [budgetEnd,setBudgetEnd]=useState(dateNow());
  const [selectedAccount,setSelectedAccount]=useState(""); const [statementBalance,setStatementBalance]=useState(""); const [statementDate,setStatementDate]=useState(dateNow()); const [reconcileNotes,setReconcileNotes]=useState("");
  const [periodStart,setPeriodStart]=useState(new Date(new Date().getFullYear(),new Date().getMonth(),1).toISOString().slice(0,10)); const [periodEnd,setPeriodEnd]=useState(dateNow()); const [reportCurrency,setReportCurrency]=useState(defaultCurrency); const [message,setMessage]=useState("");
- const [pythonSummary,setPythonSummary]=useState<PythonFinanceSummary|null>(null);
+ const [pythonSummary,setPythonSummary]=useState<PythonFinanceSummary|null>(null); const [pythonLedgerSummary,setPythonLedgerSummary]=useState<PythonLedgerAgingSummary|null>(null);
  const [receiptDocumentId,setReceiptDocumentId]=useState(""); const [receiptAmount,setReceiptAmount]=useState(""); const [receiptMethod,setReceiptMethod]=useState("Cash"); const [receiptReference,setReceiptReference]=useState(""); const [receiptAccountId,setReceiptAccountId]=useState(""); const [receiptDate,setReceiptDate]=useState(dateNow());
  const [supplierInvoiceId,setSupplierInvoiceId]=useState(""); const [supplierPaymentId,setSupplierPaymentId]=useState(""); const [supplierAllocationAmount,setSupplierAllocationAmount]=useState("");
  const entries=useLiveQuery(()=>db.entries.where("businessId").equals(businessId).toArray(),[businessId],[])??[];
@@ -45,13 +45,15 @@ export default function Finance(){
  const cashMovement=pythonSummary?.operating_cash_flow_minor??(revenue-expenseTotal-supplierOut);
  const taxCollected=pythonSummary?.sales_tax_minor??current.filter(e=>e.kind==="sale").reduce((s,e)=>s+(e.taxMinor??0),0);
  const incomeCategories=[...current.filter(e=>e.kind==="sale").reduce((map,e)=>map.set(e.category??"Sales revenue",(map.get(e.category??"Sales revenue")??0)+e.amountMinor),new Map<string,number>()).entries()];
- const branchInvoices=supplierInvoices.filter(i=>activeBranchId==="all"||(i.branchId??primary)===activeBranchId);
- const receivableDocuments=rows.filter(e=>e.kind==="sale"&&e.paymentStatus==="credit");
- const payableDocuments=branchInvoices.filter(i=>i.status==="unpaid"||(i.status==="part_paid"&&allocatedToDocument("payable",i.id)>0));
+ const branchInvoices=useMemo(()=>supplierInvoices.filter(i=>activeBranchId==="all"||(i.branchId??primary)===activeBranchId),[supplierInvoices,activeBranchId,primary]);
+ const receivableDocuments=useMemo(()=>rows.filter(e=>e.kind==="sale"&&e.paymentStatus==="credit"),[rows]);
+ const payableDocuments=useMemo(()=>branchInvoices.filter(i=>i.status==="unpaid"||(i.status==="part_paid"&&paymentAllocations.some(a=>a.documentType==="payable"&&a.documentId===i.id))),[branchInvoices,paymentAllocations]);
  const allocatedToDocument=(type:"receivable"|"payable",documentId:string)=>paymentAllocations.filter(a=>a.documentType===type&&a.documentId===documentId).reduce((sum,a)=>sum+a.amountMinor,0);
  const paymentAllocated=(paymentId:string)=>paymentAllocations.filter(a=>a.paymentEntryId===paymentId).reduce((sum,a)=>sum+a.amountMinor,0);
- const receivables=receivableDocuments.filter(e=>e.currency===reportCurrency).reduce((sum,e)=>sum+Math.max(0,e.amountMinor-allocatedToDocument("receivable",e.id)),0);
- const payables=payableDocuments.filter(i=>i.currency===reportCurrency).reduce((sum,i)=>sum+Math.max(0,i.amountMinor-allocatedToDocument("payable",i.id)),0);
+ const localReceivables=receivableDocuments.filter(e=>e.currency===reportCurrency).reduce((sum,e)=>sum+Math.max(0,e.amountMinor-allocatedToDocument("receivable",e.id)),0);
+ const localPayables=payableDocuments.filter(i=>i.currency===reportCurrency).reduce((sum,i)=>sum+Math.max(0,i.amountMinor-allocatedToDocument("payable",i.id)),0);
+ const receivables=pythonLedgerSummary?.totals_by_currency?.[reportCurrency]?.receivable??localReceivables;
+ const payables=pythonLedgerSummary?.totals_by_currency?.[reportCurrency]?.payable??localPayables;
  const accountBalance=(a:Account)=>{const channel=a.type==="bank"?"bank":a.type==="mobile_money"?"mobile":"cash";const matches=(e:LocalEntry)=>e.accountId?e.accountId===a.id:(e.paymentMethod??"Cash").toLowerCase().includes(channel);const inflows=rows.filter(e=>e.currency===a.currency&&matches(e)&&((e.kind==="sale"&&e.paymentStatus!=="credit")||e.kind==="payment")).reduce((sum,e)=>sum+e.amountMinor,0);const outflows=rows.filter(e=>e.currency===a.currency&&matches(e)&&(e.kind==="expense"||e.kind==="refund"||e.kind==="supplier_payment")).reduce((sum,e)=>sum+e.amountMinor,0);return a.openingMinor+inflows-outflows;};
  const cashAssets=accountRows.filter(a=>a.currency===reportCurrency).reduce((s,a)=>s+accountBalance(a),0);
  const netAssets=cashAssets+Math.max(0,receivables)-payables;
@@ -62,6 +64,18 @@ export default function Finance(){
  const receivableOutstanding=(entry:LocalEntry)=>Math.max(0,entry.amountMinor-allocatedToDocument("receivable",entry.id));
  const payableOutstanding=(invoice:typeof supplierInvoices[number])=>Math.max(0,invoice.amountMinor-allocatedToDocument("payable",invoice.id));
  const supplierPaymentAvailable=(entry:LocalEntry)=>Math.max(0,entry.amountMinor-paymentAllocated(entry.id));
+ const ledgerAsOf=dateNow();
+ const ledgerDocuments=useMemo(()=>[
+   ...receivableDocuments.map(entry=>({document_id:entry.id,document_type:"receivable" as const,reference:entry.receiptReference||entry.description,currency:entry.currency,amount_minor:entry.amountMinor,document_date:entry.createdAt.slice(0,10),due_date:null})),
+   ...payableDocuments.map(invoice=>({document_id:invoice.id,document_type:"payable" as const,reference:invoice.invoiceNumber,currency:invoice.currency,amount_minor:invoice.amountMinor,document_date:invoice.invoiceDate,due_date:invoice.dueDate??null})),
+ ],[receivableDocuments,payableDocuments]);
+ const ledgerDocumentIds=new Set(ledgerDocuments.map(document=>document.document_id));
+ const ledgerAllocations=useMemo(()=>paymentAllocations.filter(allocation=>
+   ledgerDocumentIds.has(allocation.documentId)&&allocation.allocatedAt.slice(0,10)<=ledgerAsOf&&
+   (activeBranchId==="all"||(allocation.branchId??primary)===activeBranchId)
+ ).map(allocation=>({allocation_id:allocation.id,document_id:allocation.documentId,currency:allocation.currency,amount_minor:allocation.amountMinor,allocated_on:allocation.allocatedAt.slice(0,10)})),
+ [paymentAllocations,ledgerDocuments,ledgerAsOf,activeBranchId,primary]);
+ useEffect(()=>{let active=true;setPythonLedgerSummary(null);void calculateLedgerAgingWithPython(ledgerDocuments,ledgerAllocations,ledgerAsOf).then(result=>{if(active)setPythonLedgerSummary(result);});return()=>{active=false;};},[ledgerDocuments,ledgerAllocations,ledgerAsOf]);
  async function recordCustomerReceipt(ev:FormEvent){
    ev.preventDefault();setMessage("");
    const document=selectedReceivable;const value=Number(receiptAmount);const amountMinor=Math.round(value*100);
