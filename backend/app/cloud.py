@@ -220,7 +220,7 @@ def cloud_replenishment_plan(
             "business_id":f"eq.{business_id}",
             "movement_type":"eq.sale",
             "quantity_delta":"lt.0",
-            "occurred_at":f"gte.{datetime.combine(start,time.min,tzinfo=timezone.utc).isoformat()}",
+            "and":f"(occurred_at.gte.{datetime.combine(start,time.min,tzinfo=timezone.utc).isoformat()},occurred_at.lt.{datetime.combine(as_of+timedelta(days=1),time.min,tzinfo=timezone.utc).isoformat()})",
             "order":"occurred_at.asc,id.asc",
         }
         if branch_id:
