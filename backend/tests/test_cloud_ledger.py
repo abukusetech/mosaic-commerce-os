@@ -24,7 +24,7 @@ def test_cloud_ledger_aging_uses_explicit_customer_and_supplier_allocations():
                 assert request.url.params["payment_status"]=="eq.credit"
                 return httpx.Response(200,json=[
                     {"id":"sale-1","description":"Credit sale","amount_minor":10000,"currency":"KES",
-                     "created_at":"2026-11-01T09:00:00Z","receipt_reference":"MOS-001","branch_id":BRANCH,"payment_status":"credit"}
+                     "created_at":"2026-11-01T09:00:00Z","due_date":"2026-11-20","receipt_reference":"MOS-001","branch_id":BRANCH,"payment_status":"credit"}
                 ])
             assert request.url.params["kind"]=="eq.refund"
             return httpx.Response(200,json=[
@@ -62,6 +62,7 @@ def test_cloud_ledger_aging_uses_explicit_customer_and_supplier_allocations():
     rows={row.document_id:row for row in summary.documents}
     assert rows["sale-1"].original_amount_minor==9000
     assert rows["sale-1"].outstanding_minor==5000
+    assert rows["sale-1"].aging_bucket=="1_30"
     assert rows["invoice-1"].outstanding_minor==15000
     assert rows["invoice-5"].outstanding_minor==7000
     assert "invoice-2" not in rows and "invoice-3" not in rows and "invoice-4" not in rows
