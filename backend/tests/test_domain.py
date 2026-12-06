@@ -55,3 +55,40 @@ def test_inventory_reconciliation_api():
 def test_inventory_movement_schema_rejects_zero_quantity():
     with pytest.raises(ValueError):
         InventoryMovementInput(product_id="p1",movement_type="adjustment",quantity_delta=Decimal("0"))
+
+
+def test_finance_reconciles_pos_subtotal_discount_tax_and_total():
+    sale=FinancialEntry(
+        "sale", 10700, "KES", date(2026,12,6), "paid",
+        subtotal_minor=10000, discount_minor=1000, tax_minor=1700,
+    )
+    result=summarize_finances([sale],currency="KES")
+    assert result.gross_sales_minor==10700
+    assert result.sales_subtotal_minor==10000
+    assert result.sales_discount_minor==1000
+    assert result.sales_tax_minor==1700
+    assert result.sales_after_discount_before_tax_minor==9000
+
+def test_finance_rejects_inconsistent_sale_components():
+    sale=FinancialEntry(
+        "sale", 10700, "KES", date(2026,12,6), "paid",
+        subtotal_minor=10000, discount_minor=500, tax_minor=1700,
+    )
+    with pytest.raises(ValueError):
+        summarize_finances([sale],currency="KES")
+
+def test_finance_api_accepts_pos_tax_and_discount_fields():
+    response=client.post("/v1/finance/summary",json={
+        "currency":"KES",
+        "entries":[{
+            "kind":"sale","amount_minor":10700,"currency":"KES",
+            "occurred_on":"2026-12-06","payment_status":"paid",
+            "subtotal_minor":10000,"discount_minor":1000,"tax_minor":1700
+        }]
+    })
+    assert response.status_code==200
+    data=response.json()
+    assert data["sales_subtotal_minor"]==10000
+    assert data["sales_discount_minor"]==1000
+    assert data["sales_tax_minor"]==1700
+    assert data["sales_after_discount_before_tax_minor"]==9000
