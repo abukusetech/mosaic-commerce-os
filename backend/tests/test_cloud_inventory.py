@@ -74,7 +74,7 @@ def test_cloud_replenishment_uses_sales_issues_and_open_order_quantities():
 def test_cloud_replenishment_requires_procurement_read_permission():
     def handler(request):
         if request.url.path.endswith("/business_memberships"):
-            return httpx.Response(200,json=[{"business_id":BUSINESS,"role":"stock_controller","permissions":{},"status":"active"}])
+            return httpx.Response(200,json=[{"business_id":BUSINESS,"role":"staff","permissions":{},"status":"active"}])
         pytest.fail("product or order data must not be queried without both permissions")
     with pytest.raises(HTTPException) as error:
         cloud_replenishment_plan(user=user(),business_id=UUID(BUSINESS),as_of=date(2026,12,6),
