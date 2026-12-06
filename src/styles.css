@@ -4373,3 +4373,6 @@ select:not(.record-form select):not(.auth-form select){
 .finance-due-date{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
 .finance-due-date label{display:flex;align-items:center;gap:.45rem;color:var(--muted);font-size:.72rem}
 .finance-due-date input{width:145px;min-width:0}
+
+.allocation-history-row{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;margin-top:.35rem}
+.allocation-history-row .text-action{display:inline-flex;align-items:center;gap:.25rem;font-size:.7rem}
