@@ -355,7 +355,6 @@ export async function synchronizeBusiness(businessId: string) {
     const remote=await supabase.from("business_operational_records").select("*").eq("business_id",businessId).eq("record_type",item.type);
     if(remote.error)throw remote.error;
     const pendingIds=new Set(pending.map(row=>row.id));
-    const remoteIds=new Set((remote.data??[]).map(row=>String(row.id)));
     for(const row of remote.data??[])if(!pendingIds.has(String(row.id))){
       const payload=(row.payload&&typeof row.payload==="object"?row.payload:{}) as Record<string,unknown>;
       await table.put({...payload,id:String(row.id),businessId:String(row.business_id),branchId:row.branch_id?String(row.branch_id):undefined,syncStatus:"synced"});
