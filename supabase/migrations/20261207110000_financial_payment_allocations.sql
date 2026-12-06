@@ -69,6 +69,7 @@ declare
   v_document_kind text;
   v_document_status text;
   v_document_payload jsonb;
+  v_document_created_at timestamptz;
   v_payment_allocated bigint;
   v_document_allocated bigint;
 begin
@@ -90,15 +91,22 @@ begin
   for update;
   if not found then raise exception 'Payment entry does not exist in this business'; end if;
 
+  if new.allocated_at < v_payment_created_at then
+    raise exception 'Allocation date cannot be before the payment date';
+  end if;
+
   if new.document_type='receivable' then
     if v_payment_kind<>'payment' then raise exception 'Receivable allocations require a customer payment entry'; end if;
-    select e.kind,e.payment_status,e.amount_minor,e.currency,e.branch_id
-      into v_document_kind,v_document_status,v_document_amount,v_document_currency,v_document_branch
+    select e.kind,e.payment_status,e.amount_minor,e.currency,e.branch_id,e.created_at
+      into v_document_kind,v_document_status,v_document_amount,v_document_currency,v_document_branch,v_document_created_at
     from public.commerce_entries e
     where e.id=new.receivable_entry_id and e.business_id=new.business_id
     for update;
     if not found or v_document_kind<>'sale' or v_document_status<>'credit' then
       raise exception 'Receivable target must be a credit sale in the same business';
+    end if;
+    if new.allocated_at < v_document_created_at then
+      raise exception 'Allocation date cannot be before the credit sale date';
     end if;
   else
     if v_payment_kind<>'supplier_payment' then raise exception 'Payable allocations require a supplier payment entry'; end if;
@@ -119,6 +127,9 @@ begin
       raise exception 'Supplier invoice has invalid amount or currency data';
     end if;
     if v_document_status='disputed' then raise exception 'Disputed supplier invoices cannot receive allocations'; end if;
+    if v_document_payload ? 'invoiceDate' and new.allocated_at < ((v_document_payload->>'invoiceDate')::date::timestamp at time zone 'UTC') then
+      raise exception 'Allocation date cannot be before the supplier invoice date';
+    end if;
   end if;
 
   if upper(trim(new.currency))<>upper(trim(v_payment_currency))
@@ -132,6 +143,12 @@ begin
     raise exception 'Allocation branch must match its payment and document';
   end if;
   new.branch_id := coalesce(v_payment_branch,v_document_branch);
+  if new.branch_id is not null and not exists (
+    select 1 from public.business_branches b
+    where b.id=new.branch_id and b.business_id=new.business_id
+  ) then
+    raise exception 'Allocation branch does not belong to this business';
+  end if;
 
   select coalesce(sum(a.amount_minor),0) into v_payment_allocated
   from public.financial_payment_allocations a
