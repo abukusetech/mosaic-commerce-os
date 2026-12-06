@@ -27,18 +27,28 @@ def _jwks_client(jwks_url: str) -> PyJWKClient:
 def decode_supabase_access_token(token: str, supabase_url: str) -> dict:
     base=supabase_url.rstrip("/")
     issuer=f"{base}/auth/v1"
-    jwks_url=f"{issuer}/.well-known/jwks.json"
     try:
-        signing_key=_jwks_client(jwks_url).get_signing_key_from_jwt(token)
-        claims=jwt.decode(
-            token,
-            signing_key.key,
-            algorithms=["ES256","RS256"],
-            audience="authenticated",
-            issuer=issuer,
-            options={"require":["exp","iat","sub","iss","aud"]},
-        )
-    except (PyJWTError, Exception) as exc:
+        header=jwt.get_unverified_header(token)
+        algorithm=header.get("alg")
+        common={
+            "audience":"authenticated",
+            "issuer":issuer,
+            "options":{"require":["exp","iat","sub","iss","aud"]},
+        }
+        if algorithm=="HS256":
+            # Legacy Supabase projects may still use the legacy JWT secret.
+            # This secret belongs only in the backend environment, never the browser.
+            secret=os.getenv("SUPABASE_JWT_SECRET","")
+            if not secret:
+                raise jwt.InvalidTokenError("Legacy JWT secret is not configured")
+            claims=jwt.decode(token,secret,algorithms=["HS256"],**common)
+        elif algorithm in {"ES256","RS256"}:
+            jwks_url=f"{issuer}/.well-known/jwks.json"
+            signing_key=_jwks_client(jwks_url).get_signing_key_from_jwt(token)
+            claims=jwt.decode(token,signing_key.key,algorithms=["ES256","RS256"],**common)
+        else:
+            raise jwt.InvalidAlgorithmError("Unsupported JWT signing algorithm")
+    except Exception as exc:
         # Do not expose token, key, or verifier internals to API callers.
         raise HTTPException(status_code=401,detail="Invalid or expired access token") from exc
     user_id=claims.get("sub")
