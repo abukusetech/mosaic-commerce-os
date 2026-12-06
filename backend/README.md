@@ -1,0 +1,75 @@
+# MOSAIC Python calculation services
+
+The Python service is being introduced incrementally alongside the existing React/TypeScript application. The browser application remains responsible for its current IndexedDB-first workflows and manual Supabase synchronization.
+
+## Run locally
+
+From the repository root:
+
+```powershell
+cd backend
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[test]"
+pytest -q
+uvicorn app.main:app --reload
+```
+
+Open `http://127.0.0.1:8000/docs` for the interactive API reference. Health check: `GET /health` (public). All calculation endpoints require a verified Supabase access token in the `Authorization: Bearer` header.
+
+Configure the backend environment before calling calculation endpoints:
+
+```powershell
+$env:SUPABASE_URL = "https://YOUR_PROJECT_REF.supabase.co"
+$env:SUPABASE_PUBLISHABLE_KEY = "YOUR_SUPABASE_PUBLISHABLE_KEY"
+# For legacy HS256 projects only, set SUPABASE_JWT_SECRET in the backend process environment.
+# Never place the JWT secret or service-role key in VITE_ variables or commit them.
+```
+
+The verifier accepts Supabase asymmetric ES256/RS256 signing keys through the project JWKS endpoint, or legacy HS256 only when the server-side `SUPABASE_JWT_SECRET` is configured. It verifies signature, issuer, audience, expiry, subject and the `authenticated` role. Unsupported algorithms fail closed.
+
+The cloud finance endpoint uses the verified user JWT with the Supabase publishable key and PostgREST. It first checks the caller\u2019s active business membership and both `sales.read` and `finance.read` permissions, then queries `commerce_entries`. RLS remains active because no service-role credential is used. It returns synchronized cloud records only; unsynchronized IndexedDB records remain local and are not included. Results are paginated up to 50,000 records. A supplied `branch_id` filters explicit branch assignments; unassigned rows are not silently attributed to a branch.
+
+## Calculation endpoints
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /v1/finance/summary` | Currency-specific summary from a supplied payload |
+| `POST /v1/cloud/finance/summary` | Read-only summary of synchronized cloud records after membership and permission checks |
+| `POST /v1/finance/ledger-aging` | Accounts receivable/payable aging using explicit invoice-to-payment allocations |
+| `POST /v1/finance/cashbook` | Account balances and statement reconciliation from explicitly assigned movements |
+| `POST /v1/inventory/valuation` | Stock valuation and reorder-level flags |
+| `POST /v1/inventory/reconcile` | Warehouse-level opening balance and movement reconciliation |
+| `POST /v1/inventory/replenishment-plan` | Demand-rate replenishment suggestions with lead time, review period, safety stock and order multiples |
+
+## Financial semantics
+
+- All monetary values are integer minor units (for example, cents); never send floating-point currency amounts.
+- Every summary is for one currency. The service does not silently convert or net different currencies.
+- POS sale amount is the recorded total after discount and including tax. When supplied, subtotal, discount and tax must reconcile to that total.
+- A credit sale is not a cash receipt. A customer payment is a cash inflow.
+- A credit refund reduces receivables but is not treated as a cash outflow. A paid refund is a cash outflow.
+- Receivables/payables aging requires explicit document IDs and payment allocation records. Unlinked payments are never guessed onto invoices.
+- Cash account balances use explicit account IDs. Movements without an account ID are returned as unassigned totals rather than guessed from payment-method text.
+- Historical calculations exclude movements and allocations after the requested as-of date.
+- An invoice with no due date is placed in the undated bucket, not silently labelled current.
+- These endpoints are deterministic management calculations, not statutory accounting, tax filing, audited statements or a double-entry general ledger.
+
+## Inventory semantics
+
+- Inventory quantities use Decimal arithmetic.
+- Transfers must be represented by equal and opposite source/destination movements.
+- Replenishment suggestions use the supplied sales-issue history and planning assumptions. They are estimates, not guaranteed demand forecasts. Seasonality, promotions, supplier constraints and stock reservations are not inferred.
+
+## Current integration boundary
+
+These endpoints are stateless calculation services. They authenticate each request against Supabase Auth but do not read or write merchant records and do not connect to Supabase Postgres. The existing frontend remains the source of local/offline records and TypeScript fallback calculations. Pure adapters in `app/adapters/local_records.py` map existing IndexedDB-shaped records to the calculation domains; they are covered by fixture tests but are not yet wired to a live request path.
+
+Before connecting live merchant data, the next engineering requirements are:
+1. Define and test a versioned mapping from IndexedDB records and synchronized Supabase rows to these API contracts.
+2. Add a request-scoped, server-side Supabase database client using the verified user JWT so Postgres RLS remains active. JWT verification is now implemented; database access is not.
+3. Derive business access from the authenticated user; never trust a client-supplied business ID.
+4. Add explicit payment allocation workflows for supplier invoices and customer invoices.
+5. Prove parity against the existing TypeScript calculations and offline behavior before switching any production screen to Python.
+
+No production schema or merchant data is changed by these calculation endpoints.
