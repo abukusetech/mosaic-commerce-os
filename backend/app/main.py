@@ -1,4 +1,4 @@
-"""MOSAIC Python calculation API. Stateless; no merchant database access."""
+"""MOSAIC Python API with deterministic calculations and read-only cloud analytics."""
 from decimal import Decimal
 import os
 from fastapi import FastAPI, HTTPException, Depends
@@ -12,7 +12,7 @@ from app.domain.cashbook import CashAccount, CashMovement, calculate_account_bal
 from app.domain.replenishment import ReplenishmentItem, StockIssue, plan_replenishment
 from app.schemas import FinancialSummaryRequest, InventoryValuationRequest, InventoryReconciliationRequest, LedgerAgingRequest, CashbookRequest, ReplenishmentRequest, CloudFinanceSummaryRequest
 
-app=FastAPI(title="MOSAIC Business Services",version="0.4.0",description="Deterministic financial and inventory calculation services.")
+app=FastAPI(title="MOSAIC Business Services",version="0.5.0",description="Secure financial and inventory calculations with read-only cloud analytics.")
 class HealthResponse(BaseModel):
     status:str
     service:str
