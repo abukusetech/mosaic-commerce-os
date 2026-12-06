@@ -1,4 +1,4 @@
-"""MOSAIC Python calculation API; all endpoints are stateless and do not access merchant data."""
+"""MOSAIC Python calculation API. Stateless; no merchant database access."""
 from decimal import Decimal
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
@@ -6,7 +6,7 @@ from app.domain.finance import FinancialEntry, summarize_finances
 from app.domain.inventory import InventoryItem, InventoryMovement, reconcile_inventory, value_inventory
 from app.schemas import FinancialSummaryRequest, InventoryValuationRequest, InventoryReconciliationRequest
 
-app=FastAPI(title="MOSAIC Business Services",version="0.3.0",description="Deterministic financial and inventory calculation services.")
+app=FastAPI(title="MOSAIC Business Services",version="0.4.0",description="Deterministic financial and inventory calculation services.")
 class HealthResponse(BaseModel):
     status:str
     service:str
@@ -14,11 +14,11 @@ class HealthResponse(BaseModel):
 
 @app.get("/health",response_model=HealthResponse,tags=["operations"])
 def health()->HealthResponse:
-    return HealthResponse(status="ok",service="mosaic-python-api",version="0.3.0")
+    return HealthResponse(status="ok",service="mosaic-python-api",version="0.4.0")
 
 @app.post("/v1/finance/summary",tags=["finance"])
 def finance_summary(request:FinancialSummaryRequest):
-    entries=[FinancialEntry(kind=x.kind,amount_minor=x.amount_minor,currency=x.currency,occurred_on=x.occurred_on,payment_status=x.payment_status) for x in request.entries]
+    entries=[FinancialEntry(kind=x.kind,amount_minor=x.amount_minor,currency=x.currency,occurred_on=x.occurred_on,payment_status=x.payment_status,subtotal_minor=x.subtotal_minor,discount_minor=x.discount_minor,tax_minor=x.tax_minor) for x in request.entries]
     try: return summarize_finances(entries,currency=request.currency,start_date=request.start_date,end_date=request.end_date)
     except ValueError as exc: raise HTTPException(status_code=422,detail=str(exc)) from exc
 
