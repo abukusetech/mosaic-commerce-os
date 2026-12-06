@@ -80,6 +80,7 @@ export default function Finance(){
    ev.preventDefault();setMessage("");
    const document=selectedReceivable;const value=Number(receiptAmount);const amountMinor=Math.round(value*100);
    if(!document)return setMessage("Choose an outstanding credit sale.");
+   if(receiptDate<document.createdAt.slice(0,10)||receiptDate>dateNow())return setMessage("Receipt date must be on or after the credit sale date and cannot be in the future.");
    if(!Number.isFinite(value)||value<=0||amountMinor>receivableOutstanding(document))return setMessage("Receipt amount must be positive and cannot exceed the invoice balance.");
    if(receiptMethod==="Cash"){
      const paymentBranch=document.branchId??primary;
@@ -144,6 +145,7 @@ export default function Finance(){
    </section>
    <section className="panel"><div className="panel-title"><div><span className="eyebrow">ACCOUNTS PAYABLE</span><h2>Supplier invoice balances</h2></div><span className="chart-unit">{payableDocuments.filter(i=>i.status==="unpaid"&&payableOutstanding(i)>0).length} open invoices</span></div>
     <p className="muted">Supplier payments are allocated to individual supplier invoices. Older invoices marked part-paid without an exact paid amount need reconciliation before further allocation.</p>
+    {branchInvoices.some(i=>i.status==="part_paid"&&allocatedToDocument("payable",i.id)===0)&&<p className="finance-message" role="status">{branchInvoices.filter(i=>i.status==="part_paid"&&allocatedToDocument("payable",i.id)===0).length} legacy supplier invoice(s) have a partial-payment status but no itemized allocation history. Their exact outstanding balances are unknown and are excluded until reconciled.</p>}
     {branchInvoices.filter(i=>i.status!=="paid").map(invoice=>{const allocated=allocatedToDocument("payable",invoice.id);const due=payableOutstanding(invoice);return <div className="data-row" key={invoice.id}><div><strong>{invoice.invoiceNumber}</strong><small>{dateLabel(invoice.invoiceDate)} · {money(invoice.amountMinor,invoice.currency)} billed · {money(allocated,invoice.currency)} allocated · {invoice.status==="part_paid"?"Legacy partial balance requires reconciliation":invoice.status}</small></div><strong>{invoice.status==="part_paid"?"Unverified":money(due,invoice.currency)+" due"}</strong></div>;})}
    </section>
    <section className="panel"><div className="panel-title"><div><span className="eyebrow">SUPPLIER PAYMENT ALLOCATION</span><h2>Allocate a recorded payment</h2></div><Landmark/></div>
