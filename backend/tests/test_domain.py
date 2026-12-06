@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.domain.finance import FinancialEntry,summarize_finances
 from app.domain.inventory import InventoryItem,InventoryMovement,reconcile_inventory,value_inventory
+from app.schemas import InventoryMovementInput
 
 client=TestClient(app)
 
@@ -49,3 +50,8 @@ def test_reconciliation_can_report_negative_position_explicitly():
 def test_inventory_reconciliation_api():
     response=client.post("/v1/inventory/reconcile",json={"opening_balances":[{"product_id":"p1","quantity":"10","warehouse_id":"w1"}],"movements":[{"product_id":"p1","movement_type":"sale","quantity_delta":"-2","warehouse_id":"w1"}]})
     assert response.status_code==200 and response.json()["positions"][0]["closing_quantity"]==8
+
+
+def test_inventory_movement_schema_rejects_zero_quantity():
+    with pytest.raises(ValueError):
+        InventoryMovementInput(product_id="p1",movement_type="adjustment",quantity_delta=Decimal("0"))
