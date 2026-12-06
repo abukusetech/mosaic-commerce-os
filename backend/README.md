@@ -21,17 +21,19 @@ Configure the backend environment before calling calculation endpoints:
 
 ```powershell
 $env:SUPABASE_URL = "https://YOUR_PROJECT_REF.supabase.co"
+$env:SUPABASE_PUBLISHABLE_KEY = "YOUR_SUPABASE_PUBLISHABLE_KEY"
 # For legacy HS256 projects only, set SUPABASE_JWT_SECRET in the backend process environment.
 # Never place the JWT secret or service-role key in VITE_ variables or commit them.
 ```
 
-The verifier accepts Supabase asymmetric ES256/RS256 signing keys through the project JWKS endpoint, or legacy HS256 only when the server-side `SUPABASE_JWT_SECRET` is configured. It verifies signature, issuer, audience, expiry, subject and the `authenticated` role. Unsupported algorithms fail closed.
+The verifier accepts Supabase asymmetric ES256/RS256 signing keys through the project JWKS endpoint, or legacy HS256 only when the server-side `SUPABASE_JWT_SECRET` is configured. It verifies signature, issuer, audience, expiry, subject and the `authenticated` role. Unsupported algorithms fail closed. The cloud finance route uses the user JWT and publishable key with PostgREST, first verifies active membership and `sales.read` plus `finance.read`, and relies on Supabase RLS for every returned row. It reads synchronized cloud records only; local unsynchronized IndexedDB records are not included. Queries paginate up to 50,000 records. A branch filter matches explicit stored branch IDs and does not infer a default branch.
 
 ## Calculation endpoints
 
 | Endpoint | Purpose |
 | --- | --- |
-| `POST /v1/finance/summary` | Currency-specific sales, refunds, discounts, tax, receipts and operating cash movement summary |
+| `POST /v1/finance/summary` | Currency-specific summary from a supplied payload |
+| `POST /v1/cloud/finance/summary` | Read-only summary of synchronized cloud records after membership and permission checks |
 | `POST /v1/finance/ledger-aging` | Accounts receivable/payable aging using explicit invoice-to-payment allocations |
 | `POST /v1/finance/cashbook` | Account balances and statement reconciliation from explicitly assigned movements |
 | `POST /v1/inventory/valuation` | Stock valuation and reorder-level flags |
