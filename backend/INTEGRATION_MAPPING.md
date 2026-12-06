@@ -95,3 +95,13 @@ The `POST /v1/cloud/finance/summary` endpoint is now implemented for synchronize
 - A branch filter matches explicit stored branch IDs. It does not infer a default branch for rows with a null branch ID.
 
 This is read-only. It does not change Supabase data or replace the offline-first local TypeScript workflow.
+
+
+## Read-only cloud inventory integration
+
+- `POST /v1/cloud/inventory/valuation` reads the business's synchronized `products` rows under the user's JWT and RLS, requires `inventory.read`, and groups valuation by product currency.
+- It uses the existing `products.quantity`, `cost_minor`, and `reorder_level` fields. It does not add or convert values across currencies.
+- `POST /v1/cloud/inventory/replenishment-plan` requires both `inventory.read` and `procurement.read`.
+- It uses current `products.quantity`, negative `sale` rows from `inventory_movements` in the requested historical window, and remaining quantities on `purchase_orders` with status `ordered`.
+- The current product schema has no supplier pack/order multiple, so suggestions use a multiple of one and disclose this assumption.
+- Both endpoints are read-only, limited to synchronized cloud records, and honor explicit business and branch filters. They do not write inventory or purchase-order data.
