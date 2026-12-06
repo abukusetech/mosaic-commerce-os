@@ -19,6 +19,7 @@ class AuthenticatedUser:
     user_id: str
     role: str
     claims: dict
+    access_token: str
 
 @lru_cache(maxsize=4)
 def _jwks_client(jwks_url: str) -> PyJWKClient:
@@ -67,4 +68,4 @@ def require_authenticated_user(
     if not supabase_url:
         raise HTTPException(status_code=503,detail="API authentication is not configured")
     claims=decode_supabase_access_token(credentials.credentials,supabase_url)
-    return AuthenticatedUser(user_id=claims["sub"],role=claims["role"],claims=claims)
+    return AuthenticatedUser(user_id=claims["sub"],role=claims["role"],claims=claims,access_token=credentials.credentials)
