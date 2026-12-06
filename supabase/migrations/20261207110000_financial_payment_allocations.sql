@@ -295,8 +295,14 @@ create policy "Authorized members can read financial allocations"
   on public.financial_payment_allocations for select to authenticated
   using (
     private.has_business_permission(business_id,'finance.read')
-    or (document_type='receivable' and private.has_business_permission(business_id,'sales.read'))
-    or (document_type='payable' and private.has_business_permission(business_id,'procurement.read'))
+    or (document_type='receivable' and (
+      private.has_business_permission(business_id,'sales.read')
+      or private.has_business_permission(business_id,'sales.write')
+    ))
+    or (document_type='payable' and (
+      private.has_business_permission(business_id,'procurement.read')
+      or private.has_business_permission(business_id,'procurement.write')
+    ))
   );
 create policy "Authorized members can create financial allocations"
   on public.financial_payment_allocations for insert to authenticated
