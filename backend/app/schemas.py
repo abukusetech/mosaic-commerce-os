@@ -11,9 +11,12 @@ class FinancialEntryInput(BaseModel):
     currency: str = Field(min_length=3, max_length=3)
     occurred_on: date
     payment_status: Literal["paid", "credit"] | None = None
+    subtotal_minor: int | None = Field(default=None, ge=0)
+    discount_minor: int = Field(default=0, ge=0)
+    tax_minor: int = Field(default=0, ge=0)
     @field_validator("currency")
     @classmethod
-    def normalize_currency(cls, value: str) -> str:
+    def normalize_currency(cls,value:str)->str:
         code=value.strip().upper()
         if len(code)!=3 or not code.isalpha(): raise ValueError("currency must be a three-letter code")
         return code
@@ -55,9 +58,8 @@ class InventoryMovementInput(BaseModel):
     warehouse_id: str | None = None
     @field_validator("quantity_delta")
     @classmethod
-    def quantity_must_be_nonzero(cls, value: Decimal) -> Decimal:
-        if value == 0:
-            raise ValueError("quantity_delta must not be zero")
+    def quantity_must_be_nonzero(cls,value:Decimal)->Decimal:
+        if value==0: raise ValueError("quantity_delta must not be zero")
         return value
 
 class InventoryOpeningBalanceInput(BaseModel):
