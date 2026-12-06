@@ -15,7 +15,17 @@ pytest -q
 uvicorn app.main:app --reload
 ```
 
-Open `http://127.0.0.1:8000/docs` for the interactive API reference. Health check: `GET /health`.
+Open `http://127.0.0.1:8000/docs` for the interactive API reference. Health check: `GET /health` (public). All calculation endpoints require a verified Supabase access token in the `Authorization: Bearer` header.
+
+Configure the backend environment before calling calculation endpoints:
+
+```powershell
+$env:SUPABASE_URL = "https://YOUR_PROJECT_REF.supabase.co"
+# For legacy HS256 projects only, set SUPABASE_JWT_SECRET in the backend process environment.
+# Never place the JWT secret or service-role key in VITE_ variables or commit them.
+```
+
+The verifier accepts Supabase asymmetric ES256/RS256 signing keys through the project JWKS endpoint, or legacy HS256 only when the server-side `SUPABASE_JWT_SECRET` is configured. It verifies signature, issuer, audience, expiry, subject and the `authenticated` role. Unsupported algorithms fail closed.
 
 ## Calculation endpoints
 
@@ -49,11 +59,11 @@ Open `http://127.0.0.1:8000/docs` for the interactive API reference. Health chec
 
 ## Current integration boundary
 
-These endpoints are stateless calculation services. They do not read or write merchant records, do not authenticate users, and do not connect to Supabase. The existing frontend remains the source of local/offline records and TypeScript fallback calculations.
+These endpoints are stateless calculation services. They authenticate each request against Supabase Auth but do not read or write merchant records and do not connect to Supabase Postgres. The existing frontend remains the source of local/offline records and TypeScript fallback calculations. Pure adapters in `app/adapters/local_records.py` map existing IndexedDB-shaped records to the calculation domains; they are covered by fixture tests but are not yet wired to a live request path.
 
 Before connecting live merchant data, the next engineering requirements are:
 1. Define and test a versioned mapping from IndexedDB records and synchronized Supabase rows to these API contracts.
-2. Add request-scoped Supabase JWT verification and preserve row-level security and business membership isolation.
+2. Add a request-scoped, server-side Supabase database client using the verified user JWT so Postgres RLS remains active. JWT verification is now implemented; database access is not.
 3. Derive business access from the authenticated user; never trust a client-supplied business ID.
 4. Add explicit payment allocation workflows for supplier invoices and customer invoices.
 5. Prove parity against the existing TypeScript calculations and offline behavior before switching any production screen to Python.
