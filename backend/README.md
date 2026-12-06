@@ -59,7 +59,7 @@ Cloud inventory valuation requires `inventory.read` and never combines values ac
 - Legacy supplier invoices marked `part_paid` without itemized allocation history have no reliable outstanding amount. They are excluded from calculated aging and reported as unquantified until reconciled. Disputed invoices are reported separately.
 - Cash account balances use explicit account IDs. Movements without an account ID are returned as unassigned totals rather than guessed from payment-method text.
 - Historical calculations exclude movements and allocations after the requested as-of date.
-- An invoice with no due date is placed in the undated bucket, not silently labelled current.
+- An invoice with no due date is placed in the undated bucket, not silently labelled current. New credit sales require a due date; older sales without one remain undated until corrected.
 - These endpoints are deterministic management calculations, not statutory accounting, tax filing, audited statements or a double-entry general ledger.
 
 ## Inventory semantics
