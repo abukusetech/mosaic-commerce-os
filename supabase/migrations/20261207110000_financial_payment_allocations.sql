@@ -219,6 +219,7 @@ begin
       or new.customer_id is distinct from old.customer_id
       or new.supplier_id is distinct from old.supplier_id
       or new.branch_id is distinct from old.branch_id
+      or new.created_at is distinct from old.created_at
       or new.amount_minor<v_payment_allocated
     ) then
       raise exception 'A payment with invoice allocations cannot change identity, scope, currency or fall below its allocated amount';
@@ -237,6 +238,7 @@ begin
       or new.currency is distinct from old.currency
       or new.customer_id is distinct from old.customer_id
       or new.branch_id is distinct from old.branch_id
+      or new.created_at is distinct from old.created_at
       or new.amount_minor<v_receivable_allocated
     ) then
       raise exception 'A credit sale with receipt allocations cannot change identity, scope, currency or fall below its allocated amount';
@@ -270,6 +272,8 @@ begin
       or new.record_type is distinct from old.record_type
       or new.payload->>'supplierId' is distinct from old.payload->>'supplierId'
       or new.payload->>'currency' is distinct from old.payload->>'currency'
+      or new.payload->>'invoiceDate' is distinct from old.payload->>'invoiceDate'
+      or new.branch_id is distinct from old.branch_id
       or coalesce((new.payload->>'amountMinor')::bigint,0)<v_allocated
     ) then
       raise exception 'A supplier invoice with payment allocations cannot change identity, supplier or currency, or fall below its allocated amount';
