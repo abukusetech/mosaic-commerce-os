@@ -48,13 +48,13 @@ function orderFromRemote(row: RemoteRow): PurchaseOrder {
   const items = Array.isArray(row.items) ? row.items as PurchaseOrder["lines"] : [];
   return { id: String(row.id), businessId: String(row.business_id), reference: String(row.reference), supplierId: String(row.supplier_id ?? ""), status: row.status as PurchaseOrder["status"], currency: String(row.currency ?? "USD"), notes: String(row.notes ?? ""), lines: items, approvalStatus: (row.approval_status as PurchaseOrder["approvalStatus"]) ?? "pending", approvedBy: row.approved_by ? String(row.approved_by) : undefined, approvedAt: row.approved_at ? iso(row.approved_at) : undefined, orderedAt: row.ordered_at ? iso(row.ordered_at) : undefined, receivedAt: row.received_at ? iso(row.received_at) : undefined, createdAt: iso(row.created_at), updatedAt: iso(row.updated_at), branchId: row.branch_id ? String(row.branch_id) : undefined, syncStatus: "synced" };
 }
-function entryToRemote(row: LocalEntry, businessId: string) {
+function entryToRemote(row: LocalEntry, businessId: string, includeDueDate: boolean) {
   return {
     id: row.id, business_id: businessId, branch_id: row.branchId ?? null, kind: row.kind, description: row.description,
     amount_minor: row.amountMinor, currency: row.currency, created_at: row.createdAt,
     customer_id: row.customerId ?? null, product_id: row.productId ?? null, ...(row.relatedEntryId ? { related_entry_id: row.relatedEntryId } : {}), ...(row.supplierId ? { supplier_id: row.supplierId } : {}), ...(row.purchaseOrderId ? { purchase_order_id: row.purchaseOrderId } : {}),
     quantity: row.quantity ?? null, payment_method: row.paymentMethod ?? null,
-    payment_status: row.paymentStatus ?? null, due_date: row.dueDate ?? null, shift_id: row.shiftId ?? null, sale_lines: row.saleLines ?? null, serial_ids: row.serialIds ?? null, receipt_reference: row.receiptReference ?? null, subtotal_minor: row.subtotalMinor ?? null, discount_minor: row.discountMinor ?? null, tax_rate_basis_points: row.taxRateBasisPoints ?? null, tax_minor: row.taxMinor ?? null, promotion_label: row.promotionLabel ?? null, ...(row.category ? { category: row.category } : {}), ...(row.accountId ? { account_id: row.accountId } : {}),
+    payment_status: row.paymentStatus ?? null, ...(includeDueDate ? { due_date: row.dueDate ?? null } : {}), shift_id: row.shiftId ?? null, sale_lines: row.saleLines ?? null, serial_ids: row.serialIds ?? null, receipt_reference: row.receiptReference ?? null, subtotal_minor: row.subtotalMinor ?? null, discount_minor: row.discountMinor ?? null, tax_rate_basis_points: row.taxRateBasisPoints ?? null, tax_minor: row.taxMinor ?? null, promotion_label: row.promotionLabel ?? null, ...(row.category ? { category: row.category } : {}), ...(row.accountId ? { account_id: row.accountId } : {}),
   };
 }
 function productFromRemote(row: RemoteRow): Product {
@@ -151,6 +151,8 @@ export async function synchronizeBusiness(businessId: string) {
     const {error:financeSchemaError}=await supabase.from("commerce_entries").select("category").limit(1);
     if(financeSchemaError)throw new Error("Apply the MOSAIC Stage 6 finance migration before synchronizing categorized expenses. Your local records are safe.");
   }
+  const dueDateSchemaProbe=await supabase.from("commerce_entries").select("due_date").limit(1);
+  const dueDateColumnReady=!dueDateSchemaProbe.error;
   let inventoryExtrasUploaded=0;
   let inventoryExtrasDownloaded=0;
   const hasPendingInventoryExtras=[...warehouses,...balances,...batches,...serials,...transfers,...counts].some(row=>row.syncStatus!=="synced");
@@ -227,9 +229,9 @@ export async function synchronizeBusiness(businessId: string) {
     await db.cashShifts.bulkPut(localShifts.map(row=>({...row,syncStatus:"synced" as const})));
   }
   if (localEntries.length) {
-    const { error } = await supabase.from("commerce_entries").upsert(localEntries.map(row => entryToRemote(row, businessId)));
+    const { error } = await supabase.from("commerce_entries").upsert(localEntries.map(row => entryToRemote(row, businessId, dueDateColumnReady)));
     if (error) throw error;
-    await db.entries.bulkPut(localEntries.map(row => ({ ...row, syncStatus: "synced" as const })));
+    await db.entries.bulkPut(localEntries.map(row => ({ ...row, syncStatus: row.dueDate && !dueDateColumnReady ? "local" as const : "synced" as const })));
   }
 
   const [remoteProducts, remoteCustomers, remoteEntries, remoteSuppliers, remoteOrders, remoteMovements, remoteDocuments, remoteShifts] = await Promise.all([
@@ -395,6 +397,10 @@ export async function synchronizeBusiness(businessId: string) {
       });
       allocationsDownloaded++;
     }
+  }
+
+  if(!dueDateColumnReady&&localEntries.some(row=>!!row.dueDate)){
+    throw new Error("Apply the MOSAIC invoice due-date and payment allocation migration before synchronizing credit sale due dates. Sales remain saved locally; other eligible records have synchronized.");
   }
 
   return {
