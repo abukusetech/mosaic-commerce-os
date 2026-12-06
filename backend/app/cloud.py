@@ -408,6 +408,21 @@ def cloud_ledger_aging(
             documents=[doc for doc in documents if doc.document_id not in unquantified]
             document_ids.difference_update(unquantified)
             allocations=[allocation for allocation in allocations if allocation.document_id in document_ids]
+        remaining_by_document={doc.document_id:doc.amount_minor for doc in documents}
+        document_type_by_id={doc.document_id:doc.document_type for doc in documents}
+        credit_balances=defaultdict(int)
+        capped_allocations=[]
+        for allocation in allocations:
+            available=remaining_by_document.get(allocation.document_id,0)
+            applied=min(available,allocation.amount_minor)
+            excess=allocation.amount_minor-applied
+            if applied>0:
+                capped_allocations.append(PaymentAllocation(allocation.allocation_id,allocation.document_id,
+                    allocation.currency,applied,allocation.allocated_on))
+                remaining_by_document[allocation.document_id]=available-applied
+            if excess>0 and document_type_by_id.get(allocation.document_id)=="receivable":
+                credit_balances[allocation.currency]+=excess
+        allocations=capped_allocations
         try:
             summary=age_open_documents(documents,allocations,as_of=as_of)
         except ValueError as exc:
@@ -415,6 +430,6 @@ def cloud_ledger_aging(
         return {"source":"synced_cloud_records_only","business_id":str(business_id),
             "as_of":as_of,"document_count":len(documents),"allocation_count":len(allocations),
             "receivables_enabled":can_receivables,"payables_enabled":can_payables,
-            "warnings":warnings,"summary":summary}
+            "warnings":warnings,"customer_credit_balances_by_currency":dict(credit_balances),"summary":summary}
     finally:
         client.close()
