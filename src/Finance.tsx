@@ -47,11 +47,11 @@ export default function Finance(){
  const incomeCategories=[...current.filter(e=>e.kind==="sale").reduce((map,e)=>map.set(e.category??"Sales revenue",(map.get(e.category??"Sales revenue")??0)+e.amountMinor),new Map<string,number>()).entries()];
  const branchInvoices=supplierInvoices.filter(i=>activeBranchId==="all"||(i.branchId??primary)===activeBranchId);
  const receivableDocuments=rows.filter(e=>e.kind==="sale"&&e.paymentStatus==="credit");
- const payableDocuments=branchInvoices.filter(i=>i.status==="unpaid"||i.status==="part_paid");
+ const payableDocuments=branchInvoices.filter(i=>i.status==="unpaid"||(i.status==="part_paid"&&allocatedToDocument("payable",i.id)>0));
  const allocatedToDocument=(type:"receivable"|"payable",documentId:string)=>paymentAllocations.filter(a=>a.documentType===type&&a.documentId===documentId).reduce((sum,a)=>sum+a.amountMinor,0);
  const paymentAllocated=(paymentId:string)=>paymentAllocations.filter(a=>a.paymentEntryId===paymentId).reduce((sum,a)=>sum+a.amountMinor,0);
  const receivables=receivableDocuments.filter(e=>e.currency===reportCurrency).reduce((sum,e)=>sum+Math.max(0,e.amountMinor-allocatedToDocument("receivable",e.id)),0);
- const payables=payableDocuments.filter(i=>i.currency===reportCurrency&&i.status==="unpaid").reduce((sum,i)=>sum+Math.max(0,i.amountMinor-allocatedToDocument("payable",i.id)),0);
+ const payables=payableDocuments.filter(i=>i.currency===reportCurrency).reduce((sum,i)=>sum+Math.max(0,i.amountMinor-allocatedToDocument("payable",i.id)),0);
  const accountBalance=(a:Account)=>{const channel=a.type==="bank"?"bank":a.type==="mobile_money"?"mobile":"cash";const matches=(e:LocalEntry)=>e.accountId?e.accountId===a.id:(e.paymentMethod??"Cash").toLowerCase().includes(channel);const inflows=rows.filter(e=>e.currency===a.currency&&matches(e)&&((e.kind==="sale"&&e.paymentStatus!=="credit")||e.kind==="payment")).reduce((sum,e)=>sum+e.amountMinor,0);const outflows=rows.filter(e=>e.currency===a.currency&&matches(e)&&(e.kind==="expense"||e.kind==="refund"||e.kind==="supplier_payment")).reduce((sum,e)=>sum+e.amountMinor,0);return a.openingMinor+inflows-outflows;};
  const cashAssets=accountRows.filter(a=>a.currency===reportCurrency).reduce((s,a)=>s+accountBalance(a),0);
  const netAssets=cashAssets+Math.max(0,receivables)-payables;
@@ -89,7 +89,7 @@ export default function Finance(){
    ev.preventDefault();setMessage("");
    const invoice=selectedPayable;const payment=selectedSupplierPayment;const value=Number(supplierAllocationAmount);const amountMinor=Math.round(value*100);
    if(!invoice||!payment)return setMessage("Choose both a supplier invoice and a supplier payment.");
-   if(invoice.status==="part_paid")return setMessage("This invoice has a legacy partial-payment status without an exact paid amount. Reconcile its opening balance before allocating new payments.");
+   if(invoice.status==="part_paid"&&allocatedToDocument("payable",invoice.id)===0)return setMessage("This invoice has a legacy partial-payment status without an exact paid amount. Reconcile its opening balance before allocating new payments.");
    if(payment.currency!==invoice.currency||payment.supplierId!==invoice.supplierId)return setMessage("Payment and invoice must belong to the same supplier and currency.");
    if(!Number.isFinite(value)||value<=0||amountMinor>payableOutstanding(invoice)||amountMinor>supplierPaymentAvailable(payment))return setMessage("Allocation exceeds the invoice balance or the unallocated payment amount.");
    const now=new Date().toISOString();
@@ -134,7 +134,7 @@ export default function Finance(){
    </section>
    <section className="panel"><div className="panel-title"><div><span className="eyebrow">SUPPLIER PAYMENT ALLOCATION</span><h2>Allocate a recorded payment</h2></div><Landmark/></div>
     <form className="record-form" onSubmit={allocateSupplierPayment}><div className="form-grid">
-     <label>Supplier invoice<select required value={supplierInvoiceId} onChange={e=>{setSupplierInvoiceId(e.target.value);setSupplierPaymentId("");setSupplierAllocationAmount("");}}><option value="">Choose an unpaid supplier invoice</option>{payableDocuments.filter(i=>i.status==="unpaid"&&payableOutstanding(i)>0).map(i=><option key={i.id} value={i.id}>{i.invoiceNumber} · {money(payableOutstanding(i),i.currency)} due</option>)}</select></label>
+     <label>Supplier invoice<select required value={supplierInvoiceId} onChange={e=>{setSupplierInvoiceId(e.target.value);setSupplierPaymentId("");setSupplierAllocationAmount("");}}><option value="">Choose an unpaid supplier invoice</option>{payableDocuments.filter(i=>payableOutstanding(i)>0).map(i=><option key={i.id} value={i.id}>{i.invoiceNumber} · {money(payableOutstanding(i),i.currency)} due</option>)}</select></label>
      <label>Recorded supplier payment<select required value={supplierPaymentId} onChange={e=>{setSupplierPaymentId(e.target.value);const p=rows.find(x=>x.id===e.target.value);setSupplierAllocationAmount(p?(supplierPaymentAvailable(p)/100).toFixed(2):"");}}><option value="">Choose an unallocated supplier payment</option>{rows.filter(e=>e.kind==="supplier_payment"&&supplierPaymentAvailable(e)>0&&(!selectedPayable||(e.supplierId===selectedPayable.supplierId&&e.currency===selectedPayable.currency))).map(e=><option key={e.id} value={e.id}>{e.description} · {money(supplierPaymentAvailable(e),e.currency)} available</option>)}</select></label>
      <label>Allocation amount{selectedPayable?" ("+selectedPayable.currency+")":""}<input required type="number" min="0.01" step="0.01" value={supplierAllocationAmount} onChange={e=>setSupplierAllocationAmount(e.target.value)}/></label>
     </div><button className="button button-primary" type="submit" disabled={!selectedPayable||!selectedSupplierPayment}>Allocate supplier payment</button></form>
