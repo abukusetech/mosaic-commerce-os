@@ -325,6 +325,7 @@ def cloud_ledger_aging(
         warnings={"legacy_part_paid_supplier_invoices_without_amount_paid":0,"disputed_supplier_invoices_excluded":0}
         document_ids=set()
         legacy_part_paid_ids=set()
+        gross_amount_by_document={}
         if can_receivables:
             filters={"select":"id,description,amount_minor,currency,created_at,receipt_reference,branch_id,payment_status",
                 "business_id":f"eq.{business_id}","kind":"eq.sale","payment_status":"eq.credit",
@@ -348,7 +349,9 @@ def cloud_ledger_aging(
                 doc_date=_parse_iso_date(row.get("created_at"),field="sale date")
                 if doc_date>as_of: continue
                 doc_id=str(row["id"])
-                amount=max(0,int(row.get("amount_minor") or 0)-refunded_by_sale.get(doc_id,0))
+                gross_amount=int(row.get("amount_minor") or 0)
+                gross_amount_by_document[doc_id]=gross_amount
+                amount=max(0,gross_amount-refunded_by_sale.get(doc_id,0))
                 if amount<=0: continue
                 currency=str(row.get("currency") or "").strip().upper()
                 documents.append(LedgerDocument(doc_id,"receivable",
@@ -380,6 +383,7 @@ def cloud_ledger_aging(
                 if amount<=0: continue
                 currency=str(payload.get("currency") or "").strip().upper()
                 doc_id=str(row["id"])
+                gross_amount_by_document[doc_id]=amount
                 documents.append(LedgerDocument(doc_id,"payable",
                     str(payload.get("invoiceNumber") or doc_id),currency,amount,invoice_date,due_date))
                 document_ids.add(doc_id)
@@ -410,10 +414,20 @@ def cloud_ledger_aging(
             allocations=[allocation for allocation in allocations if allocation.document_id in document_ids]
         remaining_by_document={doc.document_id:doc.amount_minor for doc in documents}
         document_type_by_id={doc.document_id:doc.document_type for doc in documents}
+        total_allocated_by_document=defaultdict(int)
+        for allocation in allocations:
+            total_allocated_by_document[allocation.document_id]+=allocation.amount_minor
+        for document_id,total_allocated in total_allocated_by_document.items():
+            if total_allocated>gross_amount_by_document.get(document_id,0):
+                raise HTTPException(status_code=502,detail="Cloud payment allocations exceed the original invoice amount")
         credit_balances=defaultdict(int)
         capped_allocations=[]
         for allocation in allocations:
             available=remaining_by_document.get(allocation.document_id,0)
+            if document_type_by_id.get(allocation.document_id)=="payable":
+                capped_allocations.append(allocation)
+                remaining_by_document[allocation.document_id]=max(0,available-allocation.amount_minor)
+                continue
             applied=min(available,allocation.amount_minor)
             excess=allocation.amount_minor-applied
             if applied>0:
