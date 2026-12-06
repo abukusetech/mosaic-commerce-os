@@ -1,0 +1,71 @@
+# MOSAIC browser-record to Python calculation mapping
+
+This mapping is based on the current IndexedDB interfaces in `src/lib/db.ts`, write paths in `src/SalesDesk.tsx` and `src/Procurement.tsx`, finance reporting in `src/Finance.tsx`, and serialization in `src/lib/sync.ts`.
+
+## Existing record sources
+
+### Commerce entries
+
+The local `LocalEntry` record contains:
+- Identity/scope: `id`, `businessId`, optional `branchId`
+- Money: `kind`, `amountMinor`, `currency`, optional `subtotalMinor`, `discountMinor`, `taxMinor`
+- Time: `createdAt`
+- Classification: optional `category`, `paymentMethod`, `paymentStatus`
+- Relations: optional `customerId`, `supplierId`, `purchaseOrderId`, `relatedEntryId`, `accountId`, `shiftId`
+- POS context: optional `receiptReference`, `saleLines`, `promotionLabel`
+
+`src/lib/sync.ts` maps these to `commerce_entries` snake_case columns, including `related_entry_id`, `payment_status`, `subtotal_minor`, `discount_minor`, `tax_minor` and `account_id`.
+
+### POS sale
+
+`src/SalesDesk.tsx` records a POS sale with:
+- `kind = sale`
+- `amountMinor = subtotal - discount + tax`
+- `subtotalMinor`, `discountMinor`, `taxMinor`
+- `paymentStatus = paid | credit`
+- `paymentMethod`, `accountId` (when explicitly selected), customer, branch, shift and receipt reference
+
+The Python finance summary accepts these monetary fields and checks that the components reconcile.
+
+### Supplier procurement
+
+- Supplier invoices are stored separately in `supplierInvoices`.
+- A supplier invoice has `amountMinor`, `invoiceDate`, optional `dueDate`, and a status of unpaid/part_paid/paid/disputed.
+- Supplier payment entries currently reference `purchaseOrderId`, not a supplier invoice ID.
+- Procurement computes purchase-order due amounts from order lines, returns and payments linked to the purchase order.
+- Because one purchase order can have more than one supplier invoice, purchase-order linkage is not enough to allocate a payment to a particular invoice.
+
+### Inventory
+
+- Product-level stock is on `Product.quantity`.
+- Warehouse stock is represented by `InventoryBalance.quantity`.
+- Stock movements have a type and signed `quantityDelta`; sales are negative issues.
+- Open purchase-order quantities are represented by ordered and received line quantities.
+- Transfers, stock counts, batches and serial records are separate entities.
+
+## Python request mapping
+
+| Python contract | Source field |
+| --- | --- |
+| Finance entry ID (future traceability) | `LocalEntry.id` |
+| Finance kind | `LocalEntry.kind` |
+| Amount | `LocalEntry.amountMinor` |
+| Currency | `LocalEntry.currency` |
+| Occurred date | Date portion of `LocalEntry.createdAt` |
+| Payment status | `LocalEntry.paymentStatus` |
+| Subtotal/discount/tax | POS monetary fields on `LocalEntry` |
+| Account movement account ID | `LocalEntry.accountId` only; no inference from payment-method text |
+| Inventory issue quantity | Absolute value of negative sale movement `quantityDelta` |
+| Inventory stock on hand | Product quantity or a specific warehouse balance, not both together |
+
+## Known gaps before live integration
+
+1. The existing payment-entry UI/workflow and use of `relatedEntryId` must be verified end-to-end before customer receipts are used as invoice allocations.
+2. Supplier payments are linked to purchase orders, not supplier invoices. Add an explicit allocation workflow before invoice aging is presented as a verified payable balance.
+3. Existing supplier invoice status is manually selectable and does not store the paid amount or a payment allocation history.
+4. Product quantity and warehouse balances must not be added together; they are alternative stock views depending on warehouse setup.
+5. Inventory movement history, product quantities and warehouse balances need a reconciliation policy before Python becomes the source of truth.
+6. The current finance screen has its own summary calculations. Python parity tests must use the same fixtures and documented semantics before changing any live UI.
+7. Business ID and branch access must be derived from a verified authenticated membership on the server. Client-supplied business scope is untrusted.
+
+This document is a mapping plan, not a live data adapter. No Supabase schema or merchant records were changed.
