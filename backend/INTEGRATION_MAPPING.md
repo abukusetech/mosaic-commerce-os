@@ -80,3 +80,18 @@ This document is a mapping plan, not a live data adapter. No Supabase schema or 
 - All calculation endpoints now require a verified Supabase access token. The public health endpoint remains available.
 - JWT verification supports asymmetric ES256/RS256 signing keys through Supabase JWKS and legacy HS256 only with a server-side `SUPABASE_JWT_SECRET`.
 - No database connection is present yet. JWT verification alone does not establish a business membership; database queries must use the user's JWT and RLS before any merchant data is returned.
+
+
+## First read-only cloud integration
+
+The `POST /v1/cloud/finance/summary` endpoint is now implemented for synchronized `commerce_entries`.
+
+- The caller's verified Supabase JWT is forwarded to PostgREST together with the publishable key. No service-role credential or privileged database connection is used.
+- The API checks the caller's own `business_memberships` row through RLS, requires an active membership, and enforces both `sales.read` and `finance.read` permission semantics before reading entries.
+- The requested business ID is treated only as a selection; it is not trusted until the authenticated user's membership row confirms access.
+- The commerce query is scoped to that business and currency, optionally bounded by inclusive dates and an explicit branch ID. Supabase RLS remains active for every row.
+- The endpoint returns synchronized cloud records only. Local unsynchronized IndexedDB records are not included.
+- Pagination is supported with a 50,000-record request ceiling. The response identifies its source as `synced_cloud_records_only`.
+- A branch filter matches explicit stored branch IDs. It does not infer a default branch for rows with a null branch ID.
+
+This is read-only. It does not change Supabase data or replace the offline-first local TypeScript workflow.
