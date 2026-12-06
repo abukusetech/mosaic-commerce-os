@@ -63,3 +63,10 @@ def test_ledger_aging_api_rejects_unknown_document_allocation():
         "allocations":[{"allocation_id":"a1","document_id":"missing","currency":"KES","amount_minor":100,"allocated_on":"2026-12-01"}]
     })
     assert response.status_code==422
+
+
+def test_future_payment_does_not_reduce_historical_as_of_balance():
+    doc=LedgerDocument("ar-1","receivable","INV-1","KES",1000,date(2026,11,1),date(2026,11,10))
+    future=PaymentAllocation("a1","ar-1","KES",700,date(2026,12,10))
+    result=age_open_documents([doc],[future],as_of=date(2026,12,6))
+    assert result.documents[0].outstanding_minor==1000
