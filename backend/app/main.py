@@ -1,6 +1,6 @@
 """MOSAIC Python calculation API. Stateless; no merchant database access."""
 from decimal import Decimal
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends
 from pydantic import BaseModel
 from app.security import AuthenticatedUser, require_authenticated_user
 from app.domain.finance import FinancialEntry, summarize_finances
