@@ -1,0 +1,198 @@
+-- Invoice-linked allocations for customer receipts and supplier payments.
+-- This migration is committed for review; it is not applied to production here.
+
+alter table public.commerce_entries
+  add constraint commerce_entries_id_business_unique unique (id, business_id);
+
+create table public.financial_payment_allocations (
+  id uuid primary key,
+  business_id uuid not null references public.businesses(id) on delete cascade,
+  branch_id uuid references public.business_branches(id) on delete set null,
+  payment_entry_id uuid not null,
+  document_type text not null check (document_type in ('receivable','payable')),
+  receivable_entry_id uuid,
+  supplier_invoice_id uuid,
+  supplier_invoice_record_type text generated always as ('supplier_invoice'::text) stored,
+  amount_minor bigint not null check (amount_minor > 0),
+  currency text not null check (currency ~ '^[A-Z]{3}$'),
+  allocated_at timestamptz not null,
+  created_at timestamptz not null default now(),
+  constraint financial_payment_allocations_one_target check (
+    (document_type='receivable' and receivable_entry_id is not null and supplier_invoice_id is null)
+    or
+    (document_type='payable' and supplier_invoice_id is not null and receivable_entry_id is null)
+  ),
+  constraint financial_payment_allocations_payment_fk
+    foreign key (payment_entry_id,business_id)
+    references public.commerce_entries(id,business_id) on delete cascade,
+  constraint financial_payment_allocations_receivable_fk
+    foreign key (receivable_entry_id,business_id)
+    references public.commerce_entries(id,business_id) on delete cascade,
+  constraint financial_payment_allocations_supplier_invoice_fk
+    foreign key (business_id,supplier_invoice_record_type,supplier_invoice_id)
+    references public.business_operational_records(business_id,record_type,id) on delete cascade,
+  constraint financial_payment_allocations_payment_document_unique
+    unique (business_id,payment_entry_id,document_type,receivable_entry_id,supplier_invoice_id)
+);
+
+create index financial_payment_allocations_business_date_idx
+  on public.financial_payment_allocations(business_id,allocated_at desc);
+create index financial_payment_allocations_receivable_idx
+  on public.financial_payment_allocations(business_id,receivable_entry_id)
+  where receivable_entry_id is not null;
+create index financial_payment_allocations_payable_idx
+  on public.financial_payment_allocations(business_id,supplier_invoice_id)
+  where supplier_invoice_id is not null;
+create index financial_payment_allocations_payment_idx
+  on public.financial_payment_allocations(business_id,payment_entry_id);
+
+create or replace function private.validate_financial_payment_allocation()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_payment_kind text;
+  v_payment_amount bigint;
+  v_payment_currency text;
+  v_payment_branch uuid;
+  v_payment_created_at timestamptz;
+  v_document_amount bigint;
+  v_document_currency text;
+  v_document_branch uuid;
+  v_document_kind text;
+  v_document_status text;
+  v_document_payload jsonb;
+  v_payment_allocated bigint;
+  v_document_allocated bigint;
+begin
+  if tg_op='UPDATE' and (
+    new.business_id is distinct from old.business_id
+    or new.payment_entry_id is distinct from old.payment_entry_id
+    or new.document_type is distinct from old.document_type
+    or new.receivable_entry_id is distinct from old.receivable_entry_id
+    or new.supplier_invoice_id is distinct from old.supplier_invoice_id
+    or new.currency is distinct from old.currency
+  ) then
+    raise exception 'Allocation identity, document and currency are immutable';
+  end if;
+
+  select e.kind,e.amount_minor,e.currency,e.branch_id,e.created_at
+    into v_payment_kind,v_payment_amount,v_payment_currency,v_payment_branch,v_payment_created_at
+  from public.commerce_entries e
+  where e.id=new.payment_entry_id and e.business_id=new.business_id
+  for update;
+  if not found then raise exception 'Payment entry does not exist in this business'; end if;
+
+  if new.document_type='receivable' then
+    if v_payment_kind<>'payment' then raise exception 'Receivable allocations require a customer payment entry'; end if;
+    select e.kind,e.payment_status,e.amount_minor,e.currency,e.branch_id
+      into v_document_kind,v_document_status,v_document_amount,v_document_currency,v_document_branch
+    from public.commerce_entries e
+    where e.id=new.receivable_entry_id and e.business_id=new.business_id
+    for update;
+    if not found or v_document_kind<>'sale' or v_document_status<>'credit' then
+      raise exception 'Receivable target must be a credit sale in the same business';
+    end if;
+  else
+    if v_payment_kind<>'supplier_payment' then raise exception 'Payable allocations require a supplier payment entry'; end if;
+    select r.payload,r.branch_id
+      into v_document_payload,v_document_branch
+    from public.business_operational_records r
+    where r.id=new.supplier_invoice_id and r.business_id=new.business_id and r.record_type='supplier_invoice'
+    for update;
+    if not found then raise exception 'Supplier invoice does not exist in this business'; end if;
+    begin
+      v_document_amount := (v_document_payload->>'amountMinor')::bigint;
+      v_document_currency := upper(v_document_payload->>'currency');
+      v_document_status := v_document_payload->>'status';
+    exception when others then
+      raise exception 'Supplier invoice has invalid amount or currency data';
+    end;
+    if v_document_amount is null or v_document_amount<=0 or v_document_currency is null then
+      raise exception 'Supplier invoice has invalid amount or currency data';
+    end if;
+    if v_document_status='disputed' then raise exception 'Disputed supplier invoices cannot receive allocations'; end if;
+  end if;
+
+  if upper(trim(new.currency))<>upper(trim(v_payment_currency))
+    or upper(trim(new.currency))<>upper(trim(v_document_currency)) then
+    raise exception 'Payment, invoice and allocation currencies must match';
+  end if;
+  if v_payment_branch is not null and v_document_branch is not null and v_payment_branch<>v_document_branch then
+    raise exception 'Payment and document must belong to the same branch';
+  end if;
+  if new.branch_id is not null and new.branch_id is distinct from coalesce(v_payment_branch,v_document_branch) then
+    raise exception 'Allocation branch must match its payment and document';
+  end if;
+  new.branch_id := coalesce(v_payment_branch,v_document_branch);
+
+  select coalesce(sum(a.amount_minor),0) into v_payment_allocated
+  from public.financial_payment_allocations a
+  where a.business_id=new.business_id and a.payment_entry_id=new.payment_entry_id
+    and a.id is distinct from new.id;
+  if v_payment_allocated+new.amount_minor>v_payment_amount then
+    raise exception 'Allocations cannot exceed the payment amount';
+  end if;
+
+  if new.document_type='receivable' then
+    select coalesce(sum(a.amount_minor),0) into v_document_allocated
+    from public.financial_payment_allocations a
+    where a.business_id=new.business_id and a.document_type='receivable'
+      and a.receivable_entry_id=new.receivable_entry_id and a.id is distinct from new.id;
+  else
+    select coalesce(sum(a.amount_minor),0) into v_document_allocated
+    from public.financial_payment_allocations a
+    where a.business_id=new.business_id and a.document_type='payable'
+      and a.supplier_invoice_id=new.supplier_invoice_id and a.id is distinct from new.id;
+  end if;
+  if v_document_allocated+new.amount_minor>v_document_amount then
+    raise exception 'Allocations cannot exceed the invoice amount';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists validate_financial_payment_allocation on public.financial_payment_allocations;
+create trigger validate_financial_payment_allocation
+before insert or update on public.financial_payment_allocations
+for each row execute function private.validate_financial_payment_allocation();
+
+alter table public.financial_payment_allocations enable row level security;
+grant select,insert,update,delete on public.financial_payment_allocations to authenticated;
+
+create policy "Active business members can read financial allocations"
+  on public.financial_payment_allocations for select to authenticated
+  using (exists (
+    select 1 from public.business_memberships m
+    where m.business_id=financial_payment_allocations.business_id
+      and m.user_id=(select auth.uid()) and m.status='active'
+  ));
+create policy "Active business members can create financial allocations"
+  on public.financial_payment_allocations for insert to authenticated
+  with check (exists (
+    select 1 from public.business_memberships m
+    where m.business_id=financial_payment_allocations.business_id
+      and m.user_id=(select auth.uid()) and m.status='active'
+  ));
+create policy "Active business members can update financial allocations"
+  on public.financial_payment_allocations for update to authenticated
+  using (exists (
+    select 1 from public.business_memberships m
+    where m.business_id=financial_payment_allocations.business_id
+      and m.user_id=(select auth.uid()) and m.status='active'
+  ))
+  with check (exists (
+    select 1 from public.business_memberships m
+    where m.business_id=financial_payment_allocations.business_id
+      and m.user_id=(select auth.uid()) and m.status='active'
+  ));
+create policy "Active business members can delete financial allocations"
+  on public.financial_payment_allocations for delete to authenticated
+  using (exists (
+    select 1 from public.business_memberships m
+    where m.business_id=financial_payment_allocations.business_id
+      and m.user_id=(select auth.uid()) and m.status='active'
+  ));
