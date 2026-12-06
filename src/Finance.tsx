@@ -87,6 +87,37 @@ export default function Finance(){
    });
  },[paymentAllocations,ledgerDocuments,ledgerAsOf,activeBranchId,primary]);
  useEffect(()=>{let active=true;setPythonLedgerSummary(null);void calculateLedgerAgingWithPython(ledgerDocuments,ledgerAllocations,ledgerAsOf).then(result=>{if(active)setPythonLedgerSummary(result);});return()=>{active=false;};},[ledgerDocuments,ledgerAllocations,ledgerAsOf]);
+ const localAgingRows=useMemo(()=>{
+   const allocated=new Map<string,number>();
+   for(const row of ledgerAllocations)allocated.set(row.document_id,(allocated.get(row.document_id)??0)+row.amount_minor);
+   return ledgerDocuments.flatMap(document=>{
+     const paid=allocated.get(document.document_id)??0;
+     const outstanding=Math.max(0,document.amount_minor-paid);
+     if(!outstanding)return [];
+     const days=document.due_date?Math.max(0,Math.floor((Date.parse(ledgerAsOf+"T00:00:00Z")-Date.parse(document.due_date+"T00:00:00Z"))/86400000)):null;
+     const bucket=document.due_date===null?"undated":days===0?"current":days!==null&&days<=30?"1_30":days!==null&&days<=60?"31_60":days!==null&&days<=90?"61_90":"over_90";
+     return [{document_id:document.document_id,document_type:document.document_type,reference:document.reference,currency:document.currency,
+       original_amount_minor:document.amount_minor,allocated_amount_minor:paid,outstanding_minor:outstanding,
+       document_date:document.document_date,due_date:document.due_date,days_overdue:days,aging_bucket:bucket}];
+   });
+ },[ledgerDocuments,ledgerAllocations,ledgerAsOf]);
+ const ledgerAgingRows=pythonLedgerSummary?.documents??localAgingRows;
+ const ledgerAgingById=new Map(ledgerAgingRows.map(row=>[row.document_id,row]));
+ const localAgingTotals=useMemo(()=>{
+   const totals:Record<string,Record<string,number>>={};
+   for(const row of localAgingRows){
+     const currencyTotals=totals[row.currency]??(totals[row.currency]={});
+     currencyTotals[row.document_type]=(currencyTotals[row.document_type]??0)+row.outstanding_minor;
+     const key=row.document_type+"_"+row.aging_bucket;
+     currencyTotals[key]=(currencyTotals[key]??0)+row.outstanding_minor;
+   }
+   return totals;
+ },[localAgingRows]);
+ const ledgerAgingTotals=pythonLedgerSummary?.totals_by_currency??localAgingTotals;
+ const ledgerCurrencies=Object.keys(ledgerAgingTotals).sort();
+ const agingBuckets=["current","1_30","31_60","61_90","over_90","undated"] as const;
+ const agingLabels:Record<string,string>={current:"Current","1_30":"1–30 days","31_60":"31–60 days","61_90":"61–90 days",over_90:"Over 90",undated:"Undated"};
+
  async function recordCustomerReceipt(ev:FormEvent){
    ev.preventDefault();setMessage("");
    const document=selectedReceivable;const value=Number(receiptAmount);const amountMinor=Math.round(value*100);
@@ -142,9 +173,14 @@ export default function Finance(){
   <div className="finance-section-filter"><label htmlFor="finance-section">Financial workspace</label><select id="finance-section" value={tab} onChange={e=>{setTab(e.target.value as typeof tab);setMessage("");}}>{(["expenses","accounts","cashbook","budgets","reports","periods","ledgers"] as const).map(t=><option key={t} value={t}>{({expenses:"Expenses",accounts:"Accounts",cashbook:"Cashbook & reconciliation",budgets:"Budgets",reports:"Financial statements",periods:"Period closing",ledgers:"Receivables & payables"} as const)[t]}</option>)}</select></div>
   {message&&<p className="finance-message" role="status">{message}</p>}
   {tab==="ledgers"&&<div className="finance-ledgers">
+   <section className="panel"><div className="panel-title"><div><span className="eyebrow">INVOICE AGING</span><h2>Receivables and payables aging</h2></div><span className="chart-unit">{pythonLedgerSummary?"Python calculation engine":"Local calculation fallback"}</span></div>
+    {ledgerCurrencies.length?ledgerCurrencies.map(code=><div className="finance-aging-wrap" key={code}><h3>{code}</h3><table className="finance-aging-table"><thead><tr><th>Balance</th>{agingBuckets.map(bucket=><th key={bucket}>{agingLabels[bucket]}</th>)}</tr></thead><tbody>
+     {(["receivable","payable"] as const).map(type=><tr key={type}><th>{type==="receivable"?"Receivables":"Payables"}</th>{agingBuckets.map(bucket=><td key={bucket}>{money(ledgerAgingTotals[code]?.[type+"_"+bucket]??0,code)}</td>)}</tr>)}
+    </tbody></table></div>):<div className="empty-state compact-empty">No outstanding customer or supplier invoices to age.</div>}
+   </section>
    <section className="panel"><div className="panel-title"><div><span className="eyebrow">ACCOUNTS RECEIVABLE</span><h2>Customer balances</h2></div><span className="chart-unit">{receivableDocuments.filter(e=>receivableOutstanding(e)>0).length} open invoices</span></div>
     <p className="muted">Record each customer receipt against the credit sale it settles. Partial payments are supported and balances are calculated from explicit allocations.</p>
-    {receivableDocuments.length?receivableDocuments.map(doc=>{const customer=customers.find(c=>c.id===doc.customerId);const paid=allocatedToDocument("receivable",doc.id);const due=receivableOutstanding(doc);return <div className="data-row" key={doc.id}><div><strong>{doc.receiptReference||doc.description}</strong><small>{customer?.name||"Customer"} · {dateLabel(doc.createdAt)} · {money(doc.amountMinor,doc.currency)} billed · {money(paid,doc.currency)} allocated</small></div><strong>{money(due,doc.currency)} due</strong></div>; }):<div className="empty-state compact-empty">No credit sales have been recorded.</div>}
+    {receivableDocuments.length?receivableDocuments.map(doc=>{const customer=customers.find(c=>c.id===doc.customerId);const paid=allocatedToDocument("receivable",doc.id);const due=receivableOutstanding(doc);return <div className="data-row" key={doc.id}><div><strong>{doc.receiptReference||doc.description}</strong><small>{customer?.name||"Customer"} · {dateLabel(doc.createdAt)} · {money(doc.amountMinor,doc.currency)} billed · {money(paid,doc.currency)} allocated · {doc.dueDate?"Due "+dateLabel(doc.dueDate):"Due date not set"}{ledgerAgingById.get(doc.id)?" · "+agingLabels[ledgerAgingById.get(doc.id)!.aging_bucket]:""}</small></div><strong>{money(due,doc.currency)} due</strong></div>; }):<div className="empty-state compact-empty">No credit sales have been recorded.</div>}
    </section>
    <section className="panel"><div className="panel-title"><div><span className="eyebrow">CUSTOMER RECEIPTS</span><h2>Record and allocate receipt</h2></div><Wallet/></div>
     <form className="record-form" onSubmit={recordCustomerReceipt}><div className="form-grid">
@@ -159,7 +195,7 @@ export default function Finance(){
    <section className="panel"><div className="panel-title"><div><span className="eyebrow">ACCOUNTS PAYABLE</span><h2>Supplier invoice balances</h2></div><span className="chart-unit">{payableDocuments.filter(i=>payableOutstanding(i)>0).length} open invoices</span></div>
     <p className="muted">Supplier payments are allocated to individual supplier invoices. Older invoices marked part-paid without an exact paid amount need reconciliation before further allocation.</p>
     {branchInvoices.some(i=>i.status==="part_paid"&&allocatedToDocument("payable",i.id)===0)&&<p className="finance-message" role="status">{branchInvoices.filter(i=>i.status==="part_paid"&&allocatedToDocument("payable",i.id)===0).length} legacy supplier invoice(s) have a partial-payment status but no itemized allocation history. Their exact outstanding balances are unknown and are excluded until reconciled.</p>}
-    {branchInvoices.filter(i=>i.status!=="paid").map(invoice=>{const allocated=allocatedToDocument("payable",invoice.id);const due=payableOutstanding(invoice);return <div className="data-row" key={invoice.id}><div><strong>{invoice.invoiceNumber}</strong><small>{dateLabel(invoice.invoiceDate)} · {money(invoice.amountMinor,invoice.currency)} billed · {money(allocated,invoice.currency)} allocated · {invoice.status==="part_paid"?(allocated>0?"Partially settled":"Legacy partial balance requires reconciliation"):invoice.status}</small></div><strong>{invoice.status==="part_paid"?"Unverified":money(due,invoice.currency)+" due"}</strong></div>;})}
+    {branchInvoices.filter(i=>i.status!=="paid").map(invoice=>{const allocated=allocatedToDocument("payable",invoice.id);const due=payableOutstanding(invoice);return <div className="data-row" key={invoice.id}><div><strong>{invoice.invoiceNumber}</strong><small>{dateLabel(invoice.invoiceDate)} · {money(invoice.amountMinor,invoice.currency)} billed · {money(allocated,invoice.currency)} allocated · {invoice.dueDate?"Due "+dateLabel(invoice.dueDate):"Due date not set"}{ledgerAgingById.get(invoice.id)?" · "+agingLabels[ledgerAgingById.get(invoice.id)!.aging_bucket]:""} · {invoice.status==="part_paid"?(allocated>0?"Partially settled":"Legacy partial balance requires reconciliation"):invoice.status}</small></div><strong>{invoice.status==="part_paid"?"Unverified":money(due,invoice.currency)+" due"}</strong></div>;})}
    </section>
    <section className="panel"><div className="panel-title"><div><span className="eyebrow">SUPPLIER PAYMENT ALLOCATION</span><h2>Allocate a recorded payment</h2></div><Landmark/></div>
     <form className="record-form" onSubmit={allocateSupplierPayment}><div className="form-grid">
