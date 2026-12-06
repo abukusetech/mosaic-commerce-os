@@ -47,10 +47,12 @@ export default function Finance(){
  const incomeCategories=[...current.filter(e=>e.kind==="sale").reduce((map,e)=>map.set(e.category??"Sales revenue",(map.get(e.category??"Sales revenue")??0)+e.amountMinor),new Map<string,number>()).entries()];
  const branchInvoices=useMemo(()=>supplierInvoices.filter(i=>activeBranchId==="all"||(i.branchId??primary)===activeBranchId),[supplierInvoices,activeBranchId,primary]);
  const receivableDocuments=useMemo(()=>rows.filter(e=>e.kind==="sale"&&e.paymentStatus==="credit"),[rows]);
+ const creditRefundedBySale=useMemo(()=>{const totals=new Map<string,number>();for(const entry of rows){if(entry.kind==="refund"&&entry.paymentStatus==="credit"&&entry.relatedEntryId)totals.set(entry.relatedEntryId,(totals.get(entry.relatedEntryId)??0)+entry.amountMinor);}return totals;},[rows]);
  const payableDocuments=useMemo(()=>branchInvoices.filter(i=>i.status==="unpaid"||(i.status==="part_paid"&&paymentAllocations.some(a=>a.documentType==="payable"&&a.documentId===i.id))),[branchInvoices,paymentAllocations]);
  const allocatedToDocument=(type:"receivable"|"payable",documentId:string)=>paymentAllocations.filter(a=>a.documentType===type&&a.documentId===documentId).reduce((sum,a)=>sum+a.amountMinor,0);
  const paymentAllocated=(paymentId:string)=>paymentAllocations.filter(a=>a.paymentEntryId===paymentId).reduce((sum,a)=>sum+a.amountMinor,0);
- const localReceivables=receivableDocuments.filter(e=>e.currency===reportCurrency).reduce((sum,e)=>sum+Math.max(0,e.amountMinor-allocatedToDocument("receivable",e.id)),0);
+ const saleReceivableAmount=(entry:LocalEntry)=>Math.max(0,entry.amountMinor-(creditRefundedBySale.get(entry.id)??0));
+ const localReceivables=receivableDocuments.filter(e=>e.currency===reportCurrency).reduce((sum,e)=>sum+Math.max(0,saleReceivableAmount(e)-allocatedToDocument("receivable",e.id)),0);
  const localPayables=payableDocuments.filter(i=>i.currency===reportCurrency).reduce((sum,i)=>sum+Math.max(0,i.amountMinor-allocatedToDocument("payable",i.id)),0);
  const receivables=pythonLedgerSummary?.totals_by_currency?.[reportCurrency]?.receivable??localReceivables;
  const payables=pythonLedgerSummary?.totals_by_currency?.[reportCurrency]?.payable??localPayables;
@@ -61,14 +63,14 @@ export default function Finance(){
  const selectedReceivable=receivableDocuments.find(e=>e.id===receiptDocumentId);
  const selectedPayable=payableDocuments.find(i=>i.id===supplierInvoiceId);
  const selectedSupplierPayment=rows.find(e=>e.id===supplierPaymentId&&e.kind==="supplier_payment");
- const receivableOutstanding=(entry:LocalEntry)=>Math.max(0,entry.amountMinor-allocatedToDocument("receivable",entry.id));
+ const receivableOutstanding=(entry:LocalEntry)=>Math.max(0,saleReceivableAmount(entry)-allocatedToDocument("receivable",entry.id));
  const payableOutstanding=(invoice:typeof supplierInvoices[number])=>Math.max(0,invoice.amountMinor-allocatedToDocument("payable",invoice.id));
  const supplierPaymentAvailable=(entry:LocalEntry)=>Math.max(0,entry.amountMinor-paymentAllocated(entry.id));
  const ledgerAsOf=dateNow();
  const ledgerDocuments=useMemo(()=>[
-   ...receivableDocuments.map(entry=>({document_id:entry.id,document_type:"receivable" as const,reference:entry.receiptReference||entry.description,currency:entry.currency,amount_minor:entry.amountMinor,document_date:entry.createdAt.slice(0,10),due_date:null})),
+   ...receivableDocuments.map(entry=>({document_id:entry.id,document_type:"receivable" as const,reference:entry.receiptReference||entry.description,currency:entry.currency,amount_minor:saleReceivableAmount(entry),document_date:entry.createdAt.slice(0,10),due_date:null})).filter(entry=>entry.amount_minor>0),
    ...payableDocuments.map(invoice=>({document_id:invoice.id,document_type:"payable" as const,reference:invoice.invoiceNumber,currency:invoice.currency,amount_minor:invoice.amountMinor,document_date:invoice.invoiceDate,due_date:invoice.dueDate??null})),
- ],[receivableDocuments,payableDocuments]);
+ ],[receivableDocuments,payableDocuments,creditRefundedBySale]);
  const ledgerDocumentIds=new Set(ledgerDocuments.map(document=>document.document_id));
  const ledgerAllocations=useMemo(()=>paymentAllocations.filter(allocation=>
    ledgerDocumentIds.has(allocation.documentId)&&allocation.allocatedAt.slice(0,10)<=ledgerAsOf&&
