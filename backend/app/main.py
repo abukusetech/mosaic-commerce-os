@@ -4,7 +4,8 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from app.domain.finance import FinancialEntry, summarize_finances
 from app.domain.inventory import InventoryItem, InventoryMovement, reconcile_inventory, value_inventory
-from app.schemas import FinancialSummaryRequest, InventoryValuationRequest, InventoryReconciliationRequest
+from app.domain.ledger import LedgerDocument, PaymentAllocation, age_open_documents
+from app.schemas import FinancialSummaryRequest, InventoryValuationRequest, InventoryReconciliationRequest, LedgerAgingRequest
 
 app=FastAPI(title="MOSAIC Business Services",version="0.4.0",description="Deterministic financial and inventory calculation services.")
 class HealthResponse(BaseModel):
@@ -36,3 +37,13 @@ def inventory_reconciliation(request:InventoryReconciliationRequest):
     try: positions=reconcile_inventory(opening,movements,allow_negative=request.allow_negative)
     except ValueError as exc: raise HTTPException(status_code=422,detail=str(exc)) from exc
     return {"positions":positions,"product_position_count":len(positions),"negative_position_count":sum(x.closing_quantity<0 for x in positions)}
+
+
+@app.post("/v1/finance/ledger-aging",tags=["finance"])
+def ledger_aging(request:LedgerAgingRequest):
+    documents=[LedgerDocument(document_id=x.document_id,document_type=x.document_type,reference=x.reference,currency=x.currency,amount_minor=x.amount_minor,document_date=x.document_date,due_date=x.due_date) for x in request.documents]
+    allocations=[PaymentAllocation(allocation_id=x.allocation_id,document_id=x.document_id,currency=x.currency,amount_minor=x.amount_minor,allocated_on=x.allocated_on) for x in request.allocations]
+    try:
+        return age_open_documents(documents,allocations,as_of=request.as_of)
+    except ValueError as exc:
+        raise HTTPException(status_code=422,detail=str(exc)) from exc
