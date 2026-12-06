@@ -4369,3 +4369,7 @@ select:not(.record-form select):not(.auth-form select){
 .finance-aging-table thead th:first-child,.finance-aging-table tbody th{text-align:left}
 .finance-aging-table tbody th{font-weight:650;color:var(--text)}
 .finance-aging-table td{text-align:right;font-variant-numeric:tabular-nums;color:var(--text)}
+
+.finance-due-date{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+.finance-due-date label{display:flex;align-items:center;gap:.45rem;color:var(--muted);font-size:.72rem}
+.finance-due-date input{width:145px;min-width:0}
