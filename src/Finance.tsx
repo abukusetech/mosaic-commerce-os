@@ -164,18 +164,20 @@ export default function Finance(){
  }
  async function removePaymentAllocation(allocation:FinancialPaymentAllocation){
    if(!window.confirm("Remove this invoice allocation? The original receipt or supplier payment will remain in the business ledger."))return;
-   if(allocation.syncStatus==="synced")await queueRemoteDelete("financial_payment_allocations",allocation.id,businessId);
-   await db.paymentAllocations.delete(allocation.id);
-   if(allocation.documentType==="payable"){
-     const invoice=await db.supplierInvoices.get(allocation.documentId);
-     if(invoice&&invoice.businessId===businessId){
-       const remaining=await db.paymentAllocations.where("businessId").equals(businessId)
-         .filter(item=>item.documentType==="payable"&&item.documentId===invoice.id).toArray();
-       const allocated=remaining.reduce((sum,item)=>sum+item.amountMinor,0);
-       await db.supplierInvoices.update(invoice.id,{status:allocated>=invoice.amountMinor?"paid":allocated>0?"part_paid":"unpaid",syncStatus:"local"});
+   try{
+     if(allocation.syncStatus==="synced")await queueRemoteDelete("financial_payment_allocations",allocation.id,businessId);
+     await db.paymentAllocations.delete(allocation.id);
+     if(allocation.documentType==="payable"){
+       const invoice=await db.supplierInvoices.get(allocation.documentId);
+       if(invoice&&invoice.businessId===businessId){
+         const remaining=await db.paymentAllocations.where("businessId").equals(businessId)
+           .filter(item=>item.documentType==="payable"&&item.documentId===invoice.id).toArray();
+         const allocated=remaining.reduce((sum,item)=>sum+item.amountMinor,0);
+         await db.supplierInvoices.update(invoice.id,{status:allocated>=invoice.amountMinor?"paid":allocated>0?"part_paid":"unpaid",syncStatus:"local"});
+       }
      }
-   }
-   setMessage("Invoice allocation removed. The original payment remains recorded.");
+     setMessage("Invoice allocation removed. The original payment remains recorded.");
+   }catch(error){setMessage(error instanceof Error?error.message:"Could not remove the invoice allocation.");}
  }
  async function addExpense(ev:FormEvent){ev.preventDefault();const n=Number(amount);if(!description.trim()||!Number.isFinite(n)||n<=0){setMessage("Enter a description and a valid positive amount.");return;}if(closes?.some(c=>c.currency===currency&&date>=c.startDate&&date<=c.endDate)){setMessage("This date belongs to a closed financial period. Reopen is not available; record an adjusting entry in an open period.");return;}const record:LocalEntry={id:id(),businessId,branchId:activeBranchId==="all"?primary:activeBranchId,kind:"expense",description:description.trim(),category,amountMinor:Math.round(n*100),currency,createdAt:new Date(date+"T12:00:00").toISOString(),paymentMethod:method,accountId:expenseAccountId||undefined,syncStatus:"local"};if(editing){await db.entries.update(editing.id,{description:record.description,category,amountMinor:record.amountMinor,currency,paymentMethod:method,accountId:expenseAccountId||undefined,createdAt:record.createdAt,syncStatus:"local"});}else await db.entries.add(record);setDescription("");setAmount("");setEditing(null);setMessage("Expense saved.");}
  async function addAccount(ev:FormEvent){ev.preventDefault();const n=Number(opening);if(!accountName.trim()||!Number.isFinite(n)||n<0){setMessage("Enter a valid account name and opening balance.");return;}await db.financialAccounts.add({id:id(),businessId,branchId:activeBranchId==="all"?primary:activeBranchId,name:accountName.trim(),type:accountType,currency:accountCurrency,openingMinor:Math.round(n*100),createdAt:new Date().toISOString(),syncStatus:"local"} as Account);setAccountName("");setOpening("0");setMessage("Account created.");}
