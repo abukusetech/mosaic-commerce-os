@@ -48,4 +48,4 @@ def test_reconciliation_can_report_negative_position_explicitly():
 
 def test_inventory_reconciliation_api():
     response=client.post("/v1/inventory/reconcile",json={"opening_balances":[{"product_id":"p1","quantity":"10","warehouse_id":"w1"}],"movements":[{"product_id":"p1","movement_type":"sale","quantity_delta":"-2","warehouse_id":"w1"}]})
-    assert response.status_code==200 and response.json()["positions"][0]["closing_quantity"]=="8"
+    assert response.status_code==200 and response.json()["positions"][0]["closing_quantity"]==8
