@@ -366,6 +366,7 @@ export async function synchronizeBusiness(businessId: string) {
 
   // Invoice allocations sync after their payment entries and supplier invoices.
   const localAllocations=(allocations as FinancialPaymentAllocation[]).filter(row=>row.syncStatus!=="synced");
+  let allocationsDownloaded=0;
   const allocationProbe=await supabase.from("financial_payment_allocations").select("id").limit(1);
   if(allocationProbe.error&&localAllocations.length) throw new Error("Apply the financial payment allocations migration before synchronizing invoice allocations. Your local records are safe.");
   if(!allocationProbe.error){
@@ -393,6 +394,7 @@ export async function synchronizeBusiness(businessId: string) {
         documentId:String(documentType==="receivable"?row.receivable_entry_id:row.supplier_invoice_id),
         amountMinor:number(row.amount_minor),currency:String(row.currency),allocatedAt:iso(row.allocated_at),syncStatus:"synced",
       });
+      allocationsDownloaded++;
     }
     await db.paymentAllocations.where("businessId").equals(businessId)
       .filter(row=>row.syncStatus==="synced"&&!remoteIds.has(row.id)).delete();
@@ -400,7 +402,7 @@ export async function synchronizeBusiness(businessId: string) {
 
   return {
     uploaded: localProducts.length + localCustomers.length + localEntries.length + localSuppliers.length + localOrders.length + localMovements.length + localDocuments.length + localShifts.length + inventoryExtrasUploaded + operationalUploaded + localAllocations.length,
-    downloaded: (remoteProducts.data?.length ?? 0) + (remoteCustomers.data?.length ?? 0) + (remoteEntries.data?.length ?? 0) + (remoteSuppliers.data?.length ?? 0) + (remoteOrders.data?.length ?? 0) + (remoteMovements.data?.length ?? 0) + (remoteDocuments.data?.length ?? 0) + (remoteShifts.data?.length ?? 0) + inventoryExtrasDownloaded + operationalDownloaded + (allocations as FinancialPaymentAllocation[]).filter(row=>row.syncStatus==="synced").length,
+    downloaded: (remoteProducts.data?.length ?? 0) + (remoteCustomers.data?.length ?? 0) + (remoteEntries.data?.length ?? 0) + (remoteSuppliers.data?.length ?? 0) + (remoteOrders.data?.length ?? 0) + (remoteMovements.data?.length ?? 0) + (remoteDocuments.data?.length ?? 0) + (remoteShifts.data?.length ?? 0) + inventoryExtrasDownloaded + operationalDownloaded + allocationsDownloaded,
     pendingDeletes: queue.length,
   };
 }
