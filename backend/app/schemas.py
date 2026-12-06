@@ -228,3 +228,10 @@ class CloudReplenishmentRequest(BaseModel):
     lead_time_days: int = Field(ge=0,le=365)
     review_period_days: int = Field(default=0,ge=0,le=365)
     safety_stock_days: int = Field(default=0,ge=0,le=365)
+
+
+class CloudLedgerAgingRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    business_id: UUID
+    as_of: date
+    branch_id: UUID | None = None
