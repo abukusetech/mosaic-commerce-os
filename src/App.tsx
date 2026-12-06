@@ -218,6 +218,7 @@ function Workspace() {
   const [saleQuantity, setSaleQuantity] = useState("1");
   const [salePayment, setSalePayment] = useState("Cash");
   const [saleStatus, setSaleStatus] = useState<"paid" | "credit">("paid");
+  const [saleDueDate, setSaleDueDate] = useState("");
   const [saleDiscount, setSaleDiscount] = useState("0");
   const [saleTaxRate, setSaleTaxRate] = useState("0");
   const [salePromotion, setSalePromotion] = useState("");
@@ -439,6 +440,7 @@ function Workspace() {
     if (!Number.isFinite(Number(saleTaxRate)) || Number(saleTaxRate) > 100) return fail("Enter a tax rate between 0 and 100 percent.");
     if (!Number.isFinite(Number(saleDiscount)) || Number(saleDiscount) < 0) return fail("Enter a valid discount amount.");
     if (saleStatus === "credit" && !saleCustomer) return fail("Choose the customer who is receiving this credit sale.");
+    if (saleStatus === "credit" && (!saleDueDate || saleDueDate < new Date().toISOString().slice(0,10))) return fail("Set a due date today or later for this credit sale.");
     const customer = people.find(person => person.id === saleCustomer);
     try {
       await db.transaction("rw", [db.entries, db.products, db.inventoryMovements, db.cashShifts, db.inventoryBatches, db.inventorySerials, db.inventoryBalances], async () => {
@@ -460,7 +462,7 @@ function Workspace() {
           if(available.length<quantity)throw new Error("There are not enough available serial numbers for this sale.");
           soldSerialIds=available.slice(0,quantity).map(serial=>serial.id);
         }
-        await db.entries.add({ id: saleId, businessId, branchId: saleBranchId || undefined, shiftId: openShift?.id, kind: "sale", description: currentProduct ? currentProduct.name + " sale" : "Sale", category: currentProduct?.category || "Sales revenue", amountMinor, subtotalMinor: saleSubtotalMinor, discountMinor: saleDiscountMinor, taxRateBasisPoints: saleTaxBasisPoints, taxMinor: saleTaxMinor, promotionLabel: salePromotion.trim() || undefined, receiptReference, currency: saleCurrency, createdAt: now, syncStatus: "local", customerId: customer?.id, productId: currentProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus, serialIds:soldSerialIds });
+        await db.entries.add({ id: saleId, businessId, branchId: saleBranchId || undefined, shiftId: openShift?.id, kind: "sale", description: currentProduct ? currentProduct.name + " sale" : "Sale", category: currentProduct?.category || "Sales revenue", amountMinor, subtotalMinor: saleSubtotalMinor, discountMinor: saleDiscountMinor, taxRateBasisPoints: saleTaxBasisPoints, taxMinor: saleTaxMinor, promotionLabel: salePromotion.trim() || undefined, receiptReference, currency: saleCurrency, createdAt: now, syncStatus: "local", customerId: customer?.id, productId: currentProduct?.id, quantity, paymentMethod: salePayment, paymentStatus: saleStatus, dueDate:saleStatus==="credit"?saleDueDate:undefined, serialIds:soldSerialIds });
         if (currentProduct) {
           if(currentProduct.trackingMode==="batch"){
             let remaining=quantity;
@@ -795,7 +797,7 @@ function Workspace() {
         <label>Promotion / discount reference (optional)<input value={salePromotion} onChange={event=>setSalePromotion(event.target.value)} placeholder="e.g. Weekend offer or voucher code"/></label>
         <div className="sale-calculation"><div><span>Subtotal</span><strong>{money(saleSubtotalMinor,saleCurrency)}</strong></div><div><span>Discount</span><strong>−{money(saleDiscountMinor,saleCurrency)}</strong></div><div><span>Tax</span><strong>{money(saleTaxMinor,saleCurrency)}</strong></div><div className="sale-calculation-total"><span>Total due</span><strong>{money(saleTotalMinor,saleCurrency)}</strong></div></div>
         <label>Customer<select value={saleCustomer} onChange={event => setSaleCustomer(event.target.value)}><option value="">Walk-in customer</option>{people.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>
-        <div className="form-grid"><label>Payment method<select value={salePayment} onChange={event => setSalePayment(event.target.value)}>{["Cash","Mobile money","Card","Bank transfer","Other"].map(method => <option key={method}>{method}</option>)}</select></label><label>Payment status<select value={saleStatus} onChange={event => setSaleStatus(event.target.value as "paid" | "credit")}><option value="paid">Paid in full</option><option value="credit">On credit / unpaid</option></select></label></div>
+        <div className="form-grid"><label>Payment method<select value={salePayment} onChange={event => setSalePayment(event.target.value)}>{["Cash","Mobile money","Card","Bank transfer","Other"].map(method => <option key={method}>{method}</option>)}</select></label><label>Payment status<select value={saleStatus} onChange={event => setSaleStatus(event.target.value as "paid" | "credit")}><option value="paid">Paid in full</option><option value="credit">On credit / unpaid</option></select></label>{saleStatus==="credit"&&<label>Payment due date<input type="date" min={new Date().toISOString().slice(0,10)} required value={saleDueDate} onChange={event=>setSaleDueDate(event.target.value)}/></label>}</div>
         <p className="form-hint">When a catalogue product is selected, its stock quantity will be reduced after the sale is saved.</p><button className="button button-primary" type="submit"><Plus size={16}/> Save sale</button>
       </form></section>}
       {section === "salesdesk" && <Suspense fallback={pageFallback}><SalesDesk/></Suspense>}
