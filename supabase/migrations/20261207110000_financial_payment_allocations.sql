@@ -1,8 +1,6 @@
 -- Invoice-linked allocations for customer receipts and supplier payments.
+-- Existing commerce_entries and business_operational_records composite unique keys are reused.
 -- This migration is committed for review; it is not applied to production here.
-
-alter table public.commerce_entries
-  add constraint commerce_entries_id_business_unique unique (id, business_id);
 
 create table public.financial_payment_allocations (
   id uuid primary key,
