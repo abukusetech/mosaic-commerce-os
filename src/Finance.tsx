@@ -68,7 +68,7 @@ export default function Finance(){
  const supplierPaymentAvailable=(entry:LocalEntry)=>Math.max(0,entry.amountMinor-paymentAllocated(entry.id));
  const ledgerAsOf=dateNow();
  const ledgerDocuments=useMemo(()=>[
-   ...receivableDocuments.map(entry=>({document_id:entry.id,document_type:"receivable" as const,reference:entry.receiptReference||entry.description,currency:entry.currency,amount_minor:saleReceivableAmount(entry),document_date:entry.createdAt.slice(0,10),due_date:null})).filter(entry=>entry.amount_minor>0),
+   ...receivableDocuments.map(entry=>({document_id:entry.id,document_type:"receivable" as const,reference:entry.receiptReference||entry.description,currency:entry.currency,amount_minor:saleReceivableAmount(entry),document_date:entry.createdAt.slice(0,10),due_date:entry.dueDate??null})).filter(entry=>entry.amount_minor>0),
    ...payableDocuments.map(invoice=>({document_id:invoice.id,document_type:"payable" as const,reference:invoice.invoiceNumber,currency:invoice.currency,amount_minor:invoice.amountMinor,document_date:invoice.invoiceDate,due_date:invoice.dueDate??null})),
  ],[receivableDocuments,payableDocuments,creditRefundedBySale]);
  const ledgerDocumentIds=new Set(ledgerDocuments.map(document=>document.document_id));
