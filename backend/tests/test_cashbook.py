@@ -8,7 +8,7 @@ client=TestClient(app)
 
 def test_account_balances_separate_cash_movements_and_credit_sales():
     accounts=[
-        CashAccount("cash","Till","KES",10000,statement_balance_minor=14500),
+        CashAccount("cash","Till","KES",10000,statement_balance_minor=14500,opened_on=date(2026,12,1),statement_date=date(2026,12,6)),
         CashAccount("bank","Bank","KES",5000),
     ]
     movements=[
@@ -46,10 +46,35 @@ def test_cashbook_rejects_currency_mismatch_and_unknown_account():
 def test_cashbook_api_reconciles_statement_balance():
     response=client.post("/v1/finance/cashbook",json={
         "as_of":"2026-12-06",
-        "accounts":[{"account_id":"cash","name":"Till","currency":"KES","opening_minor":10000,"statement_balance_minor":12000}],
+        "accounts":[{"account_id":"cash","name":"Till","currency":"KES","opening_minor":10000,"opened_on":"2026-12-01","statement_balance_minor":12000,"statement_date":"2026-12-06"}],
         "movements":[{"entry_id":"s1","account_id":"cash","kind":"sale","amount_minor":3000,"currency":"KES","occurred_on":"2026-12-01","payment_status":"paid"},{"entry_id":"e1","account_id":"cash","kind":"expense","amount_minor":1000,"currency":"KES","occurred_on":"2026-12-02"}]
     })
     assert response.status_code==200
     body=response.json()
     assert body["accounts"][0]["expected_balance_minor"]==12000
     assert body["accounts"][0]["reconciliation_difference_minor"]==0
+
+
+def test_cashbook_excludes_movements_before_account_opening_date():
+    result=calculate_account_balances(
+        [CashAccount("cash","Till","KES",5000,opened_on=date(2026,12,2))],
+        [CashMovement("old","cash","sale",1000,"KES",date(2026,12,1),"paid"),
+         CashMovement("new","cash","sale",2000,"KES",date(2026,12,3),"paid")],
+        as_of=date(2026,12,6))
+    assert result.accounts[0].expected_balance_minor==7000
+
+def test_cashbook_requires_statement_date_when_statement_balance_is_supplied():
+    response=client.post("/v1/finance/cashbook",json={
+        "as_of":"2026-12-06",
+        "accounts":[{"account_id":"cash","name":"Till","currency":"KES","opening_minor":0,"statement_balance_minor":100}],
+        "movements":[]
+    })
+    assert response.status_code==422
+
+def test_cashbook_statement_date_must_match_as_of_date():
+    response=client.post("/v1/finance/cashbook",json={
+        "as_of":"2026-12-06",
+        "accounts":[{"account_id":"cash","name":"Till","currency":"KES","opening_minor":0,"statement_balance_minor":100,"statement_date":"2026-12-05"}],
+        "movements":[]
+    })
+    assert response.status_code==422
