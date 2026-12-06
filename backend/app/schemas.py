@@ -115,3 +115,40 @@ class LedgerAgingRequest(BaseModel):
     as_of: date
     documents: list[LedgerDocumentInput]
     allocations: list[PaymentAllocationInput] = Field(default_factory=list)
+
+
+class CashAccountInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    account_id: str = Field(min_length=1)
+    name: str = Field(min_length=1)
+    currency: str = Field(min_length=3,max_length=3)
+    opening_minor: int = Field(ge=0)
+    statement_balance_minor: int | None = Field(default=None,ge=0)
+    @field_validator("currency")
+    @classmethod
+    def normalize_account_currency(cls,value:str)->str:
+        code=value.strip().upper()
+        if len(code)!=3 or not code.isalpha(): raise ValueError("currency must be a three-letter code")
+        return code
+
+class CashMovementInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    entry_id: str = Field(min_length=1)
+    account_id: str | None = None
+    kind: Literal["sale","payment","refund","expense","supplier_payment","note"]
+    amount_minor: int = Field(ge=0)
+    currency: str = Field(min_length=3,max_length=3)
+    occurred_on: date
+    payment_status: Literal["paid","credit"] | None = None
+    @field_validator("currency")
+    @classmethod
+    def normalize_movement_currency(cls,value:str)->str:
+        code=value.strip().upper()
+        if len(code)!=3 or not code.isalpha(): raise ValueError("currency must be a three-letter code")
+        return code
+
+class CashbookRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    as_of: date
+    accounts: list[CashAccountInput]
+    movements: list[CashMovementInput]
