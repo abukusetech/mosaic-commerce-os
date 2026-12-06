@@ -30,7 +30,7 @@ create table public.financial_payment_allocations (
     references public.commerce_entries(id,business_id) on delete cascade,
   constraint financial_payment_allocations_supplier_invoice_fk
     foreign key (business_id,supplier_invoice_record_type,supplier_invoice_id)
-    references public.business_operational_records(business_id,record_type,id) on delete cascade,
+    references public.business_operational_records(business_id,record_type,id) on delete cascade
 );
 
 create unique index financial_payment_allocations_receivable_unique
