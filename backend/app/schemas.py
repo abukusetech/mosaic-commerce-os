@@ -14,28 +14,25 @@ class FinancialEntryInput(BaseModel):
     @field_validator("currency")
     @classmethod
     def normalize_currency(cls, value: str) -> str:
-        code = value.strip().upper()
-        if len(code) != 3 or not code.isalpha():
-            raise ValueError("currency must be a three-letter code")
+        code=value.strip().upper()
+        if len(code)!=3 or not code.isalpha(): raise ValueError("currency must be a three-letter code")
         return code
 
 class FinancialSummaryRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    currency: str = Field(min_length=3, max_length=3)
+    currency: str = Field(min_length=3,max_length=3)
     start_date: date | None = None
     end_date: date | None = None
     entries: list[FinancialEntryInput]
     @field_validator("currency")
     @classmethod
-    def normalize_currency(cls, value: str) -> str:
-        code = value.strip().upper()
-        if len(code) != 3 or not code.isalpha():
-            raise ValueError("currency must be a three-letter code")
+    def normalize_currency(cls,value:str)->str:
+        code=value.strip().upper()
+        if len(code)!=3 or not code.isalpha(): raise ValueError("currency must be a three-letter code")
         return code
     @model_validator(mode="after")
     def validate_date_range(self):
-        if self.start_date and self.end_date and self.start_date > self.end_date:
-            raise ValueError("start_date must not be after end_date")
+        if self.start_date and self.end_date and self.start_date>self.end_date: raise ValueError("start_date must not be after end_date")
         return self
 
 class InventoryItemInput(BaseModel):
@@ -44,8 +41,32 @@ class InventoryItemInput(BaseModel):
     name: str = Field(min_length=1)
     quantity: Decimal = Field(ge=0)
     unit_cost_minor: int = Field(ge=0)
-    reorder_level: Decimal = Field(default=Decimal("0"), ge=0)
+    reorder_level: Decimal = Field(default=Decimal("0"),ge=0)
 
 class InventoryValuationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     items: list[InventoryItemInput]
+
+class InventoryMovementInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    product_id: str = Field(min_length=1)
+    movement_type: Literal["opening","purchase","sale","adjustment","return","waste","transfer","count"]
+    quantity_delta: Decimal = Field(ne=0)
+    warehouse_id: str | None = None
+
+class InventoryOpeningBalanceInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    product_id: str = Field(min_length=1)
+    warehouse_id: str | None = None
+    quantity: Decimal = Field(ge=0)
+
+class InventoryReconciliationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    opening_balances: list[InventoryOpeningBalanceInput] = Field(default_factory=list)
+    movements: list[InventoryMovementInput] = Field(default_factory=list)
+    allow_negative: bool = False
+    @model_validator(mode="after")
+    def unique_opening_positions(self):
+        keys=[(x.product_id,x.warehouse_id) for x in self.opening_balances]
+        if len(keys)!=len(set(keys)): raise ValueError("opening balances must be unique per product and warehouse")
+        return self
