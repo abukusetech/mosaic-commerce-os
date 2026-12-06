@@ -11,7 +11,7 @@ The local `LocalEntry` record contains:
 - Money: `kind`, `amountMinor`, `currency`, optional `subtotalMinor`, `discountMinor`, `taxMinor`
 - Time: `createdAt`
 - Classification: optional `category`, `paymentMethod`, `paymentStatus`
-- Relations: optional `customerId`, `supplierId`, `purchaseOrderId`, `relatedEntryId`, `accountId`, `shiftId`
+- Relations: optional `customerId`, `supplierId`, `purchaseOrderId`, `relatedEntryId`, `accountId`, `shiftId`; optional `dueDate` for credit sales
 - POS context: optional `receiptReference`, `saleLines`, `promotionLabel`
 
 `src/lib/sync.ts` maps these to `commerce_entries` snake_case columns, including `related_entry_id`, `payment_status`, `subtotal_minor`, `discount_minor`, `tax_minor` and `account_id`.
@@ -23,6 +23,7 @@ The local `LocalEntry` record contains:
 - `amountMinor = subtotal - discount + tax`
 - `subtotalMinor`, `discountMinor`, `taxMinor`
 - `paymentStatus = paid | credit`
+- Credit sales require an explicit `dueDate` in both the standard sale form and POS; the due date syncs to `commerce_entries.due_date` for invoice aging.
 - `paymentMethod`, `accountId` (when explicitly selected), customer, branch, shift and receipt reference
 
 The Python finance summary accepts these monetary fields and checks that the components reconcile.
