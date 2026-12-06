@@ -72,11 +72,19 @@ export default function Finance(){
    ...payableDocuments.map(invoice=>({document_id:invoice.id,document_type:"payable" as const,reference:invoice.invoiceNumber,currency:invoice.currency,amount_minor:invoice.amountMinor,document_date:invoice.invoiceDate,due_date:invoice.dueDate??null})),
  ],[receivableDocuments,payableDocuments,creditRefundedBySale]);
  const ledgerDocumentIds=new Set(ledgerDocuments.map(document=>document.document_id));
- const ledgerAllocations=useMemo(()=>paymentAllocations.filter(allocation=>
-   ledgerDocumentIds.has(allocation.documentId)&&allocation.allocatedAt.slice(0,10)<=ledgerAsOf&&
-   (activeBranchId==="all"||(allocation.branchId??primary)===activeBranchId)
- ).map(allocation=>({allocation_id:allocation.id,document_id:allocation.documentId,currency:allocation.currency,amount_minor:allocation.amountMinor,allocated_on:allocation.allocatedAt.slice(0,10)})),
- [paymentAllocations,ledgerDocuments,ledgerAsOf,activeBranchId,primary]);
+ const ledgerAllocations=useMemo(()=>{
+   const remaining=new Map(ledgerDocuments.map(document=>[document.document_id,document.amount_minor]));
+   const candidates=paymentAllocations.filter(allocation=>
+     ledgerDocumentIds.has(allocation.documentId)&&allocation.allocatedAt.slice(0,10)<=ledgerAsOf&&
+     (activeBranchId==="all"||(allocation.branchId??primary)===activeBranchId)
+   ).sort((a,b)=>a.allocatedAt.localeCompare(b.allocatedAt)||a.id.localeCompare(b.id));
+   return candidates.flatMap(allocation=>{
+     const available=remaining.get(allocation.documentId)??0;
+     const applied=Math.min(available,allocation.amountMinor);
+     remaining.set(allocation.documentId,available-applied);
+     return applied>0?[{allocation_id:allocation.id,document_id:allocation.documentId,currency:allocation.currency,amount_minor:applied,allocated_on:allocation.allocatedAt.slice(0,10)}]:[];
+   });
+ },[paymentAllocations,ledgerDocuments,ledgerAsOf,activeBranchId,primary]);
  useEffect(()=>{let active=true;setPythonLedgerSummary(null);void calculateLedgerAgingWithPython(ledgerDocuments,ledgerAllocations,ledgerAsOf).then(result=>{if(active)setPythonLedgerSummary(result);});return()=>{active=false;};},[ledgerDocuments,ledgerAllocations,ledgerAsOf]);
  async function recordCustomerReceipt(ev:FormEvent){
    ev.preventDefault();setMessage("");
