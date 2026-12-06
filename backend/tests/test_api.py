@@ -40,3 +40,20 @@ def test_inventory_endpoint_returns_valuation():
     assert response.status_code == 200
     assert response.json()["total_stock_value_minor"] == 25000
     assert response.json()["reorder_alert_count"] == 1
+
+
+def test_cors_allows_local_mosaic_frontend_origin():
+    response=client.options("/v1/finance/summary",headers={
+        "Origin":"http://localhost:5173",
+        "Access-Control-Request-Method":"POST",
+        "Access-Control-Request-Headers":"authorization,content-type",
+    })
+    assert response.status_code==200
+    assert response.headers["access-control-allow-origin"]=="http://localhost:5173"
+
+def test_cors_does_not_allow_unconfigured_origins():
+    response=client.options("/v1/finance/summary",headers={
+        "Origin":"https://untrusted.example",
+        "Access-Control-Request-Method":"POST",
+    })
+    assert "access-control-allow-origin" not in response.headers
