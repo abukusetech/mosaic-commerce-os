@@ -1,14 +1,16 @@
 """MOSAIC Python calculation API. Stateless; no merchant database access."""
 from decimal import Decimal
+import os
 from fastapi import FastAPI, HTTPException, Depends
 from pydantic import BaseModel
 from app.security import AuthenticatedUser, require_authenticated_user
+from app.cloud import cloud_finance_summary
 from app.domain.finance import FinancialEntry, summarize_finances
 from app.domain.inventory import InventoryItem, InventoryMovement, reconcile_inventory, value_inventory
 from app.domain.ledger import LedgerDocument, PaymentAllocation, age_open_documents
 from app.domain.cashbook import CashAccount, CashMovement, calculate_account_balances
 from app.domain.replenishment import ReplenishmentItem, StockIssue, plan_replenishment
-from app.schemas import FinancialSummaryRequest, InventoryValuationRequest, InventoryReconciliationRequest, LedgerAgingRequest, CashbookRequest, ReplenishmentRequest
+from app.schemas import FinancialSummaryRequest, InventoryValuationRequest, InventoryReconciliationRequest, LedgerAgingRequest, CashbookRequest, ReplenishmentRequest, CloudFinanceSummaryRequest
 
 app=FastAPI(title="MOSAIC Business Services",version="0.4.0",description="Deterministic financial and inventory calculation services.")
 class HealthResponse(BaseModel):
@@ -70,3 +72,16 @@ def replenishment_plan(request:ReplenishmentRequest, user:AuthenticatedUser=Depe
         return {"plans":plan_replenishment(items,issues,as_of=request.as_of,lookback_days=request.lookback_days,lead_time_days=request.lead_time_days,review_period_days=request.review_period_days,safety_stock_days=request.safety_stock_days)}
     except ValueError as exc:
         raise HTTPException(status_code=422,detail=str(exc)) from exc
+
+
+@app.post("/v1/cloud/finance/summary",tags=["cloud","finance"])
+def synced_cloud_finance_summary(request:CloudFinanceSummaryRequest,user:AuthenticatedUser=Depends(require_authenticated_user)):
+    supabase_url=os.getenv("SUPABASE_URL","").strip()
+    publishable_key=os.getenv("SUPABASE_PUBLISHABLE_KEY","").strip()
+    if not supabase_url or not publishable_key:
+        raise HTTPException(status_code=503,detail="Supabase read access is not configured on the API")
+    return cloud_finance_summary(
+        user=user,business_id=request.business_id,currency=request.currency,
+        start_date=request.start_date,end_date=request.end_date,branch_id=request.branch_id,
+        supabase_url=supabase_url,publishable_key=publishable_key,
+    )
