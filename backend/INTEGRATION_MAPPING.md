@@ -69,3 +69,14 @@ The Python finance summary accepts these monetary fields and checks that the com
 7. Business ID and branch access must be derived from a verified authenticated membership on the server. Client-supplied business scope is untrusted.
 
 This document is a mapping plan, not a live data adapter. No Supabase schema or merchant records were changed.
+
+
+## Implemented record adapters and API security
+
+- `backend/app/adapters/local_records.py` maps the existing camelCase IndexedDB-shaped LocalEntry, FinancialAccount and InventoryMovement records into pure Python domain inputs.
+- The adapters preserve explicit `accountId` values only. They never infer account assignment from `paymentMethod`.
+- Account `createdAt` is mapped to the opening date, so pre-account movements are excluded from that account's calculated balance.
+- The adapters do not trust or pass a client-supplied `businessId` into a database operation.
+- All calculation endpoints now require a verified Supabase access token. The public health endpoint remains available.
+- JWT verification supports asymmetric ES256/RS256 signing keys through Supabase JWKS and legacy HS256 only with a server-side `SUPABASE_JWT_SECRET`.
+- No database connection is present yet. JWT verification alone does not establish a business membership; database queries must use the user's JWT and RLS before any merchant data is returned.
