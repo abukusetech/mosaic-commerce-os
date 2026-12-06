@@ -70,6 +70,7 @@ declare
   v_document_status text;
   v_document_payload jsonb;
   v_document_created_at timestamptz;
+  v_credit_refunds bigint;
   v_payment_allocated bigint;
   v_document_allocated bigint;
 begin
@@ -108,6 +109,12 @@ begin
     if new.allocated_at < v_document_created_at then
       raise exception 'Allocation date cannot be before the credit sale date';
     end if;
+    select coalesce(sum(r.amount_minor),0) into v_credit_refunds
+    from public.commerce_entries r
+    where r.business_id=new.business_id and r.kind='refund'
+      and r.payment_status='credit' and r.related_entry_id=new.receivable_entry_id
+      and r.created_at<=new.allocated_at;
+    v_document_amount := greatest(0,v_document_amount-v_credit_refunds);
   else
     if v_payment_kind<>'supplier_payment' then raise exception 'Payable allocations require a supplier payment entry'; end if;
     select r.payload,r.branch_id
