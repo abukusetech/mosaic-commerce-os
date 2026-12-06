@@ -104,3 +104,29 @@ def test_cloud_ledger_aging_rejects_overallocated_cloud_records():
             supabase_url="https://project.supabase.co",publishable_key="publishable-key",
             transport=httpx.MockTransport(handler))
     assert error.value.status_code==502
+
+
+def test_cloud_ledger_reports_credit_created_by_refund_after_full_receipt():
+    def handler(request):
+        path=request.url.path
+        if path.endswith("/business_memberships"):
+            return httpx.Response(200,json=[{"business_id":BUSINESS,"role":"manager","permissions":{},"status":"active"}])
+        if path.endswith("/commerce_entries"):
+            if request.url.params["kind"]=="eq.sale":
+                return httpx.Response(200,json=[{"id":"sale-1","description":"Credit sale","amount_minor":10000,
+                    "currency":"KES","created_at":"2026-11-01T09:00:00Z","receipt_reference":"MOS-001",
+                    "branch_id":BRANCH,"payment_status":"credit"}])
+            return httpx.Response(200,json=[{"id":"refund-1","related_entry_id":"sale-1","amount_minor":2000,
+                "created_at":"2026-11-25T09:00:00Z","branch_id":BRANCH}])
+        if path.endswith("/business_operational_records"):
+            return httpx.Response(200,json=[])
+        if path.endswith("/financial_payment_allocations"):
+            return httpx.Response(200,json=[{"id":"allocation-ar","document_type":"receivable","receivable_entry_id":"sale-1",
+                "supplier_invoice_id":None,"currency":"KES","amount_minor":10000,
+                "allocated_at":"2026-11-20T10:00:00Z","branch_id":BRANCH}])
+        pytest.fail("unexpected PostgREST table")
+    result=cloud_ledger_aging(user=user(),business_id=UUID(BUSINESS),as_of=date(2026,12,6),branch_id=None,
+        supabase_url="https://project.supabase.co",publishable_key="publishable-key",
+        transport=httpx.MockTransport(handler))
+    assert result["summary"].documents==()
+    assert result["customer_credit_balances_by_currency"]["KES"]==2000
