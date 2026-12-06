@@ -1,4 +1,4 @@
-import { db, type Customer, type LocalEntry, type Product, type Supplier, type PurchaseOrder, type InventoryMovement, type SyncQueueItem, type SalesDocument, type CashRegisterShift } from "./db";
+import { db, type Customer, type LocalEntry, type Product, type Supplier, type PurchaseOrder, type InventoryMovement, type SyncQueueItem, type SalesDocument, type CashRegisterShift, type FinancialPaymentAllocation } from "./db";
 import { supabase } from "./supabase";
 
 type RemoteRow = Record<string, unknown>;
@@ -107,9 +107,9 @@ export async function synchronizeBusiness(businessId: string) {
   if (userError) throw userError;
   if (!user) throw new Error("Sign in before synchronizing business records.");
 
-  const [products, customers, entries, suppliers, orders, movements, documents, shifts, warehouses, balances, batches, serials, transfers, counts, queue] = await Promise.all([
+  const [products, customers, entries, suppliers, orders, movements, documents, shifts, warehouses, balances, batches, serials, transfers, counts, queue, allocations] = await Promise.all([
     db.products.where("businessId").equals(businessId).toArray(), db.customers.where("businessId").equals(businessId).toArray(), db.entries.where("businessId").equals(businessId).toArray(), db.suppliers.where("businessId").equals(businessId).toArray(), db.purchaseOrders.where("businessId").equals(businessId).toArray(), db.inventoryMovements.where("businessId").equals(businessId).toArray(), db.salesDocuments.where("businessId").equals(businessId).toArray(), db.cashShifts.where("businessId").equals(businessId).toArray(),
-    db.inventoryWarehouses.where("businessId").equals(businessId).toArray(), db.inventoryBalances.where("businessId").equals(businessId).toArray(), db.inventoryBatches.where("businessId").equals(businessId).toArray(), db.inventorySerials.where("businessId").equals(businessId).toArray(), db.inventoryTransfers.where("businessId").equals(businessId).toArray(), db.stockCounts.where("businessId").equals(businessId).toArray(), db.syncQueue.where("businessId").equals(businessId).toArray(),
+    db.inventoryWarehouses.where("businessId").equals(businessId).toArray(), db.inventoryBalances.where("businessId").equals(businessId).toArray(), db.inventoryBatches.where("businessId").equals(businessId).toArray(), db.inventorySerials.where("businessId").equals(businessId).toArray(), db.inventoryTransfers.where("businessId").equals(businessId).toArray(), db.stockCounts.where("businessId").equals(businessId).toArray(), db.syncQueue.where("businessId").equals(businessId).toArray(), db.paymentAllocations.where("businessId").equals(businessId).toArray(),
   ]);
 
   for (const item of queue) {
@@ -364,9 +364,43 @@ export async function synchronizeBusiness(businessId: string) {
     await table.where("businessId").equals(businessId).filter((row:{syncStatus?:string;id:string})=>row.syncStatus==="synced"&&!remoteIds.has(row.id)).delete();
   }
 
+  // Invoice allocations sync after their payment entries and supplier invoices.
+  const localAllocations=(allocations as FinancialPaymentAllocation[]).filter(row=>row.syncStatus!=="synced");
+  const allocationProbe=await supabase.from("financial_payment_allocations").select("id").limit(1);
+  if(allocationProbe.error&&localAllocations.length) throw new Error("Apply the financial payment allocations migration before synchronizing invoice allocations. Your local records are safe.");
+  if(!allocationProbe.error){
+    if(localAllocations.length){
+      const payload=localAllocations.map(row=>({
+        id:row.id,business_id:businessId,branch_id:row.branchId??null,
+        payment_entry_id:row.paymentEntryId,document_type:row.documentType,
+        receivable_entry_id:row.documentType==="receivable"?row.documentId:null,
+        supplier_invoice_id:row.documentType==="payable"?row.documentId:null,
+        amount_minor:row.amountMinor,currency:row.currency,allocated_at:row.allocatedAt,
+      }));
+      const {error}=await supabase.from("financial_payment_allocations").upsert(payload);
+      if(error) throw error;
+      await db.paymentAllocations.bulkPut(localAllocations.map(row=>({...row,syncStatus:"synced" as const})));
+    }
+    const remote=await supabase.from("financial_payment_allocations").select("*").eq("business_id",businessId);
+    if(remote.error) throw remote.error;
+    const pendingIds=new Set(localAllocations.map(row=>row.id));
+    const remoteIds=new Set((remote.data??[]).map(row=>String(row.id)));
+    for(const row of remote.data??[]) if(!pendingIds.has(String(row.id))){
+      const documentType=row.document_type as FinancialPaymentAllocation["documentType"];
+      await db.paymentAllocations.put({
+        id:String(row.id),businessId:String(row.business_id),branchId:row.branch_id?String(row.branch_id):undefined,
+        paymentEntryId:String(row.payment_entry_id),documentType,
+        documentId:String(documentType==="receivable"?row.receivable_entry_id:row.supplier_invoice_id),
+        amountMinor:number(row.amount_minor),currency:String(row.currency),allocatedAt:iso(row.allocated_at),syncStatus:"synced",
+      });
+    }
+    await db.paymentAllocations.where("businessId").equals(businessId)
+      .filter(row=>row.syncStatus==="synced"&&!remoteIds.has(row.id)).delete();
+  }
+
   return {
-    uploaded: localProducts.length + localCustomers.length + localEntries.length + localSuppliers.length + localOrders.length + localMovements.length + localDocuments.length + localShifts.length + inventoryExtrasUploaded + operationalUploaded,
-    downloaded: (remoteProducts.data?.length ?? 0) + (remoteCustomers.data?.length ?? 0) + (remoteEntries.data?.length ?? 0) + (remoteSuppliers.data?.length ?? 0) + (remoteOrders.data?.length ?? 0) + (remoteMovements.data?.length ?? 0) + (remoteDocuments.data?.length ?? 0) + (remoteShifts.data?.length ?? 0) + inventoryExtrasDownloaded + operationalDownloaded,
+    uploaded: localProducts.length + localCustomers.length + localEntries.length + localSuppliers.length + localOrders.length + localMovements.length + localDocuments.length + localShifts.length + inventoryExtrasUploaded + operationalUploaded + localAllocations.length,
+    downloaded: (remoteProducts.data?.length ?? 0) + (remoteCustomers.data?.length ?? 0) + (remoteEntries.data?.length ?? 0) + (remoteSuppliers.data?.length ?? 0) + (remoteOrders.data?.length ?? 0) + (remoteMovements.data?.length ?? 0) + (remoteDocuments.data?.length ?? 0) + (remoteShifts.data?.length ?? 0) + inventoryExtrasDownloaded + operationalDownloaded + (allocations as FinancialPaymentAllocation[]).filter(row=>row.syncStatus==="synced").length,
     pendingDeletes: queue.length,
   };
 }
