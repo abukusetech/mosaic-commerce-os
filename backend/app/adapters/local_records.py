@@ -4,6 +4,7 @@ These functions are pure transformations. They do not query storage, infer
 account assignments from payment-method labels, or accept business scope.
 """
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Any
 
 from app.domain.finance import FinancialEntry
@@ -90,6 +91,6 @@ def local_inventory_movement_to_domain(row: dict) -> InventoryMovement:
     return InventoryMovement(
         product_id=product_id,
         movement_type=movement_type,
-        quantity_delta=__import__("decimal").Decimal(str(quantity)),
+        quantity_delta=Decimal(str(quantity)),
         warehouse_id=row.get("warehouseId"),
     )
