@@ -12,6 +12,7 @@ from app.adapters.local_records import local_entry_to_financial_entry
 from app.domain.finance import summarize_finances
 from app.domain.inventory import InventoryItem, value_inventory
 from app.domain.replenishment import ReplenishmentItem, StockIssue, plan_replenishment
+from app.domain.ledger import LedgerDocument, PaymentAllocation, age_open_documents
 from app.security import AuthenticatedUser
 
 ROLE_DEFAULTS={
@@ -288,5 +289,111 @@ def cloud_replenishment_plan(
                 "lookback_days":lookback_days,"as_of":as_of,"plans":details,"product_count":len(details),
                 "assumptions":{"stock_basis":"products.quantity","incoming_basis":"remaining quantities on ordered purchase orders",
                     "demand_basis":"negative sale inventory movements","order_multiple":"1 (no supplier pack-size field exists)"}}
+    finally:
+        client.close()
+
+
+def _parse_iso_date(value: Any, *, field: str) -> date:
+    if isinstance(value,date) and not isinstance(value,datetime):
+        return value
+    if not isinstance(value,str) or not value.strip():
+        raise HTTPException(status_code=502,detail=f"A cloud record has an invalid {field}")
+    try:
+        return datetime.fromisoformat(value.replace("Z","+00:00")).date()
+    except ValueError:
+        try:
+            return date.fromisoformat(value[:10])
+        except ValueError as exc:
+            raise HTTPException(status_code=502,detail=f"A cloud record has an invalid {field}") from exc
+
+def cloud_ledger_aging(
+    *, user: AuthenticatedUser, business_id: UUID, as_of: date, branch_id: UUID | None,
+    supabase_url: str, publishable_key: str, transport: httpx.BaseTransport | None = None,
+) -> dict[str,Any]:
+    """Build invoice-linked AR/AP aging from synchronized records only."""
+    client=SupabaseUserRestClient(supabase_url,publishable_key,user.access_token,transport=transport)
+    try:
+        membership=_require_membership(client,user,business_id)
+        if not _has_permission(membership,"finance.read"):
+            raise HTTPException(status_code=403,detail="finance.read permission is required")
+        can_receivables=_has_permission(membership,"sales.read")
+        can_payables=_has_permission(membership,"procurement.read")
+        if not can_receivables and not can_payables:
+            raise HTTPException(status_code=403,detail="sales.read or procurement.read permission is required")
+
+        documents=[]
+        warnings={"legacy_part_paid_supplier_invoices_without_amount_paid":0,"disputed_supplier_invoices_excluded":0}
+        document_ids=set()
+        if can_receivables:
+            filters={"select":"id,description,amount_minor,currency,created_at,receipt_reference,branch_id,payment_status",
+                "business_id":f"eq.{business_id}","kind":"eq.sale","payment_status":"eq.credit",
+                "order":"created_at.asc,id.asc"}
+            if branch_id: filters["branch_id"]=f"eq.{branch_id}"
+            rows=client.select_rows("commerce_entries",filters)
+            for row in rows:
+                if branch_id and str(row.get("branch_id") or "")!=str(branch_id): continue
+                doc_date=_parse_iso_date(row.get("created_at"),field="sale date")
+                if doc_date>as_of: continue
+                doc_id=str(row["id"])
+                amount=int(row.get("amount_minor") or 0)
+                if amount<=0: continue
+                currency=str(row.get("currency") or "").strip().upper()
+                documents.append(LedgerDocument(doc_id,"receivable",
+                    str(row.get("receipt_reference") or row.get("description") or doc_id),
+                    currency,amount,doc_date,None))
+                document_ids.add(doc_id)
+
+        if can_payables:
+            filters={"select":"id,branch_id,payload,created_at","business_id":f"eq.{business_id}",
+                "record_type":"eq.supplier_invoice","order":"created_at.asc,id.asc"}
+            if branch_id: filters["branch_id"]=f"eq.{branch_id}"
+            rows=client.select_rows("business_operational_records",filters)
+            for row in rows:
+                if branch_id and str(row.get("branch_id") or "")!=str(branch_id): continue
+                payload=row.get("payload")
+                if not isinstance(payload,dict): raise HTTPException(status_code=502,detail="A supplier invoice has invalid payload data")
+                status=str(payload.get("status") or "unpaid")
+                if status=="paid": continue
+                if status=="disputed":
+                    warnings["disputed_supplier_invoices_excluded"]+=1
+                    continue
+                if status=="part_paid":
+                    warnings["legacy_part_paid_supplier_invoices_without_amount_paid"]+=1
+                    continue
+                invoice_date=_parse_iso_date(payload.get("invoiceDate") or row.get("created_at"),field="invoice date")
+                if invoice_date>as_of: continue
+                due_date=_parse_iso_date(payload.get("dueDate"),field="invoice due date") if payload.get("dueDate") else None
+                try:
+                    amount=int(payload.get("amountMinor"))
+                except (TypeError,ValueError) as exc:
+                    raise HTTPException(status_code=502,detail="A supplier invoice has an invalid amount") from exc
+                if amount<=0: continue
+                currency=str(payload.get("currency") or "").strip().upper()
+                doc_id=str(row["id"])
+                documents.append(LedgerDocument(doc_id,"payable",
+                    str(payload.get("invoiceNumber") or doc_id),currency,amount,invoice_date,due_date))
+                document_ids.add(doc_id)
+
+        allocation_filters={"select":"id,document_type,receivable_entry_id,supplier_invoice_id,currency,amount_minor,allocated_at,branch_id",
+            "business_id":f"eq.{business_id}",
+            "allocated_at":f"lt.{datetime.combine(as_of+timedelta(days=1),time.min,tzinfo=timezone.utc).isoformat()}",
+            "order":"allocated_at.asc,id.asc"}
+        if branch_id: allocation_filters["branch_id"]=f"eq.{branch_id}"
+        allocation_rows=client.select_rows("financial_payment_allocations",allocation_filters)
+        allocations=[]
+        for row in allocation_rows:
+            document_id=str(row.get("receivable_entry_id") if row.get("document_type")=="receivable" else row.get("supplier_invoice_id") or "")
+            if document_id not in document_ids: continue
+            allocations.append(PaymentAllocation(str(row["id"]),document_id,
+                str(row.get("currency") or "").upper(),int(row.get("amount_minor") or 0),
+                _parse_iso_date(row.get("allocated_at"),field="allocation date")))
+        try:
+            summary=age_open_documents(documents,allocations,as_of=as_of)
+        except ValueError as exc:
+            raise HTTPException(status_code=502,detail="Cloud invoice allocation data failed validation") from exc
+        return {"source":"synced_cloud_records_only","business_id":str(business_id),
+            "as_of":as_of,"document_count":len(documents),"allocation_count":len(allocations),
+            "receivables_enabled":can_receivables,"payables_enabled":can_payables,
+            "warnings":warnings,"summary":summary}
     finally:
         client.close()
