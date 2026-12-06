@@ -2,6 +2,7 @@
 from decimal import Decimal
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
+from app.security import AuthenticatedUser, require_authenticated_user
 from app.domain.finance import FinancialEntry, summarize_finances
 from app.domain.inventory import InventoryItem, InventoryMovement, reconcile_inventory, value_inventory
 from app.domain.ledger import LedgerDocument, PaymentAllocation, age_open_documents
@@ -20,20 +21,20 @@ def health()->HealthResponse:
     return HealthResponse(status="ok",service="mosaic-python-api",version="0.4.0")
 
 @app.post("/v1/finance/summary",tags=["finance"])
-def finance_summary(request:FinancialSummaryRequest):
+def finance_summary(request:FinancialSummaryRequest, user:AuthenticatedUser=Depends(require_authenticated_user)):
     entries=[FinancialEntry(kind=x.kind,amount_minor=x.amount_minor,currency=x.currency,occurred_on=x.occurred_on,payment_status=x.payment_status,subtotal_minor=x.subtotal_minor,discount_minor=x.discount_minor,tax_minor=x.tax_minor) for x in request.entries]
     try: return summarize_finances(entries,currency=request.currency,start_date=request.start_date,end_date=request.end_date)
     except ValueError as exc: raise HTTPException(status_code=422,detail=str(exc)) from exc
 
 @app.post("/v1/inventory/valuation",tags=["inventory"])
-def inventory_valuation(request:InventoryValuationRequest):
+def inventory_valuation(request:InventoryValuationRequest, user:AuthenticatedUser=Depends(require_authenticated_user)):
     items=[InventoryItem(product_id=x.product_id,name=x.name,quantity=Decimal(x.quantity),unit_cost_minor=x.unit_cost_minor,reorder_level=Decimal(x.reorder_level)) for x in request.items]
     try: valued=value_inventory(items)
     except ValueError as exc: raise HTTPException(status_code=422,detail=str(exc)) from exc
     return {"items":valued,"total_stock_value_minor":sum(x.stock_value_minor for x in valued),"reorder_alert_count":sum(x.below_reorder_level for x in valued)}
 
 @app.post("/v1/inventory/reconcile",tags=["inventory"])
-def inventory_reconciliation(request:InventoryReconciliationRequest):
+def inventory_reconciliation(request:InventoryReconciliationRequest, user:AuthenticatedUser=Depends(require_authenticated_user)):
     opening={(x.product_id,x.warehouse_id):Decimal(x.quantity) for x in request.opening_balances}
     movements=[InventoryMovement(product_id=x.product_id,movement_type=x.movement_type,quantity_delta=Decimal(x.quantity_delta),warehouse_id=x.warehouse_id) for x in request.movements]
     try: positions=reconcile_inventory(opening,movements,allow_negative=request.allow_negative)
@@ -42,7 +43,7 @@ def inventory_reconciliation(request:InventoryReconciliationRequest):
 
 
 @app.post("/v1/finance/ledger-aging",tags=["finance"])
-def ledger_aging(request:LedgerAgingRequest):
+def ledger_aging(request:LedgerAgingRequest, user:AuthenticatedUser=Depends(require_authenticated_user)):
     documents=[LedgerDocument(document_id=x.document_id,document_type=x.document_type,reference=x.reference,currency=x.currency,amount_minor=x.amount_minor,document_date=x.document_date,due_date=x.due_date) for x in request.documents]
     allocations=[PaymentAllocation(allocation_id=x.allocation_id,document_id=x.document_id,currency=x.currency,amount_minor=x.amount_minor,allocated_on=x.allocated_on) for x in request.allocations]
     try:
@@ -52,7 +53,7 @@ def ledger_aging(request:LedgerAgingRequest):
 
 
 @app.post("/v1/finance/cashbook",tags=["finance"])
-def cashbook(request:CashbookRequest):
+def cashbook(request:CashbookRequest, user:AuthenticatedUser=Depends(require_authenticated_user)):
     accounts=[CashAccount(account_id=x.account_id,name=x.name,currency=x.currency,opening_minor=x.opening_minor,statement_balance_minor=x.statement_balance_minor) for x in request.accounts]
     movements=[CashMovement(entry_id=x.entry_id,account_id=x.account_id,kind=x.kind,amount_minor=x.amount_minor,currency=x.currency,occurred_on=x.occurred_on,payment_status=x.payment_status) for x in request.movements]
     try:
@@ -62,7 +63,7 @@ def cashbook(request:CashbookRequest):
 
 
 @app.post("/v1/inventory/replenishment-plan",tags=["inventory"])
-def replenishment_plan(request:ReplenishmentRequest):
+def replenishment_plan(request:ReplenishmentRequest, user:AuthenticatedUser=Depends(require_authenticated_user)):
     items=[ReplenishmentItem(product_id=x.product_id,stock_on_hand=Decimal(x.stock_on_hand),incoming_quantity=Decimal(x.incoming_quantity),order_multiple=Decimal(x.order_multiple)) for x in request.items]
     issues=[StockIssue(product_id=x.product_id,quantity_issued=Decimal(x.quantity_issued),occurred_on=x.occurred_on) for x in request.issues]
     try:
