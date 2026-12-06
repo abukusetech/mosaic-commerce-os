@@ -204,3 +204,27 @@ class CloudFinanceSummaryRequest(BaseModel):
         if self.start_date and self.end_date and self.start_date>self.end_date:
             raise ValueError("start_date must not be after end_date")
         return self
+
+
+class CloudInventoryValuationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    business_id: UUID
+    branch_id: UUID | None = None
+    currency: str | None = Field(default=None,min_length=3,max_length=3)
+    @field_validator("currency")
+    @classmethod
+    def normalize_optional_inventory_currency(cls,value:str|None)->str|None:
+        if value is None: return None
+        code=value.strip().upper()
+        if len(code)!=3 or not code.isalpha(): raise ValueError("currency must be a three-letter code")
+        return code
+
+class CloudReplenishmentRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    business_id: UUID
+    branch_id: UUID | None = None
+    as_of: date
+    lookback_days: int = Field(gt=0,le=730)
+    lead_time_days: int = Field(ge=0,le=365)
+    review_period_days: int = Field(default=0,ge=0,le=365)
+    safety_stock_days: int = Field(default=0,ge=0,le=365)
