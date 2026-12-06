@@ -63,6 +63,10 @@ declare
   v_payment_currency text;
   v_payment_branch uuid;
   v_payment_created_at timestamptz;
+  v_payment_customer_id uuid;
+  v_payment_supplier_id uuid;
+  v_document_customer_id uuid;
+  v_document_supplier_id text;
   v_document_amount bigint;
   v_document_currency text;
   v_document_branch uuid;
@@ -85,8 +89,8 @@ begin
     raise exception 'Allocation identity, document and currency are immutable';
   end if;
 
-  select e.kind,e.amount_minor,e.currency,e.branch_id,e.created_at
-    into v_payment_kind,v_payment_amount,v_payment_currency,v_payment_branch,v_payment_created_at
+  select e.kind,e.amount_minor,e.currency,e.branch_id,e.created_at,e.customer_id,e.supplier_id
+    into v_payment_kind,v_payment_amount,v_payment_currency,v_payment_branch,v_payment_created_at,v_payment_customer_id,v_payment_supplier_id
   from public.commerce_entries e
   where e.id=new.payment_entry_id and e.business_id=new.business_id
   for update;
@@ -98,8 +102,8 @@ begin
 
   if new.document_type='receivable' then
     if v_payment_kind<>'payment' then raise exception 'Receivable allocations require a customer payment entry'; end if;
-    select e.kind,e.payment_status,e.amount_minor,e.currency,e.branch_id,e.created_at
-      into v_document_kind,v_document_status,v_document_amount,v_document_currency,v_document_branch,v_document_created_at
+    select e.kind,e.payment_status,e.amount_minor,e.currency,e.branch_id,e.created_at,e.customer_id
+      into v_document_kind,v_document_status,v_document_amount,v_document_currency,v_document_branch,v_document_created_at,v_document_customer_id
     from public.commerce_entries e
     where e.id=new.receivable_entry_id and e.business_id=new.business_id
     for update;
@@ -108,6 +112,9 @@ begin
     end if;
     if new.allocated_at < v_document_created_at then
       raise exception 'Allocation date cannot be before the credit sale date';
+    end if;
+    if v_payment_customer_id is null or v_payment_customer_id is distinct from v_document_customer_id then
+      raise exception 'Customer receipt and credit sale must belong to the same customer';
     end if;
     select coalesce(sum(r.amount_minor),0) into v_credit_refunds
     from public.commerce_entries r
@@ -127,6 +134,7 @@ begin
       v_document_amount := (v_document_payload->>'amountMinor')::bigint;
       v_document_currency := upper(v_document_payload->>'currency');
       v_document_status := v_document_payload->>'status';
+      v_document_supplier_id := v_document_payload->>'supplierId';
     exception when others then
       raise exception 'Supplier invoice has invalid amount or currency data';
     end;
@@ -134,6 +142,9 @@ begin
       raise exception 'Supplier invoice has invalid amount or currency data';
     end if;
     if v_document_status='disputed' then raise exception 'Disputed supplier invoices cannot receive allocations'; end if;
+    if v_payment_supplier_id is null or v_payment_supplier_id::text is distinct from v_document_supplier_id then
+      raise exception 'Supplier payment and invoice must belong to the same supplier';
+    end if;
     if v_document_payload ? 'invoiceDate' and new.allocated_at < ((v_document_payload->>'invoiceDate')::date::timestamp at time zone 'UTC') then
       raise exception 'Allocation date cannot be before the supplier invoice date';
     end if;
