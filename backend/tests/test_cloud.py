@@ -5,6 +5,8 @@ import pytest
 from fastapi import HTTPException
 from app.cloud import SupabaseUserRestClient, cloud_finance_summary
 from app.security import AuthenticatedUser
+from fastapi.testclient import TestClient
+from app.main import app
 
 BUSINESS="11111111-1111-4111-8111-111111111111"
 BRANCH="22222222-2222-4222-8222-222222222222"
@@ -89,3 +91,12 @@ def test_postgrest_client_paginates_using_range_headers():
         client.close()
     assert [row["id"] for row in rows]==["1","2","3"]
     assert ranges==["0-1","2-3"]
+
+
+def test_cloud_finance_route_fails_closed_without_supabase_server_config(monkeypatch):
+    monkeypatch.delenv("SUPABASE_URL",raising=False)
+    monkeypatch.delenv("SUPABASE_PUBLISHABLE_KEY",raising=False)
+    response=TestClient(app).post("/v1/cloud/finance/summary",json={
+        "business_id":BUSINESS,"currency":"KES","start_date":"2026-12-01","end_date":"2026-12-06"
+    })
+    assert response.status_code==503
