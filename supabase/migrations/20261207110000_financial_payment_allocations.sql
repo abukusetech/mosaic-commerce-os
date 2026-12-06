@@ -31,9 +31,14 @@ create table public.financial_payment_allocations (
   constraint financial_payment_allocations_supplier_invoice_fk
     foreign key (business_id,supplier_invoice_record_type,supplier_invoice_id)
     references public.business_operational_records(business_id,record_type,id) on delete cascade,
-  constraint financial_payment_allocations_payment_document_unique
-    unique (business_id,payment_entry_id,document_type,receivable_entry_id,supplier_invoice_id)
 );
+
+create unique index financial_payment_allocations_receivable_unique
+  on public.financial_payment_allocations(business_id,payment_entry_id,receivable_entry_id)
+  where document_type='receivable';
+create unique index financial_payment_allocations_payable_unique
+  on public.financial_payment_allocations(business_id,payment_entry_id,supplier_invoice_id)
+  where document_type='payable';
 
 create index financial_payment_allocations_business_date_idx
   on public.financial_payment_allocations(business_id,allocated_at desc);
