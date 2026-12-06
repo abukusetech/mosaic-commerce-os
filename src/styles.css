@@ -4359,3 +4359,13 @@ select:not(.record-form select):not(.auth-form select){
  .institutional-strip-inner b{font-size:7px}
  .system-panel-foot{font-size:6px}
 }
+
+
+.finance-aging-wrap{overflow-x:auto;margin-top:1rem}
+.finance-aging-wrap h3{margin:0 0 .55rem;font-size:.88rem;font-weight:650;color:var(--text)}
+.finance-aging-table{width:100%;min-width:720px;border-collapse:collapse;font-size:.78rem}
+.finance-aging-table th,.finance-aging-table td{padding:.7rem .65rem;border-bottom:1px solid var(--border);white-space:nowrap}
+.finance-aging-table thead th{color:var(--muted);font-size:.68rem;font-weight:650;text-align:right}
+.finance-aging-table thead th:first-child,.finance-aging-table tbody th{text-align:left}
+.finance-aging-table tbody th{font-weight:650;color:var(--text)}
+.finance-aging-table td{text-align:right;font-variant-numeric:tabular-nums;color:var(--text)}
