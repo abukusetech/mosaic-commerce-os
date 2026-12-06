@@ -396,8 +396,6 @@ export async function synchronizeBusiness(businessId: string) {
       });
       allocationsDownloaded++;
     }
-    await db.paymentAllocations.where("businessId").equals(businessId)
-      .filter(row=>row.syncStatus==="synced"&&!remoteIds.has(row.id)).delete();
   }
 
   return {
