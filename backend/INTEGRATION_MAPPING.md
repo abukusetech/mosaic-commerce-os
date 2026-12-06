@@ -105,3 +105,18 @@ This is read-only. It does not change Supabase data or replace the offline-first
 - It uses current `products.quantity`, negative `sale` rows from `inventory_movements` in the requested historical window, and remaining quantities on `purchase_orders` with status `ordered`.
 - The current product schema has no supplier pack/order multiple, so suggestions use a multiple of one and disclose this assumption.
 - Both endpoints are read-only, limited to synchronized cloud records, and honor explicit business and branch filters. They do not write inventory or purchase-order data.
+
+
+## Invoice-level payment allocation
+
+The browser now stores `FinancialPaymentAllocation` records in a dedicated IndexedDB table and synchronizes them to `public.financial_payment_allocations` after the linked commerce payment entry and supplier invoice have synchronized.
+
+- Customer receipts are `commerce_entries.kind='payment'` and link to one credit sale through `receivable_entry_id`.
+- Supplier disbursements are `commerce_entries.kind='supplier_payment'` and link to one `business_operational_records` row of type `supplier_invoice` through `supplier_invoice_id`.
+- Allocation currency must match both linked records. Payment/document business and branch scope are validated. Allocations cannot exceed either the payment amount or invoice amount.
+- A payment can be split across multiple invoices; the first Finance UI supports recording a customer receipt against one selected credit sale and allocating existing supplier payments to a selected invoice. Further multi-invoice receipt distribution can be added without changing the allocation model.
+- The allocation table uses RLS based on active business membership. Its database trigger is `SECURITY INVOKER`; it does not bypass RLS.
+- The cloud ledger-aging endpoint reads synchronized credit sales, supplier invoices and allocations using the caller's JWT. It never guesses payment-to-invoice relationships.
+- Supplier invoices with legacy `part_paid` status but no allocation history are unquantified and excluded from the calculated outstanding total with a warning. Newly allocated partial invoices are aged using their explicit allocation rows.
+
+The migration file is committed but not applied to production. Until it is reviewed and applied, new allocations remain local and the sync process reports that the migration is required before uploading them.
