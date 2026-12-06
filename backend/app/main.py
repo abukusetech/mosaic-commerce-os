@@ -5,7 +5,8 @@ from pydantic import BaseModel
 from app.domain.finance import FinancialEntry, summarize_finances
 from app.domain.inventory import InventoryItem, InventoryMovement, reconcile_inventory, value_inventory
 from app.domain.ledger import LedgerDocument, PaymentAllocation, age_open_documents
-from app.schemas import FinancialSummaryRequest, InventoryValuationRequest, InventoryReconciliationRequest, LedgerAgingRequest
+from app.domain.cashbook import CashAccount, CashMovement, calculate_account_balances
+from app.schemas import FinancialSummaryRequest, InventoryValuationRequest, InventoryReconciliationRequest, LedgerAgingRequest, CashbookRequest
 
 app=FastAPI(title="MOSAIC Business Services",version="0.4.0",description="Deterministic financial and inventory calculation services.")
 class HealthResponse(BaseModel):
@@ -45,5 +46,15 @@ def ledger_aging(request:LedgerAgingRequest):
     allocations=[PaymentAllocation(allocation_id=x.allocation_id,document_id=x.document_id,currency=x.currency,amount_minor=x.amount_minor,allocated_on=x.allocated_on) for x in request.allocations]
     try:
         return age_open_documents(documents,allocations,as_of=request.as_of)
+    except ValueError as exc:
+        raise HTTPException(status_code=422,detail=str(exc)) from exc
+
+
+@app.post("/v1/finance/cashbook",tags=["finance"])
+def cashbook(request:CashbookRequest):
+    accounts=[CashAccount(account_id=x.account_id,name=x.name,currency=x.currency,opening_minor=x.opening_minor,statement_balance_minor=x.statement_balance_minor) for x in request.accounts]
+    movements=[CashMovement(entry_id=x.entry_id,account_id=x.account_id,kind=x.kind,amount_minor=x.amount_minor,currency=x.currency,occurred_on=x.occurred_on,payment_status=x.payment_status) for x in request.movements]
+    try:
+        return calculate_account_balances(accounts,movements,as_of=request.as_of)
     except ValueError as exc:
         raise HTTPException(status_code=422,detail=str(exc)) from exc
