@@ -66,7 +66,8 @@ def age_open_documents(documents: Iterable[LedgerDocument], allocations: Iterabl
         if doc is None: raise ValueError(f"allocation references unknown document: {payment.document_id}")
         if payment.currency.strip().upper()!=doc.currency.strip().upper(): raise ValueError("allocation currency must match document currency")
         if payment.amount_minor<=0: raise ValueError("allocation amount must be positive")
-        allocated[payment.document_id]+=payment.amount_minor
+        if payment.allocated_on<=as_of:
+            allocated[payment.document_id]+=payment.amount_minor
         if allocated[payment.document_id]>doc.amount_minor: raise ValueError(f"allocations exceed document amount: {payment.document_id}")
     rows=[]
     totals=defaultdict(lambda:defaultdict(int))
