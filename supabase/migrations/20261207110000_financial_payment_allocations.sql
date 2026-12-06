@@ -198,6 +198,92 @@ create trigger validate_financial_payment_allocation
 before insert or update on public.financial_payment_allocations
 for each row execute function private.validate_financial_payment_allocation();
 
+create or replace function private.guard_allocated_commerce_entry()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $
+declare
+  v_payment_allocated bigint;
+  v_receivable_allocated bigint;
+begin
+  if old.kind in ('payment','supplier_payment') then
+    select coalesce(sum(a.amount_minor),0) into v_payment_allocated
+    from public.financial_payment_allocations a
+    where a.business_id=old.business_id and a.payment_entry_id=old.id;
+    if v_payment_allocated>0 and (
+      new.business_id is distinct from old.business_id
+      or new.kind is distinct from old.kind
+      or new.currency is distinct from old.currency
+      or new.customer_id is distinct from old.customer_id
+      or new.supplier_id is distinct from old.supplier_id
+      or new.branch_id is distinct from old.branch_id
+      or new.amount_minor<v_payment_allocated
+    ) then
+      raise exception 'A payment with invoice allocations cannot change identity, scope, currency or fall below its allocated amount';
+    end if;
+  end if;
+
+  if old.kind='sale' and old.payment_status='credit' then
+    select coalesce(sum(a.amount_minor),0) into v_receivable_allocated
+    from public.financial_payment_allocations a
+    where a.business_id=old.business_id and a.document_type='receivable'
+      and a.receivable_entry_id=old.id;
+    if v_receivable_allocated>0 and (
+      new.business_id is distinct from old.business_id
+      or new.kind is distinct from old.kind
+      or new.payment_status is distinct from old.payment_status
+      or new.currency is distinct from old.currency
+      or new.customer_id is distinct from old.customer_id
+      or new.branch_id is distinct from old.branch_id
+      or new.amount_minor<v_receivable_allocated
+    ) then
+      raise exception 'A credit sale with receipt allocations cannot change identity, scope, currency or fall below its allocated amount';
+    end if;
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists guard_allocated_commerce_entry on public.commerce_entries;
+create trigger guard_allocated_commerce_entry
+before update on public.commerce_entries
+for each row execute function private.guard_allocated_commerce_entry();
+
+create or replace function private.guard_allocated_supplier_invoice()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $
+declare
+  v_allocated bigint;
+begin
+  if old.record_type='supplier_invoice' then
+    select coalesce(sum(a.amount_minor),0) into v_allocated
+    from public.financial_payment_allocations a
+    where a.business_id=old.business_id and a.document_type='payable'
+      and a.supplier_invoice_id=old.id;
+    if v_allocated>0 and (
+      new.business_id is distinct from old.business_id
+      or new.record_type is distinct from old.record_type
+      or new.payload->>'supplierId' is distinct from old.payload->>'supplierId'
+      or new.payload->>'currency' is distinct from old.payload->>'currency'
+      or coalesce((new.payload->>'amountMinor')::bigint,0)<v_allocated
+    ) then
+      raise exception 'A supplier invoice with payment allocations cannot change identity, supplier or currency, or fall below its allocated amount';
+    end if;
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists guard_allocated_supplier_invoice on public.business_operational_records;
+create trigger guard_allocated_supplier_invoice
+before update on public.business_operational_records
+for each row execute function private.guard_allocated_supplier_invoice();
+
 alter table public.financial_payment_allocations enable row level security;
 grant select,insert,update,delete on public.financial_payment_allocations to authenticated;
 
