@@ -60,9 +60,9 @@ The Python finance summary accepts these monetary fields and checks that the com
 
 ## Known gaps before live integration
 
-1. The existing payment-entry UI/workflow and use of `relatedEntryId` must be verified end-to-end before customer receipts are used as invoice allocations.
-2. Supplier payments are linked to purchase orders, not supplier invoices. Add an explicit allocation workflow before invoice aging is presented as a verified payable balance.
-3. Existing supplier invoice status is manually selectable and does not store the paid amount or a payment allocation history.
+1. A customer receipt workflow now creates a payment entry and an explicit allocation to its selected credit sale. Historical customer payment entries remain unallocated; they are never auto-matched.
+2. Supplier payment entries still retain their purchase-order link, and the Finance workspace now adds a separate explicit allocation to a selected supplier invoice. Historical supplier payments remain unallocated until a user allocates them.
+3. New supplier invoice balances are derived from explicit allocations. Legacy invoices marked `part_paid` without allocation history have no exact paid amount and are excluded from quantified aging until reconciled.
 4. Product quantity and warehouse balances must not be added together; they are alternative stock views depending on warehouse setup.
 5. Inventory movement history, product quantities and warehouse balances need a reconciliation policy before Python becomes the source of truth.
 6. The current finance screen has its own summary calculations. Python parity tests must use the same fixtures and documented semantics before changing any live UI.
