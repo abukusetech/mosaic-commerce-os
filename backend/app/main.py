@@ -54,7 +54,7 @@ def ledger_aging(request:LedgerAgingRequest, user:AuthenticatedUser=Depends(requ
 
 @app.post("/v1/finance/cashbook",tags=["finance"])
 def cashbook(request:CashbookRequest, user:AuthenticatedUser=Depends(require_authenticated_user)):
-    accounts=[CashAccount(account_id=x.account_id,name=x.name,currency=x.currency,opening_minor=x.opening_minor,statement_balance_minor=x.statement_balance_minor) for x in request.accounts]
+    accounts=[CashAccount(account_id=x.account_id,name=x.name,currency=x.currency,opening_minor=x.opening_minor,statement_balance_minor=x.statement_balance_minor,opened_on=x.opened_on,statement_date=x.statement_date) for x in request.accounts]
     movements=[CashMovement(entry_id=x.entry_id,account_id=x.account_id,kind=x.kind,amount_minor=x.amount_minor,currency=x.currency,occurred_on=x.occurred_on,payment_status=x.payment_status) for x in request.movements]
     try:
         return calculate_account_balances(accounts,movements,as_of=request.as_of)
