@@ -101,12 +101,14 @@ export async function calculateInventoryForecastWithPython(
     if (occurredOn < startDate || occurredOn > asOf) continue;
     if (branchId && (entry.branchId ?? "") !== branchId) continue;
 
-    if (entry.productId && entry.quantity && productIds.has(entry.productId)) {
-      issues.push({
-        product_id: entry.productId,
-        quantity_issued: entry.quantity,
-        occurred_on: occurredOn,
-      });
+    if (entry.productId) {
+      if (entry.quantity && entry.quantity > 0 && productIds.has(entry.productId)) {
+        issues.push({
+          product_id: entry.productId,
+          quantity_issued: entry.quantity,
+          occurred_on: occurredOn,
+        });
+      }
       continue;
     }
     for (const line of entry.saleLines ?? []) {
