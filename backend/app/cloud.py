@@ -324,6 +324,7 @@ def cloud_ledger_aging(
         documents=[]
         warnings={"legacy_part_paid_supplier_invoices_without_amount_paid":0,"disputed_supplier_invoices_excluded":0}
         document_ids=set()
+        legacy_part_paid_ids=set()
         if can_receivables:
             filters={"select":"id,description,amount_minor,currency,created_at,receipt_reference,branch_id,payment_status",
                 "business_id":f"eq.{business_id}","kind":"eq.sale","payment_status":"eq.credit",
@@ -357,9 +358,6 @@ def cloud_ledger_aging(
                 if status=="disputed":
                     warnings["disputed_supplier_invoices_excluded"]+=1
                     continue
-                if status=="part_paid":
-                    warnings["legacy_part_paid_supplier_invoices_without_amount_paid"]+=1
-                    continue
                 invoice_date=_parse_iso_date(payload.get("invoiceDate") or row.get("created_at"),field="invoice date")
                 if invoice_date>as_of: continue
                 due_date=_parse_iso_date(payload.get("dueDate"),field="invoice due date") if payload.get("dueDate") else None
@@ -373,6 +371,8 @@ def cloud_ledger_aging(
                 documents.append(LedgerDocument(doc_id,"payable",
                     str(payload.get("invoiceNumber") or doc_id),currency,amount,invoice_date,due_date))
                 document_ids.add(doc_id)
+                if status=="part_paid":
+                    legacy_part_paid_ids.add(doc_id)
 
         allocation_filters={"select":"id,document_type,receivable_entry_id,supplier_invoice_id,currency,amount_minor,allocated_at,branch_id",
             "business_id":f"eq.{business_id}",
@@ -381,12 +381,21 @@ def cloud_ledger_aging(
         if branch_id: allocation_filters["branch_id"]=f"eq.{branch_id}"
         allocation_rows=client.select_rows("financial_payment_allocations",allocation_filters)
         allocations=[]
+        allocated_document_ids=set()
         for row in allocation_rows:
-            document_id=str(row.get("receivable_entry_id") if row.get("document_type")=="receivable" else row.get("supplier_invoice_id") or "")
+            raw_document_id=row.get("receivable_entry_id") if row.get("document_type")=="receivable" else row.get("supplier_invoice_id")
+            document_id=str(raw_document_id or "")
             if document_id not in document_ids: continue
+            allocated_document_ids.add(document_id)
             allocations.append(PaymentAllocation(str(row["id"]),document_id,
                 str(row.get("currency") or "").upper(),int(row.get("amount_minor") or 0),
                 _parse_iso_date(row.get("allocated_at"),field="allocation date")))
+        if legacy_part_paid_ids:
+            unquantified=legacy_part_paid_ids-allocated_document_ids
+            warnings["legacy_part_paid_supplier_invoices_without_amount_paid"]=len(unquantified)
+            documents=[doc for doc in documents if doc.document_id not in unquantified]
+            document_ids.difference_update(unquantified)
+            allocations=[allocation for allocation in allocations if allocation.document_id in document_ids]
         try:
             summary=age_open_documents(documents,allocations,as_of=as_of)
         except ValueError as exc:
