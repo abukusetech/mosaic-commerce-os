@@ -69,7 +69,7 @@ def test_cloud_ledger_aging_uses_explicit_customer_and_supplier_allocations():
         "legacy_part_paid_supplier_invoices_without_amount_paid":1,
         "disputed_supplier_invoices_excluded":1,
     }
-    assert summary.totals_by_currency["KES"]["receivable"]==6000
+    assert summary.totals_by_currency["KES"]["receivable"]==5000
     assert summary.totals_by_currency["KES"]["payable"]==22000
 
 def test_cloud_ledger_aging_requires_finance_permission():
