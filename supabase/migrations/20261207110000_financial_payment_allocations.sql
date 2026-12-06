@@ -291,36 +291,44 @@ for each row execute function private.guard_allocated_supplier_invoice();
 alter table public.financial_payment_allocations enable row level security;
 grant select,insert,update,delete on public.financial_payment_allocations to authenticated;
 
-create policy "Active business members can read financial allocations"
+create policy "Authorized members can read financial allocations"
   on public.financial_payment_allocations for select to authenticated
-  using (exists (
-    select 1 from public.business_memberships m
-    where m.business_id=financial_payment_allocations.business_id
-      and m.user_id=(select auth.uid()) and m.status='active'
-  ));
-create policy "Active business members can create financial allocations"
+  using (
+    private.has_business_permission(business_id,'finance.read')
+    or (document_type='receivable' and private.has_business_permission(business_id,'sales.read'))
+    or (document_type='payable' and private.has_business_permission(business_id,'procurement.read'))
+  );
+create policy "Authorized members can create financial allocations"
   on public.financial_payment_allocations for insert to authenticated
-  with check (exists (
-    select 1 from public.business_memberships m
-    where m.business_id=financial_payment_allocations.business_id
-      and m.user_id=(select auth.uid()) and m.status='active'
-  ));
-create policy "Active business members can update financial allocations"
+  with check (
+    private.has_business_permission(business_id,'finance.read')
+    and (
+      (document_type='receivable' and private.has_business_permission(business_id,'sales.write'))
+      or (document_type='payable' and private.has_business_permission(business_id,'procurement.write'))
+    )
+  );
+create policy "Authorized members can update financial allocations"
   on public.financial_payment_allocations for update to authenticated
-  using (exists (
-    select 1 from public.business_memberships m
-    where m.business_id=financial_payment_allocations.business_id
-      and m.user_id=(select auth.uid()) and m.status='active'
-  ))
-  with check (exists (
-    select 1 from public.business_memberships m
-    where m.business_id=financial_payment_allocations.business_id
-      and m.user_id=(select auth.uid()) and m.status='active'
-  ));
-create policy "Active business members can delete financial allocations"
+  using (
+    private.has_business_permission(business_id,'finance.read')
+    and (
+      (document_type='receivable' and private.has_business_permission(business_id,'sales.write'))
+      or (document_type='payable' and private.has_business_permission(business_id,'procurement.write'))
+    )
+  )
+  with check (
+    private.has_business_permission(business_id,'finance.read')
+    and (
+      (document_type='receivable' and private.has_business_permission(business_id,'sales.write'))
+      or (document_type='payable' and private.has_business_permission(business_id,'procurement.write'))
+    )
+  );
+create policy "Authorized members can delete financial allocations"
   on public.financial_payment_allocations for delete to authenticated
-  using (exists (
-    select 1 from public.business_memberships m
-    where m.business_id=financial_payment_allocations.business_id
-      and m.user_id=(select auth.uid()) and m.status='active'
-  ));
+  using (
+    private.has_business_permission(business_id,'finance.read')
+    and (
+      (document_type='receivable' and private.has_business_permission(business_id,'sales.write'))
+      or (document_type='payable' and private.has_business_permission(business_id,'procurement.write'))
+    )
+  );
