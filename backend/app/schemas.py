@@ -124,6 +124,13 @@ class CashAccountInput(BaseModel):
     currency: str = Field(min_length=3,max_length=3)
     opening_minor: int = Field(ge=0)
     statement_balance_minor: int | None = Field(default=None,ge=0)
+    opened_on: date | None = None
+    statement_date: date | None = None
+    @model_validator(mode="after")
+    def validate_statement_date(self):
+        if self.statement_balance_minor is not None and self.statement_date is None:
+            raise ValueError("statement_date is required with statement_balance_minor")
+        return self
     @field_validator("currency")
     @classmethod
     def normalize_account_currency(cls,value:str)->str:
