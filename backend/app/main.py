@@ -2,6 +2,7 @@
 from decimal import Decimal
 import os
 from fastapi import FastAPI, HTTPException, Depends
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from app.security import AuthenticatedUser, require_authenticated_user
 from app.cloud import cloud_finance_summary, cloud_inventory_valuation, cloud_replenishment_plan
@@ -13,6 +14,14 @@ from app.domain.replenishment import ReplenishmentItem, StockIssue, plan_repleni
 from app.schemas import FinancialSummaryRequest, InventoryValuationRequest, InventoryReconciliationRequest, LedgerAgingRequest, CashbookRequest, ReplenishmentRequest, CloudFinanceSummaryRequest, CloudInventoryValuationRequest, CloudReplenishmentRequest
 
 app=FastAPI(title="MOSAIC Business Services",version="0.5.0",description="Secure financial and inventory calculations with read-only cloud analytics.")
+allowed_origins=[origin.strip() for origin in os.getenv("MOSAIC_ALLOWED_ORIGINS","http://localhost:5173,http://127.0.0.1:5173").split(",") if origin.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_credentials=False,
+    allow_methods=["GET","POST","OPTIONS"],
+    allow_headers=["Authorization","Content-Type"],
+)
 class HealthResponse(BaseModel):
     status:str
     service:str
