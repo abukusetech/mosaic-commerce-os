@@ -20,11 +20,16 @@ def test_cloud_ledger_aging_uses_explicit_customer_and_supplier_allocations():
         if path.endswith("/business_memberships"):
             return httpx.Response(200,json=[{"business_id":BUSINESS,"role":"manager","permissions":{},"status":"active"}])
         if path.endswith("/commerce_entries"):
-            assert request.url.params["kind"]=="eq.sale"
-            assert request.url.params["payment_status"]=="eq.credit"
+            if request.url.params["kind"]=="eq.sale":
+                assert request.url.params["payment_status"]=="eq.credit"
+                return httpx.Response(200,json=[
+                    {"id":"sale-1","description":"Credit sale","amount_minor":10000,"currency":"KES",
+                     "created_at":"2026-11-01T09:00:00Z","receipt_reference":"MOS-001","branch_id":BRANCH,"payment_status":"credit"}
+                ])
+            assert request.url.params["kind"]=="eq.refund"
             return httpx.Response(200,json=[
-                {"id":"sale-1","description":"Credit sale","amount_minor":10000,"currency":"KES",
-                 "created_at":"2026-11-01T09:00:00Z","receipt_reference":"MOS-001","branch_id":BRANCH,"payment_status":"credit"}
+                {"id":"refund-1","related_entry_id":"sale-1","amount_minor":1000,
+                 "created_at":"2026-11-25T09:00:00Z","branch_id":BRANCH}
             ])
         if path.endswith("/business_operational_records"):
             assert request.url.params["record_type"]=="eq.supplier_invoice"
@@ -51,7 +56,8 @@ def test_cloud_ledger_aging_uses_explicit_customer_and_supplier_allocations():
         transport=httpx.MockTransport(handler))
     summary=result["summary"]
     rows={row.document_id:row for row in summary.documents}
-    assert rows["sale-1"].outstanding_minor==6000
+    assert rows["sale-1"].original_amount_minor==9000
+    assert rows["sale-1"].outstanding_minor==5000
     assert rows["invoice-1"].outstanding_minor==15000
     assert "invoice-2" not in rows and "invoice-3" not in rows and "invoice-4" not in rows
     assert result["warnings"]=={
@@ -76,9 +82,11 @@ def test_cloud_ledger_aging_rejects_overallocated_cloud_records():
         if path.endswith("/business_memberships"):
             return httpx.Response(200,json=[{"business_id":BUSINESS,"role":"manager","permissions":{},"status":"active"}])
         if path.endswith("/commerce_entries"):
-            return httpx.Response(200,json=[{"id":"sale-1","description":"Credit sale","amount_minor":1000,
-                "currency":"KES","created_at":"2026-11-01T09:00:00Z","receipt_reference":"MOS-001",
-                "branch_id":BRANCH,"payment_status":"credit"}])
+            if request.url.params["kind"]=="eq.sale":
+                return httpx.Response(200,json=[{"id":"sale-1","description":"Credit sale","amount_minor":1000,
+                    "currency":"KES","created_at":"2026-11-01T09:00:00Z","receipt_reference":"MOS-001",
+                    "branch_id":BRANCH,"payment_status":"credit"}])
+            return httpx.Response(200,json=[])
         if path.endswith("/business_operational_records"):
             return httpx.Response(200,json=[])
         if path.endswith("/financial_payment_allocations"):
