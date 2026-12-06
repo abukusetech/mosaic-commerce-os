@@ -327,7 +327,7 @@ def cloud_ledger_aging(
         legacy_part_paid_ids=set()
         gross_amount_by_document={}
         if can_receivables:
-            filters={"select":"id,description,amount_minor,currency,created_at,receipt_reference,branch_id,payment_status",
+            filters={"select":"id,description,amount_minor,currency,created_at,due_date,receipt_reference,branch_id,payment_status",
                 "business_id":f"eq.{business_id}","kind":"eq.sale","payment_status":"eq.credit",
                 "order":"created_at.asc,id.asc"}
             if branch_id: filters["branch_id"]=f"eq.{branch_id}"
@@ -356,7 +356,7 @@ def cloud_ledger_aging(
                 currency=str(row.get("currency") or "").strip().upper()
                 documents.append(LedgerDocument(doc_id,"receivable",
                     str(row.get("receipt_reference") or row.get("description") or doc_id),
-                    currency,amount,doc_date,None))
+                    currency,amount,doc_date,_parse_iso_date(row.get("due_date"),field="sale due date") if row.get("due_date") else None))
                 document_ids.add(doc_id)
 
         if can_payables:
