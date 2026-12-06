@@ -331,12 +331,24 @@ def cloud_ledger_aging(
                 "order":"created_at.asc,id.asc"}
             if branch_id: filters["branch_id"]=f"eq.{branch_id}"
             rows=client.select_rows("commerce_entries",filters)
+            refund_filters={"select":"id,related_entry_id,amount_minor,created_at,branch_id",
+                "business_id":f"eq.{business_id}","kind":"eq.refund","payment_status":"eq.credit",
+                "related_entry_id":"not.is.null",
+                "created_at":f"lt.{datetime.combine(as_of+timedelta(days=1),time.min,tzinfo=timezone.utc).isoformat()}",
+                "order":"created_at.asc,id.asc"}
+            if branch_id: refund_filters["branch_id"]=f"eq.{branch_id}"
+            refund_rows=client.select_rows("commerce_entries",refund_filters)
+            refunded_by_sale=defaultdict(int)
+            for refund in refund_rows:
+                related_id=str(refund.get("related_entry_id") or "")
+                if related_id:
+                    refunded_by_sale[related_id]+=int(refund.get("amount_minor") or 0)
             for row in rows:
                 if branch_id and str(row.get("branch_id") or "")!=str(branch_id): continue
                 doc_date=_parse_iso_date(row.get("created_at"),field="sale date")
                 if doc_date>as_of: continue
                 doc_id=str(row["id"])
-                amount=int(row.get("amount_minor") or 0)
+                amount=max(0,int(row.get("amount_minor") or 0)-refunded_by_sale.get(doc_id,0))
                 if amount<=0: continue
                 currency=str(row.get("currency") or "").strip().upper()
                 documents.append(LedgerDocument(doc_id,"receivable",
