@@ -150,6 +150,9 @@ export type PythonLedgerAgingSummary = {
     original_amount_minor: number;
     allocated_amount_minor: number;
     outstanding_minor: number;
+    document_date: string;
+    due_date: string | null;
+    days_overdue: number | null;
     aging_bucket: "current" | "1_30" | "31_60" | "61_90" | "over_90" | "undated";
   }>;
   totals_by_currency: Record<string, Record<string, number>>;
