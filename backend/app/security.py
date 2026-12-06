@@ -1,6 +1,6 @@
 """Request-scoped Supabase access-token verification.
 
-Only asymmetric Supabase signing keys are accepted. The API never trusts a
+Asymmetric Supabase signing keys are preferred; legacy HS256 is accepted only with a server-side secret. The API never trusts a
 business_id supplied by the caller and does not use a service-role key.
 """
 from dataclasses import dataclass
