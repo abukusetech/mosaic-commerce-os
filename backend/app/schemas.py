@@ -2,6 +2,7 @@
 from datetime import date
 from decimal import Decimal
 from typing import Literal
+from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 class FinancialEntryInput(BaseModel):
@@ -183,3 +184,23 @@ class ReplenishmentRequest(BaseModel):
     safety_stock_days: int = Field(default=0,ge=0,le=365)
     items: list[ReplenishmentItemInput]
     issues: list[StockIssueInput]
+
+
+class CloudFinanceSummaryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    business_id: UUID
+    currency: str = Field(min_length=3,max_length=3)
+    start_date: date | None = None
+    end_date: date | None = None
+    branch_id: UUID | None = None
+    @field_validator("currency")
+    @classmethod
+    def normalize_cloud_currency(cls,value:str)->str:
+        code=value.strip().upper()
+        if len(code)!=3 or not code.isalpha(): raise ValueError("currency must be a three-letter code")
+        return code
+    @model_validator(mode="after")
+    def validate_cloud_date_range(self):
+        if self.start_date and self.end_date and self.start_date>self.end_date:
+            raise ValueError("start_date must not be after end_date")
+        return self
