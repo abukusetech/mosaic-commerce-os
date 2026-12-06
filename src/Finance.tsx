@@ -93,17 +93,19 @@ export default function Finance(){
    if(!document)return setMessage("Choose an outstanding credit sale.");
    if(receiptDate<document.createdAt.slice(0,10)||receiptDate>dateNow())return setMessage("Receipt date must be on or after the credit sale date and cannot be in the future.");
    if(!Number.isFinite(value)||value<=0||amountMinor>receivableOutstanding(document))return setMessage("Receipt amount must be positive and cannot exceed the invoice balance.");
-   if(receiptMethod==="Cash"){
+   let receiptShiftId:string|undefined;
+   if(receiptMethod==="Cash"&&receiptDate===dateNow()){
      const paymentBranch=document.branchId??primary;
      const shift=await db.cashShifts.where("businessId").equals(businessId).filter(item=>item.status==="open"&&(item.branchId??primary)===paymentBranch&&item.currency===document.currency).first();
-     if(!shift)return setMessage("Open a matching cash register before recording a cash receipt.");
+     if(!shift)return setMessage("Open a matching cash register before recording today's cash receipt.");
+     receiptShiftId=shift.id;
    }
    const now=new Date(receiptDate+"T12:00:00").toISOString();
    const paymentId=id();
    const payment:LocalEntry={id:paymentId,businessId,branchId:document.branchId??primary,kind:"payment",
      description:"Customer receipt · "+(document.receiptReference||document.description),
      amountMinor,currency:document.currency,createdAt:now,syncStatus:"local",customerId:document.customerId,
-     paymentMethod:receiptMethod,receiptReference:receiptReference.trim()||undefined,accountId:receiptAccountId||undefined,
+     paymentMethod:receiptMethod,shiftId:receiptShiftId,receiptReference:receiptReference.trim()||undefined,accountId:receiptAccountId||undefined,
    };
    const allocation:FinancialPaymentAllocation={id:id(),businessId,branchId:document.branchId??primary,
      paymentEntryId:paymentId,documentType:"receivable",documentId:document.id,amountMinor,currency:document.currency,
