@@ -51,6 +51,8 @@ def test_cloud_replenishment_uses_sales_issues_and_open_order_quantities():
             ])
         if path.endswith("/inventory_movements"):
             assert request.url.params["movement_type"]=="eq.sale"
+            assert "occurred_at.gte.2026-11-30" in request.url.params["and"]
+            assert "occurred_at.lt.2026-12-07" in request.url.params["and"]
             return httpx.Response(200,json=[
                 {"product_id":"p1","quantity_delta":"-14","occurred_at":"2026-12-06T10:00:00Z","branch_id":BRANCH}
             ])
