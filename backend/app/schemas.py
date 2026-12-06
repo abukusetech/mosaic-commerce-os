@@ -78,3 +78,40 @@ class InventoryReconciliationRequest(BaseModel):
         keys=[(x.product_id,x.warehouse_id) for x in self.opening_balances]
         if len(keys)!=len(set(keys)): raise ValueError("opening balances must be unique per product and warehouse")
         return self
+
+
+class LedgerDocumentInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    document_id: str = Field(min_length=1)
+    document_type: Literal["receivable","payable"]
+    reference: str = Field(min_length=1)
+    currency: str = Field(min_length=3,max_length=3)
+    amount_minor: int = Field(gt=0)
+    document_date: date
+    due_date: date | None = None
+    @field_validator("currency")
+    @classmethod
+    def normalize_ledger_currency(cls,value:str)->str:
+        code=value.strip().upper()
+        if len(code)!=3 or not code.isalpha(): raise ValueError("currency must be a three-letter code")
+        return code
+
+class PaymentAllocationInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    allocation_id: str = Field(min_length=1)
+    document_id: str = Field(min_length=1)
+    currency: str = Field(min_length=3,max_length=3)
+    amount_minor: int = Field(gt=0)
+    allocated_on: date
+    @field_validator("currency")
+    @classmethod
+    def normalize_allocation_currency(cls,value:str)->str:
+        code=value.strip().upper()
+        if len(code)!=3 or not code.isalpha(): raise ValueError("currency must be a three-letter code")
+        return code
+
+class LedgerAgingRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    as_of: date
+    documents: list[LedgerDocumentInput]
+    allocations: list[PaymentAllocationInput] = Field(default_factory=list)
