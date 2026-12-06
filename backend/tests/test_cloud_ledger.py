@@ -42,6 +42,8 @@ def test_cloud_ledger_aging_uses_explicit_customer_and_supplier_allocations():
                  "payload":{"invoiceNumber":"SUP-003","amountMinor":3000,"currency":"KES","invoiceDate":"2026-11-06","status":"paid"}},
                 {"id":"invoice-4","branch_id":BRANCH,"created_at":"2026-11-06T09:00:00Z",
                  "payload":{"invoiceNumber":"SUP-004","amountMinor":7000,"currency":"KES","invoiceDate":"2026-11-06","status":"disputed"}},
+                {"id":"invoice-5","branch_id":BRANCH,"created_at":"2026-11-06T09:00:00Z",
+                 "payload":{"invoiceNumber":"SUP-005","amountMinor":9000,"currency":"KES","invoiceDate":"2026-11-06","status":"part_paid"}},
             ])
         if path.endswith("/financial_payment_allocations"):
             return httpx.Response(200,json=[
@@ -49,6 +51,8 @@ def test_cloud_ledger_aging_uses_explicit_customer_and_supplier_allocations():
                  "currency":"KES","amount_minor":4000,"allocated_at":"2026-11-20T10:00:00Z","branch_id":BRANCH},
                 {"id":"allocation-ap","document_type":"payable","receivable_entry_id":None,"supplier_invoice_id":"invoice-1",
                  "currency":"KES","amount_minor":5000,"allocated_at":"2026-12-01T10:00:00Z","branch_id":BRANCH},
+                {"id":"allocation-ap-part","document_type":"payable","receivable_entry_id":None,"supplier_invoice_id":"invoice-5",
+                 "currency":"KES","amount_minor":2000,"allocated_at":"2026-12-02T10:00:00Z","branch_id":BRANCH},
             ])
         pytest.fail("unexpected PostgREST table")
     result=cloud_ledger_aging(user=user(),business_id=UUID(BUSINESS),as_of=date(2026,12,6),branch_id=None,
@@ -59,13 +63,14 @@ def test_cloud_ledger_aging_uses_explicit_customer_and_supplier_allocations():
     assert rows["sale-1"].original_amount_minor==9000
     assert rows["sale-1"].outstanding_minor==5000
     assert rows["invoice-1"].outstanding_minor==15000
+    assert rows["invoice-5"].outstanding_minor==7000
     assert "invoice-2" not in rows and "invoice-3" not in rows and "invoice-4" not in rows
     assert result["warnings"]=={
         "legacy_part_paid_supplier_invoices_without_amount_paid":1,
         "disputed_supplier_invoices_excluded":1,
     }
     assert summary.totals_by_currency["KES"]["receivable"]==6000
-    assert summary.totals_by_currency["KES"]["payable"]==15000
+    assert summary.totals_by_currency["KES"]["payable"]==22000
 
 def test_cloud_ledger_aging_requires_finance_permission():
     def handler(request):
