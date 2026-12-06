@@ -28,12 +28,16 @@ $env:SUPABASE_PUBLISHABLE_KEY = "YOUR_SUPABASE_PUBLISHABLE_KEY"
 
 The verifier accepts Supabase asymmetric ES256/RS256 signing keys through the project JWKS endpoint, or legacy HS256 only when the server-side `SUPABASE_JWT_SECRET` is configured. It verifies signature, issuer, audience, expiry, subject and the `authenticated` role. Unsupported algorithms fail closed. The cloud finance route uses the user JWT and publishable key with PostgREST, first verifies active membership and `sales.read` plus `finance.read`, and relies on Supabase RLS for every returned row. It reads synchronized cloud records only; local unsynchronized IndexedDB records are not included. Queries paginate up to 50,000 records. A branch filter matches explicit stored branch IDs and does not infer a default branch.
 
+Cloud inventory valuation requires `inventory.read` and never combines values across currencies. Cloud replenishment requires both `inventory.read` and `procurement.read`; it uses `products.quantity`, negative sale movements inside the requested lookback window, and unreceived quantities on purchase orders whose status is `ordered`. There is no supplier order-multiple field in the current product schema, so the plan uses a unit multiple of 1 and returns that assumption explicitly.
+
 ## Calculation endpoints
 
 | Endpoint | Purpose |
 | --- | --- |
 | `POST /v1/finance/summary` | Currency-specific summary from a supplied payload |
-| `POST /v1/cloud/finance/summary` | Read-only summary of synchronized cloud records after membership and permission checks |
+| `POST /v1/cloud/finance/summary` | Read-only financial summary of synchronized cloud records after membership and permission checks |
+| `POST /v1/cloud/inventory/valuation` | Read-only product valuation, grouped by currency, using synchronized product quantities and costs |
+| `POST /v1/cloud/inventory/replenishment-plan` | Read-only stock recommendations using sale movements and outstanding ordered purchase quantities |
 | `POST /v1/finance/ledger-aging` | Accounts receivable/payable aging using explicit invoice-to-payment allocations |
 | `POST /v1/finance/cashbook` | Account balances and statement reconciliation from explicitly assigned movements |
 | `POST /v1/inventory/valuation` | Stock valuation and reorder-level flags |
