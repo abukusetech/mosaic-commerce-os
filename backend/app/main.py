@@ -20,7 +20,7 @@ class HealthResponse(BaseModel):
 
 @app.get("/health",response_model=HealthResponse,tags=["operations"])
 def health()->HealthResponse:
-    return HealthResponse(status="ok",service="mosaic-python-api",version="0.4.0")
+    return HealthResponse(status="ok",service="mosaic-python-api",version="0.5.0")
 
 @app.post("/v1/finance/summary",tags=["finance"])
 def finance_summary(request:FinancialSummaryRequest, user:AuthenticatedUser=Depends(require_authenticated_user)):
