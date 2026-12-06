@@ -6,7 +6,8 @@ from app.domain.finance import FinancialEntry, summarize_finances
 from app.domain.inventory import InventoryItem, InventoryMovement, reconcile_inventory, value_inventory
 from app.domain.ledger import LedgerDocument, PaymentAllocation, age_open_documents
 from app.domain.cashbook import CashAccount, CashMovement, calculate_account_balances
-from app.schemas import FinancialSummaryRequest, InventoryValuationRequest, InventoryReconciliationRequest, LedgerAgingRequest, CashbookRequest
+from app.domain.replenishment import ReplenishmentItem, StockIssue, plan_replenishment
+from app.schemas import FinancialSummaryRequest, InventoryValuationRequest, InventoryReconciliationRequest, LedgerAgingRequest, CashbookRequest, ReplenishmentRequest
 
 app=FastAPI(title="MOSAIC Business Services",version="0.4.0",description="Deterministic financial and inventory calculation services.")
 class HealthResponse(BaseModel):
@@ -56,5 +57,15 @@ def cashbook(request:CashbookRequest):
     movements=[CashMovement(entry_id=x.entry_id,account_id=x.account_id,kind=x.kind,amount_minor=x.amount_minor,currency=x.currency,occurred_on=x.occurred_on,payment_status=x.payment_status) for x in request.movements]
     try:
         return calculate_account_balances(accounts,movements,as_of=request.as_of)
+    except ValueError as exc:
+        raise HTTPException(status_code=422,detail=str(exc)) from exc
+
+
+@app.post("/v1/inventory/replenishment-plan",tags=["inventory"])
+def replenishment_plan(request:ReplenishmentRequest):
+    items=[ReplenishmentItem(product_id=x.product_id,stock_on_hand=Decimal(x.stock_on_hand),incoming_quantity=Decimal(x.incoming_quantity),order_multiple=Decimal(x.order_multiple)) for x in request.items]
+    issues=[StockIssue(product_id=x.product_id,quantity_issued=Decimal(x.quantity_issued),occurred_on=x.occurred_on) for x in request.issues]
+    try:
+        return {"plans":plan_replenishment(items,issues,as_of=request.as_of,lookback_days=request.lookback_days,lead_time_days=request.lead_time_days,review_period_days=request.review_period_days,safety_stock_days=request.safety_stock_days)}
     except ValueError as exc:
         raise HTTPException(status_code=422,detail=str(exc)) from exc
