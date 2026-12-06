@@ -1,6 +1,8 @@
 """Read-only Supabase access using the authenticated user's JWT and RLS."""
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
+from collections import defaultdict
+from decimal import Decimal
 from uuid import UUID
 
 import httpx
@@ -8,6 +10,8 @@ from fastapi import HTTPException
 
 from app.adapters.local_records import local_entry_to_financial_entry
 from app.domain.finance import summarize_finances
+from app.domain.inventory import InventoryItem, value_inventory
+from app.domain.replenishment import ReplenishmentItem, StockIssue, plan_replenishment
 from app.security import AuthenticatedUser
 
 ROLE_DEFAULTS={
@@ -116,5 +120,173 @@ def cloud_finance_summary(
         summary=summarize_finances(entries,currency=currency,start_date=start_date,end_date=end_date)
         return {"source":"synced_cloud_records_only","business_id":str(business_id),
                 "currency":summary.currency,"record_count":len(entries),"summary":summary}
+    finally:
+        client.close()
+
+
+def _require_membership(client: SupabaseUserRestClient, user: AuthenticatedUser, business_id: UUID) -> dict[str,Any]:
+    memberships=client.select_rows(
+        "business_memberships",
+        {"select":"business_id,role,permissions,status","user_id":f"eq.{user.user_id}","business_id":f"eq.{business_id}"},
+        page_size=100,
+    )
+    if not memberships or memberships[0].get("status")!="active":
+        raise HTTPException(status_code=403,detail="You are not an active member of this business")
+    return memberships[0]
+
+def _require_permissions(membership: dict[str,Any], *permissions: str) -> None:
+    if not all(_has_permission(membership,key) for key in permissions):
+        raise HTTPException(status_code=403,detail="Your business role does not permit this calculation")
+
+def _date_from_timestamp(value: Any) -> date:
+    if not isinstance(value,str):
+        raise HTTPException(status_code=502,detail="A cloud record has an invalid timestamp")
+    try:
+        return datetime.fromisoformat(value.replace("Z","+00:00")).date()
+    except ValueError as exc:
+        raise HTTPException(status_code=502,detail="A cloud record has an invalid timestamp") from exc
+
+def cloud_inventory_valuation(
+    *, user: AuthenticatedUser, business_id: UUID, branch_id: UUID | None,
+    currency: str | None, supabase_url: str, publishable_key: str,
+    transport: httpx.BaseTransport | None = None,
+) -> dict[str,Any]:
+    """Value current synchronized product quantities, keeping currencies separate."""
+    client=SupabaseUserRestClient(supabase_url,publishable_key,user.access_token,transport=transport)
+    try:
+        membership=_require_membership(client,user,business_id)
+        _require_permissions(membership,"inventory.read")
+        filters={
+            "select":"id,name,quantity,cost_minor,reorder_level,currency,branch_id",
+            "business_id":f"eq.{business_id}",
+            "order":"name.asc,id.asc",
+        }
+        if currency:
+            filters["currency"]=f"eq.{currency.strip().upper()}"
+        if branch_id:
+            filters["branch_id"]=f"eq.{branch_id}"
+        rows=client.select_rows("products",filters)
+        grouped=defaultdict(list)
+        for row in rows:
+            if branch_id and str(row.get("branch_id"))!=str(branch_id):
+                continue
+            code=str(row.get("currency") or "").strip().upper()
+            if not code:
+                raise HTTPException(status_code=502,detail="A product has no currency")
+            grouped[code].append(InventoryItem(
+                product_id=str(row["id"]),name=str(row.get("name") or ""),
+                quantity=Decimal(str(row.get("quantity",0))),
+                unit_cost_minor=int(row.get("cost_minor",0)),
+                reorder_level=Decimal(str(row.get("reorder_level",0))),
+            ))
+        valuations={}
+        for code,items in grouped.items():
+            valued=value_inventory(items)
+            valuations[code]={
+                "items":valued,
+                "total_stock_value_minor":sum(item.stock_value_minor for item in valued),
+                "reorder_alert_count":sum(item.below_reorder_level for item in valued),
+            }
+        return {"source":"synced_cloud_records_only","business_id":str(business_id),
+                "product_count":sum(len(items) for items in grouped.values()),"valuations_by_currency":dict(valuations)}
+    finally:
+        client.close()
+
+def cloud_replenishment_plan(
+    *, user: AuthenticatedUser, business_id: UUID, as_of: date, lookback_days: int,
+    lead_time_days: int, review_period_days: int, safety_stock_days: int,
+    branch_id: UUID | None, supabase_url: str, publishable_key: str,
+    transport: httpx.BaseTransport | None = None,
+) -> dict[str,Any]:
+    """Plan stock using synced product quantities, sale issues and ordered POs."""
+    client=SupabaseUserRestClient(supabase_url,publishable_key,user.access_token,transport=transport)
+    try:
+        membership=_require_membership(client,user,business_id)
+        _require_permissions(membership,"inventory.read","procurement.read")
+        product_filters={
+            "select":"id,name,quantity,reorder_level,currency,branch_id",
+            "business_id":f"eq.{business_id}",
+            "order":"name.asc,id.asc",
+        }
+        if branch_id:
+            product_filters["branch_id"]=f"eq.{branch_id}"
+        products=client.select_rows("products",product_filters)
+        product_by_id={str(row["id"]):row for row in products if not branch_id or str(row.get("branch_id"))==str(branch_id)}
+        if not product_by_id:
+            return {"source":"synced_cloud_records_only","business_id":str(business_id),"plans":[],"product_count":0}
+        start=as_of-timedelta(days=lookback_days-1)
+        movement_filters={
+            "select":"product_id,quantity_delta,occurred_at,branch_id",
+            "business_id":f"eq.{business_id}",
+            "movement_type":"eq.sale",
+            "quantity_delta":"lt.0",
+            "occurred_at":f"gte.{datetime.combine(start,time.min,tzinfo=timezone.utc).isoformat()}",
+            "order":"occurred_at.asc,id.asc",
+        }
+        if branch_id:
+            movement_filters["branch_id"]=f"eq.{branch_id}"
+        movements=client.select_rows("inventory_movements",movement_filters)
+        purchase_filters={
+            "select":"id,status,items,branch_id",
+            "business_id":f"eq.{business_id}",
+            "status":"eq.ordered",
+        }
+        if branch_id:
+            purchase_filters["branch_id"]=f"eq.{branch_id}"
+        orders=client.select_rows("purchase_orders",purchase_filters)
+        incoming=defaultdict(Decimal)
+        for order in orders:
+            if branch_id and str(order.get("branch_id"))!=str(branch_id):
+                continue
+            lines=order.get("items")
+            if not isinstance(lines,list):
+                raise HTTPException(status_code=502,detail="A purchase order has invalid line data")
+            for line in lines:
+                if not isinstance(line,dict):
+                    raise HTTPException(status_code=502,detail="A purchase order has invalid line data")
+                product_id=str(line.get("productId") or "")
+                if product_id not in product_by_id:
+                    continue
+                try:
+                    ordered=Decimal(str(line.get("quantity",0)))
+                    received=Decimal(str(line.get("receivedQuantity",0)))
+                except Exception as exc:
+                    raise HTTPException(status_code=502,detail="A purchase order has invalid quantities") from exc
+                if not ordered.is_finite() or not received.is_finite() or ordered<0 or received<0:
+                    raise HTTPException(status_code=502,detail="A purchase order has invalid quantities")
+                incoming[product_id]+=max(Decimal("0"),ordered-received)
+        issues=[]
+        for movement in movements:
+            product_id=str(movement.get("product_id") or "")
+            if product_id not in product_by_id:
+                continue
+            try:
+                quantity=Decimal(str(movement.get("quantity_delta")))
+            except Exception as exc:
+                raise HTTPException(status_code=502,detail="An inventory movement has invalid quantity") from exc
+            if not quantity.is_finite() or quantity>=0:
+                raise HTTPException(status_code=502,detail="A sale inventory movement must have a negative quantity")
+            occurred=_date_from_timestamp(movement.get("occurred_at"))
+            if occurred<=as_of:
+                issues.append(StockIssue(product_id,abs(quantity),occurred))
+        items=[]
+        for product_id,row in product_by_id.items():
+            try:
+                stock=Decimal(str(row.get("quantity",0)))
+            except Exception as exc:
+                raise HTTPException(status_code=502,detail="A product has invalid stock quantity") from exc
+            items.append(ReplenishmentItem(product_id,stock,incoming[product_id],Decimal("1")))
+        plans=plan_replenishment(items,issues,as_of=as_of,lookback_days=lookback_days,
+            lead_time_days=lead_time_days,review_period_days=review_period_days,
+            safety_stock_days=safety_stock_days)
+        details=[]
+        for plan in plans:
+            product=product_by_id[plan.product_id]
+            details.append({"product_id":plan.product_id,"product_name":product.get("name",""),
+                "currency":product.get("currency"),"reorder_level":product.get("reorder_level",0),"plan":plan})
+        return {"source":"synced_cloud_records_only","business_id":str(business_id),
+                "lookback_days":lookback_days,"as_of":as_of,"plans":details,"product_count":len(details),
+                "assumptions":{"stock_basis":"products.quantity","incoming_basis":"remaining quantities on ordered purchase orders",
+                    "demand_basis":"negative sale inventory movements","order_multiple":"1 (no supplier pack-size field exists)"}}
     finally:
         client.close()
