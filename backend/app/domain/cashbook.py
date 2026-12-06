@@ -11,6 +11,8 @@ class CashAccount:
     currency: str
     opening_minor: int
     statement_balance_minor: int | None = None
+    opened_on: date | None = None
+    statement_date: date | None = None
 
 @dataclass(frozen=True, slots=True)
 class CashMovement:
@@ -51,6 +53,8 @@ def calculate_account_balances(accounts: Iterable[CashAccount], movements: Itera
         if account.account_id in by_id: raise ValueError(f"duplicate account_id: {account.account_id}")
         if not account.currency.strip(): raise ValueError("account currency is required")
         if account.opening_minor<0: raise ValueError("opening balance cannot be negative")
+        if account.opened_on and account.opened_on>as_of: raise ValueError("account opened_on cannot be after as_of")
+        if account.statement_balance_minor is not None and account.statement_date!=as_of: raise ValueError("statement_date must equal as_of when reconciling a statement balance")
         by_id[account.account_id]=account
     inflows=defaultdict(int); outflows=defaultdict(int); counts=defaultdict(int)
     unassigned=defaultdict(int); unassigned_count=0; seen=set()
@@ -76,6 +80,7 @@ def calculate_account_balances(accounts: Iterable[CashAccount], movements: Itera
         account=by_id.get(movement.account_id)
         if account is None: raise ValueError(f"movement references unknown account: {movement.account_id}")
         if account.currency.strip().upper()!=code: raise ValueError("movement currency must match linked account currency")
+        if account.opened_on and movement.occurred_on<account.opened_on: continue
         if is_inflow: inflows[account.account_id]+=movement.amount_minor
         if is_outflow: outflows[account.account_id]+=movement.amount_minor
         counts[account.account_id]+=1
