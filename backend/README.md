@@ -17,7 +17,9 @@ uvicorn app.main:app --reload
 
 Open `http://127.0.0.1:8000/docs` for the interactive API reference. Health check: `GET /health` (public). All calculation endpoints require a verified Supabase access token in the `Authorization: Bearer` header.
 
-Configure the backend environment before calling calculation endpoints:
+To connect the local React application, set `VITE_MOSAIC_PYTHON_API_URL=http://127.0.0.1:8000` in the frontend `.env.local` file and restart Vite. Start the Python API in a separate terminal. Finance statements and inventory forecasts use Python when the API is reachable; otherwise the existing TypeScript/IndexedDB calculations remain active.
+
+Configure the backend environment before calling calculation endpoints. Set these in the same PowerShell terminal before starting Uvicorn:
 
 ```powershell
 $env:SUPABASE_URL = "https://YOUR_PROJECT_REF.supabase.co"
