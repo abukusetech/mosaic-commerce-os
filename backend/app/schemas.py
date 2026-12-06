@@ -152,3 +152,27 @@ class CashbookRequest(BaseModel):
     as_of: date
     accounts: list[CashAccountInput]
     movements: list[CashMovementInput]
+
+
+class StockIssueInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    product_id: str = Field(min_length=1)
+    quantity_issued: Decimal = Field(ge=0)
+    occurred_on: date
+
+class ReplenishmentItemInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    product_id: str = Field(min_length=1)
+    stock_on_hand: Decimal = Field(ge=0)
+    incoming_quantity: Decimal = Field(default=Decimal("0"),ge=0)
+    order_multiple: Decimal = Field(default=Decimal("1"),gt=0)
+
+class ReplenishmentRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    as_of: date
+    lookback_days: int = Field(gt=0,le=730)
+    lead_time_days: int = Field(ge=0,le=365)
+    review_period_days: int = Field(default=0,ge=0,le=365)
+    safety_stock_days: int = Field(default=0,ge=0,le=365)
+    items: list[ReplenishmentItemInput]
+    issues: list[StockIssueInput]
