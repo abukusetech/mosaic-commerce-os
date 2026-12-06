@@ -51,8 +51,14 @@ class InventoryMovementInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     product_id: str = Field(min_length=1)
     movement_type: Literal["opening","purchase","sale","adjustment","return","waste","transfer","count"]
-    quantity_delta: Decimal = Field(ne=0)
+    quantity_delta: Decimal
     warehouse_id: str | None = None
+    @field_validator("quantity_delta")
+    @classmethod
+    def quantity_must_be_nonzero(cls, value: Decimal) -> Decimal:
+        if value == 0:
+            raise ValueError("quantity_delta must not be zero")
+        return value
 
 class InventoryOpeningBalanceInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
